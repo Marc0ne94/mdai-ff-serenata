@@ -1,7 +1,8 @@
 // La mia scrivania ha una scrivania: the second song of MDO, a rock song in
 // the manner of heavy metal, Marco's own idea and words for its refrain. It
-// opens as a record opens on its guest: a call, «Clauddino babyyy…
-// EMMEDIOOOO!», over a chord left to ring. Then the screen goes on at night,
+// opens as a record opens on its guest: a call, «Clauddino baby…
+// MDO!», sung «emme-di-oooo», over a chord left to ring; the words show
+// the letters, the voice draws them out. Then the screen goes on at night,
 // and in it the room, the chair, the lamp: on the desk, a desk. The refrain
 // says so, and that the whole PC is there to use, the last «PC» screamed and
 // held. In the second verse the fan sings and screams, a hundred windows are
@@ -13,7 +14,7 @@
 // refrain climbs E, C, G, D. The voice stays at or under G4 on every i, where
 // the voice keeps its colour. Played by the metal orchestra (see
 // tools/synth.mjs): the band headbangs to it in the drops.
-// Sung only in the advanced voice: its words need b, g, v and z (babyyy,
+// Sung only in the advanced voice: its words need b, g, v and z (baby,
 // guarda, scrivania, stanza).
 export default {
   bpm: 144,
@@ -78,8 +79,8 @@ export default {
   lines: [
     // The call.
     { bar: 2, syl: [
-      ['Clau', 'clau', 71, 0.5], ['ddi', 'di', 67, 0.5], ['no ', 'no', 67, 0.5], ['ba', 'bei', 69, 0.5], ['byyy… ', 'bi', [67, 64], [1, 1]],
-      ['EM', 'em', 69, 0.5], ['ME', 'me', 71, 0.5], ['DI', 'di', 67, 0.5], ['OOOO! ', 'o', [76, 74], [2, 0.5]],
+      ['Clau', 'clau', 71, 0.5], ['ddi', 'di', 67, 0.5], ['no ', 'no', 67, 0.5], ['ba', 'bei', 69, 0.5], ['by… ', 'bi', [67, 64], [1, 1]],
+      ['M', 'em', 69, 0.5], ['', 'me', 71, 0.5], ['D', 'di', 67, 0.5], ['O! ', 'o', [76, 74], [2, 0.5]],
     ] },
     // The first verse.
     { bar: 4, syl: [
@@ -116,7 +117,7 @@ export default {
       ['tut', 'tut', 71, 0.5], ['to il ', 'toil', 71, 0.5], ['mio ', 'mio', 74, 1], ['P', 'pi', 67, 1], ['C, ', 'ci', [67, 64], [1.5, 1.5]], ['', null, null, 2],
     ] },
     { bar: 20, syl: [
-      ['tut', 'tut', 71, 0.5], ['to il ', 'toil', 71, 0.5], ['mio ', 'mio', 74, 1], ['P', 'pi', 67, 1], ['CCCCCCC! ', 'ci', [62, 67], [0.5, 4.5]],
+      ['tut', 'tut', 71, 0.5], ['to il ', 'toil', 71, 0.5], ['mio ', 'mio', 74, 1], ['P', 'pi', 67, 1], ['C! ', 'ci', [62, 67], [0.5, 4.5]],
     ] },
     // The second verse.
     { bar: 22, syl: [
@@ -137,8 +138,8 @@ export default {
     ] },
     // The call again.
     { bar: 34, syl: [
-      ['Clau', 'clau', 71, 0.5], ['ddi', 'di', 67, 0.5], ['no ', 'no', 67, 0.5], ['ba', 'bei', 69, 0.5], ['byyy… ', 'bi', [67, 64], [1, 1]],
-      ['EM', 'em', 69, 0.5], ['ME', 'me', 71, 0.5], ['DI', 'di', 67, 0.5], ['OOOO! ', 'o', [76, 74], [2, 0.5]],
+      ['Clau', 'clau', 71, 0.5], ['ddi', 'di', 67, 0.5], ['no ', 'no', 67, 0.5], ['ba', 'bei', 69, 0.5], ['by… ', 'bi', [67, 64], [1, 1]],
+      ['M', 'em', 69, 0.5], ['', 'me', 71, 0.5], ['D', 'di', 67, 0.5], ['O! ', 'o', [76, 74], [2, 0.5]],
     ] },
     // The refrain to the end.
     { bar: 36, syl: [
@@ -153,7 +154,7 @@ export default {
       ['tut', 'tut', 71, 0.5], ['to il ', 'toil', 71, 0.5], ['mio ', 'mio', 74, 1], ['P', 'pi', 67, 1], ['C, ', 'ci', [67, 64], [1.5, 1.5]], ['', null, null, 2],
     ] },
     { bar: 42, syl: [
-      ['tut', 'tut', 71, 0.5], ['to il ', 'toil', 71, 0.5], ['mio ', 'mio', 74, 1], ['P', 'pi', 67, 1], ['CCCCCCC! ', 'ci', [62, 67], [0.5, 4.5]],
+      ['tut', 'tut', 71, 0.5], ['to il ', 'toil', 71, 0.5], ['mio ', 'mio', 74, 1], ['P', 'pi', 67, 1], ['C! ', 'ci', [62, 67], [0.5, 4.5]],
     ] },
   ],
 }

@@ -1,6 +1,6 @@
 // Written by tools/render.mjs from tools/songs/scrivania.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 61345da17403e0925308d76bd9e04c1dc88615340ca66ea0f3881d39789a2e3b
+// built 249fa6de3c1614aae0679422666de86a6be9e0cdfd7420ac74d3a45ddff30a47
 // source audio/scrivania.m4a 67b49f8e1ff6d5ccc6c717668f92185ee0e3b79d31e736ab04a5b3954f0d2ead 01ac00fe2c919a13f961f5d94e71001a9e9f15a8976befee4002aa8a6e5b1277
 import type { Sounds, Timing } from '../song'
 
@@ -31,11 +31,11 @@ export const TIMING: Timing = {
       { text: "ddi", start: 3.542, end: 3.75, open: 0.5 },
       { text: "no ", start: 3.75, end: 3.958, open: 0.75 },
       { text: "ba", start: 3.958, end: 4.167, open: 0.75 },
-      { text: "byyy… ", start: 4.167, end: 5, open: 0.5 },
-      { text: "EM", start: 5, end: 5.208, open: 0.75 },
-      { text: "ME", start: 5.208, end: 5.417, open: 0.75 },
-      { text: "DI", start: 5.417, end: 5.625, open: 0.5 },
-      { text: "OOOO! ", start: 5.625, end: 6.667, open: 0.75 },
+      { text: "by… ", start: 4.167, end: 5, open: 0.5 },
+      { text: "M", start: 5, end: 5.208, open: 0.75 },
+      { text: "", start: 5.208, end: 5.417, open: 0.75 },
+      { text: "D", start: 5.417, end: 5.625, open: 0.5 },
+      { text: "O! ", start: 5.625, end: 6.667, open: 0.75 },
     ] },
     { start: 6.667, end: 9.375, syls: [
       { text: "Ac", start: 6.667, end: 6.875, open: 1 },
@@ -133,7 +133,7 @@ export const TIMING: Timing = {
       { text: "to il ", start: 33.542, end: 33.75, open: 0.75 },
       { text: "mio ", start: 33.75, end: 34.167, open: 0.75 },
       { text: "P", start: 34.167, end: 34.583, open: 0.5 },
-      { text: "CCCCCCC! ", start: 34.583, end: 36.667, open: 0.5 },
+      { text: "C! ", start: 34.583, end: 36.667, open: 0.5 },
     ] },
     { start: 36.667, end: 39.792, syls: [
       { text: "La ", start: 36.667, end: 36.875, open: 1 },
@@ -190,11 +190,11 @@ export const TIMING: Timing = {
       { text: "ddi", start: 56.875, end: 57.083, open: 0.5 },
       { text: "no ", start: 57.083, end: 57.292, open: 0.75 },
       { text: "ba", start: 57.292, end: 57.5, open: 0.75 },
-      { text: "byyy… ", start: 57.5, end: 58.333, open: 0.5 },
-      { text: "EM", start: 58.333, end: 58.542, open: 0.75 },
-      { text: "ME", start: 58.542, end: 58.75, open: 0.75 },
-      { text: "DI", start: 58.75, end: 58.958, open: 0.5 },
-      { text: "OOOO! ", start: 58.958, end: 60, open: 0.75 },
+      { text: "by… ", start: 57.5, end: 58.333, open: 0.5 },
+      { text: "M", start: 58.333, end: 58.542, open: 0.75 },
+      { text: "", start: 58.542, end: 58.75, open: 0.75 },
+      { text: "D", start: 58.75, end: 58.958, open: 0.5 },
+      { text: "O! ", start: 58.958, end: 60, open: 0.75 },
     ] },
     { start: 60, end: 62.917, syls: [
       { text: "La ", start: 60, end: 60.208, open: 1 },
@@ -230,7 +230,7 @@ export const TIMING: Timing = {
       { text: "to il ", start: 70.208, end: 70.417, open: 0.75 },
       { text: "mio ", start: 70.417, end: 70.833, open: 0.75 },
       { text: "P", start: 70.833, end: 71.25, open: 0.5 },
-      { text: "CCCCCCC! ", start: 71.25, end: 73.333, open: 0.5 },
+      { text: "C! ", start: 71.25, end: 73.333, open: 0.5 },
     ] },
   ],
 }

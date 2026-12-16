@@ -1,6 +1,6 @@
 // Written by tools/render.mjs from tools/songs/sap-in-ogni-casa.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built cefdb01c2efdb43dfacd2b2146b289f6c41deb45348a33aa723b2f2a943bed50
+// built 5396492879723b4361e1b99ad4485ce5029e0a9aa876c0fcab8b525c2354dc58
 // source audio/sap-in-ogni-casa.m4a 1fbcb315144f965c239cb6a62d2ee750efd203165a603d14ca6b54da34059b9c a3e747b6e136aca08a9f6d99cf2d85f9c5166bf8ac7bfa688aa3ff93e501c2c3
 import type { Sounds, Timing } from '../song'
 
@@ -32,11 +32,11 @@ export const TIMING: Timing = {
       { text: "ddi", start: 6.513, end: 6.711, open: 0.5 },
       { text: "no ", start: 6.711, end: 6.908, open: 0.75 },
       { text: "ba", start: 6.908, end: 7.105, open: 0.75 },
-      { text: "byyyy… ", start: 7.105, end: 7.895, open: 0.5 },
-      { text: "EM", start: 7.895, end: 8.092, open: 0.75 },
-      { text: "ME", start: 8.092, end: 8.289, open: 0.75 },
-      { text: "DI", start: 8.289, end: 8.487, open: 0.5 },
-      { text: "OOOOO! ", start: 8.487, end: 9.474, open: 0.75 },
+      { text: "by… ", start: 7.105, end: 7.895, open: 0.5 },
+      { text: "M", start: 7.895, end: 8.092, open: 0.75 },
+      { text: "", start: 8.092, end: 8.289, open: 0.75 },
+      { text: "D", start: 8.289, end: 8.487, open: 0.5 },
+      { text: "O! ", start: 8.487, end: 9.474, open: 0.75 },
     ] },
     { start: 9.474, end: 11.645, syls: [
       { text: "In ", start: 9.474, end: 9.671, open: 0.5 },
@@ -235,11 +235,11 @@ export const TIMING: Timing = {
       { text: "ddi", start: 75.987, end: 76.184, open: 0.5 },
       { text: "no ", start: 76.184, end: 76.382, open: 0.75 },
       { text: "ba", start: 76.382, end: 76.579, open: 0.75 },
-      { text: "byyyy… ", start: 76.579, end: 77.368, open: 0.5 },
-      { text: "EM", start: 77.368, end: 77.566, open: 0.75 },
-      { text: "ME", start: 77.566, end: 77.763, open: 0.75 },
-      { text: "DI", start: 77.763, end: 77.961, open: 0.5 },
-      { text: "OOOOO! ", start: 77.961, end: 78.947, open: 0.75 },
+      { text: "by… ", start: 76.579, end: 77.368, open: 0.5 },
+      { text: "M", start: 77.368, end: 77.566, open: 0.75 },
+      { text: "", start: 77.566, end: 77.763, open: 0.75 },
+      { text: "D", start: 77.763, end: 77.961, open: 0.5 },
+      { text: "O! ", start: 77.961, end: 78.947, open: 0.75 },
     ] },
   ],
 }

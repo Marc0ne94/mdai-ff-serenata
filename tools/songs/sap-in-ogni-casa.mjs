@@ -8,14 +8,14 @@
 // closing at month end, the dog's go-live), the second refrain puts the
 // pocket money on the payroll and the whole house on S/4; then a guitar
 // solo, and a last refrain that ends on the call. Marco's call, «Clauddino
-// babyyyy… EMMEDIOOOOO!», opens it and closes it. Its words, tune, riff and
+// baby… MDO!», sung «emme-di-oooo», opens it and closes it. Its words, tune, riff and
 // solo are its own.
 // D minor, at 152, the guitars tuned down to D: the riff gallops on D and
 // climbs F, G, F; the refrain falls D, C, B flat, A under the chant. The
 // voice stays at or under G4 on every i, where it keeps its colour. Played
 // by the metal orchestra (see tools/synth.mjs): the band headbangs to it in
 // the drops.
-// Sung only in the advanced voice: its words need b, g, v and z (babyyyy,
+// Sung only in the advanced voice: its words need b, g, v and z (baby,
 // già, lavatrice, azienda).
 export default {
   bpm: 152,
@@ -82,8 +82,8 @@ export default {
   lines: [
     // The call.
     { bar: 4, syl: [
-      ['Clau', 'clau', 69, 0.5], ['ddi', 'di', 65, 0.5], ['no ', 'no', 65, 0.5], ['ba', 'bei', 67, 0.5], ['byyyy… ', 'bi', [65, 62], [1, 1]],
-      ['EM', 'em', 67, 0.5], ['ME', 'me', 69, 0.5], ['DI', 'di', 65, 0.5], ['OOOOO! ', 'o', [74, 72], [2, 0.5]],
+      ['Clau', 'clau', 69, 0.5], ['ddi', 'di', 65, 0.5], ['no ', 'no', 65, 0.5], ['ba', 'bei', 67, 0.5], ['by… ', 'bi', [65, 62], [1, 1]],
+      ['M', 'em', 67, 0.5], ['', 'me', 69, 0.5], ['D', 'di', 65, 0.5], ['O! ', 'o', [74, 72], [2, 0.5]],
     ] },
     // The first verse.
     { bar: 6, syl: [
@@ -168,8 +168,8 @@ export default {
       ['SAP ', 'sap', 72, 1], ['AT ', 'et', 72, 0.5], ['HOME! ', 'om', 74, 1.5], ['', null, null, 1],
     ] },
     { bar: 48, syl: [
-      ['Clau', 'clau', 69, 0.5], ['ddi', 'di', 65, 0.5], ['no ', 'no', 65, 0.5], ['ba', 'bei', 67, 0.5], ['byyyy… ', 'bi', [65, 62], [1, 1]],
-      ['EM', 'em', 67, 0.5], ['ME', 'me', 69, 0.5], ['DI', 'di', 65, 0.5], ['OOOOO! ', 'o', [73, 74], [0.5, 2]],
+      ['Clau', 'clau', 69, 0.5], ['ddi', 'di', 65, 0.5], ['no ', 'no', 65, 0.5], ['ba', 'bei', 67, 0.5], ['by… ', 'bi', [65, 62], [1, 1]],
+      ['M', 'em', 67, 0.5], ['', 'me', 69, 0.5], ['D', 'di', 65, 0.5], ['O! ', 'o', [73, 74], [0.5, 2]],
     ] },
   ],
 }

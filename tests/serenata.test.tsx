@@ -978,11 +978,11 @@ test('La mia scrivania ha una scrivania is the rock song of MDO: the metal orche
   expect(song.lines).toHaveLength(19)
   // The call opens it and comes back before the last refrain; the refrain is Marco's, its last PC held.
   const words = song.lines.map(line => line.syls.map(s => s.text).join('').trim())
-  expect(words[0]).toBe('Clauddino babyyy… EMMEDIOOOO!')
+  expect(words[0]).toBe('Clauddino baby… MDO!')
   expect(words.filter(w => w === words[0])).toHaveLength(2)
   expect(words.filter(w => w === 'La mia scrivania ha una scrivania!')).toHaveLength(2)
   expect(words.filter(w => w === 'posso usare, posso usare')).toHaveLength(2)
-  expect(words.at(-1)).toBe('tutto il mio PCCCCCCC!')
+  expect(words.at(-1)).toBe('tutto il mio PC!')
   // The solo: four bars after the second verse, where no line is sung.
   const solo = sections[5]!
   expect(Math.abs(solo.end - solo.start - 4 * song.bar)).toBeLessThan(0.01)
@@ -1024,7 +1024,7 @@ test('SAP in ogni casa is the second rock song of MDO: the call opens and closes
   expect(song.lines).toHaveLength(21)
   // Marco's call opens it and closes it; SAP AT HOME is chanted twice in each long refrain and once in the last.
   const words = song.lines.map(line => line.syls.map(s => s.text).join('').trim())
-  expect(words[0]).toBe('Clauddino babyyyy… EMMEDIOOOOO!')
+  expect(words[0]).toBe('Clauddino baby… MDO!')
   expect(words.at(-1)).toBe(words[0])
   expect(words.filter(w => w === 'SAP AT HOME! SAP AT HOME!')).toHaveLength(5)
   // The solo: the four bars between the second refrain and the last, where no line is sung.
@@ -1131,5 +1131,17 @@ test('the subtitles: a strip of their own under the stage, the line being sung t
     // The title while no line is on, from the start.
     expect(source).toContain(`<set attributeName="visibility" to="visible" begin="0.00s" end="${spans[0]!.show.toFixed(2)}s"/>`)
     expect(source).toContain(`>♪ ${song.title}</text>`)
+  }
+})
+
+test('the words show what is said: the voice may draw a sound out, the words do not', () => {
+  // «PC», not «PCCCCCC»; «MDO», not «EMMEDIOOOO»: a drawn-out sound is written
+  // in the sung spelling and its length, the shown text keeps the word. No
+  // Italian or English word has a letter three times in a row.
+  for (const song of SONGS) {
+    for (const line of song.lines) {
+      const words = line.syls.map(s => s.text).join('')
+      expect({ song: song.id, words, drawnOut: /(\p{L})\1\1/iu.test(words) }).toEqual({ song: song.id, words, drawnOut: false })
+    }
   }
 })
