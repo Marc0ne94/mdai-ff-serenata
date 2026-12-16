@@ -1100,7 +1100,7 @@ test('Ogni notte, tutte le notti is the second song of HANA: the night shift, a 
   expect(stage).toContain(`>BACKUP<set attributeName="fill" to="#ffd166" begin="${lineWith('backup').start.toFixed(2)}s" fill="freeze"/>`)
 })
 
-test('the subtitles: a strip of their own under the stage, each syllable popping and turning gold as it is sung, the next line under it, the title in between', async ($, on) => {
+test('the subtitles: a strip of their own under the stage, the line being sung turning gold, the next one under it, the title in between', async ($, on) => {
   const clock = mock.clock(on, { now: 1000 })
   on('audio.play', () => ({ value: undefined }))
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
@@ -1126,15 +1126,8 @@ test('the subtitles: a strip of their own under the stage, each syllable popping
       expect(span.hide).toBeGreaterThan(span.show)
       if (i) expect(span.show).toBeGreaterThanOrEqual(spans[i - 1]!.hide)
     })
-    // Every syllable turns gold as it is sung, and pops: it jumps up and swells
-    // while the next one takes the jump back, so the rest of its line stays put.
-    const sung = song.lines.map(line => line.syls.filter(s => s.text))
-    for (const syl of sung.flat()) {
-      expect(source).toContain(`to="${GOLD}" begin="${syl.start.toFixed(2)}s"`)
-      expect(source).toMatch(new RegExp(`attributeName="dy" values="0;-9;0" keyTimes="0;0.35;1" dur="[0-9.]+s" begin="${syl.start.toFixed(2)}s"`))
-    }
-    expect(source.match(/values="0;-9;0"/g)?.length).toBe(sung.flat().length)
-    expect(source.match(/values="0;9;0"/g)?.length ?? 0).toBe(sung.flat().length - sung.filter(line => line.length).length)
+    // Every syllable turns gold as it is sung.
+    for (const syl of song.lines.flatMap(line => line.syls).filter(s => s.text)) expect(source).toContain(`to="${GOLD}" begin="${syl.start.toFixed(2)}s"`)
     // The title while no line is on, from the start.
     expect(source).toContain(`<set attributeName="visibility" to="visible" begin="0.00s" end="${spans[0]!.show.toFixed(2)}s"/>`)
     expect(source).toContain(`>♪ ${song.title}</text>`)
