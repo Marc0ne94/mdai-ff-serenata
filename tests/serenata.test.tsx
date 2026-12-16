@@ -1,6 +1,8 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
+import { GOLD } from '../hooks/draw'
+import { LYRICS, lyrics, lyricSpans } from '../hooks/lyrics'
 import { band } from '../hooks/scene'
 import { SCENERIES } from '../hooks/sets'
 import { flight } from '../hooks/sets/codice'
@@ -1096,4 +1098,38 @@ test('Ogni notte, tutte le notti is the second song of HANA: the night shift, a 
   expect(stage).toContain(`to="#20264a" begin="${(lineWith('luce').start + song.beat).toFixed(2)}s"`)
   expect(stage).toContain(`values="0;144" dur="${(2 * song.bar).toFixed(2)}s" begin="${song.lines[0]!.start.toFixed(2)}s"`)
   expect(stage).toContain(`>BACKUP<set attributeName="fill" to="#ffd166" begin="${lineWith('backup').start.toFixed(2)}s" fill="freeze"/>`)
+})
+
+test('the subtitles: a strip of their own under the stage, the line being sung turning gold, the next one under it, the title in between', async ($, on) => {
+  const clock = mock.clock(on, { now: 1000 })
+  on('audio.play', () => ({ value: undefined }))
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'sing' })
+  await clock.advance(1300)
+  const drawn = (await ui.findAll({ type: 'Svg' })).map(svg => svg.props)
+  const stage = drawn.find(props => String(props.source).includes('<!-- run'))!
+  const strip = drawn.find(props => String(props.source).includes('<!-- lyrics'))!
+  // Drawn with the stage for the same run, as wide, in the strip's own proportions.
+  expect(String(strip.source)).toContain('<!-- lyrics 2200 fable -->')
+  expect(strip.isInteractive).toBe(true)
+  expect([strip.width, strip.height]).toEqual([stage.width, Math.round(((stage.width as number) * LYRICS.height) / LYRICS.width)])
+  // The stage itself still keeps no words.
+  expect(String(stage.source)).not.toContain('<tspan')
+
+  for (const song of SONGS) {
+    const source = lyrics(1, song)
+    expect(source.length).toBeLessThan(131072)
+    // A line comes on a second before it is sung, and never two at once.
+    const spans = lyricSpans(song)
+    expect(spans[0]!.show).toBe(Math.max(0, song.lines[0]!.start - 1))
+    spans.forEach((span, i) => {
+      expect(span.hide).toBeGreaterThan(span.show)
+      if (i) expect(span.show).toBeGreaterThanOrEqual(spans[i - 1]!.hide)
+    })
+    // Every syllable turns gold as it is sung.
+    for (const syl of song.lines.flatMap(line => line.syls).filter(s => s.text)) expect(source).toContain(`to="${GOLD}" begin="${syl.start.toFixed(2)}s"`)
+    // The title while no line is on, from the start.
+    expect(source).toContain(`<set attributeName="visibility" to="visible" begin="0.00s" end="${spans[0]!.show.toFixed(2)}s"/>`)
+    expect(source).toContain(`>♪ ${song.title}</text>`)
+  }
 })

@@ -60,6 +60,7 @@ Then quit and reopen Claude Code.
 - `/serenata on` shows the band above the prompt, `/serenata off` hides it (the choice is remembered)
 - `/canta` ("sing") starts the song, and turns the band on if it was off
 - `/canta 2` or `/canta serenata` picks a song first, by its number or its name
+- under the stage, on the desktop, the subtitles: the line being sung turns gold a syllable at a time, the next one shows under it
 - in the band: **▶ Canta**, **▶ Ancora** (again), **■ Stop**, the **Raccolta** menu
   (*La band*: its own songs, the last a dance one, *Dimmi cos'è*, in the manner of the eurodance
   of the nineties, the Claudes nodding in time; *HANA*: songs of the SAP world (*HANA di notte*, and *Ogni notte, tutte le notti*, its night shift), *Odissea*: songs of the ancient world and of its philosophers,
@@ -147,7 +148,7 @@ e ogni canzone porta la sua scenografia. Le canzoni sono raccolte in *La band* (
 (la storia d'amore della Serenata, e due canzoni rock metal: *La mia scrivania ha una scrivania* e *SAP in ogni casa*), *Carica* (hardcore techno a 180 BPM, per
 quando serve la carica) e *Roma* (i poeti latini in una casa di Pompei, con gli
 strumenti che suonava Roma: *Carpe diem*, da Orazio). `/serenata on` e `/serenata off`
-accendono e spengono la band, `/canta` fa partire la canzone scelta. Musica,
+accendono e spengono la band, `/canta` fa partire la canzone scelta; sotto il palco, sul desktop, i sottotitoli seguono le parole. Musica,
 voce e grafica sono generate dal codice di questo repository.
 
 ---

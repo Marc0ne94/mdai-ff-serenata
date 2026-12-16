@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { ElementConstructor, EngineInterface, Register, SelectProps } from 'claude-code'
 
+import { LYRICS, lyrics } from './lyrics'
 import { badge, band, STAGE } from './scene'
 import type { CollectionId, Song } from './song'
 import {
@@ -427,13 +428,21 @@ export const register: Register = on => {
 
       return (
         <Box flexDirection="column">
-          <Box key={`stage-${current.id}`}>
+          {/* The stage and, under it, the subtitles in a strip of their own: drawn together, so both count from the same moment. */}
+          <Box key={`stage-${current.id}`} flexDirection="column">
             <Svg
               source={band(current.id, onStage)}
               alt={`Claude e la sua band cantano «${onStage.title}»`}
               isInteractive
               width={width}
               height={Math.round((width * STAGE.height) / STAGE.width)}
+            />
+            <Svg
+              source={lyrics(current.id, onStage)}
+              alt={`Le parole di «${onStage.title}»`}
+              isInteractive
+              width={width}
+              height={Math.round((width * LYRICS.height) / LYRICS.width)}
             />
           </Box>
           {row([
