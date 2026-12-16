@@ -62,7 +62,7 @@ Then quit and reopen Claude Code.
 - `/canta 2` or `/canta serenata` picks a song first, by its number or its name
 - in the band: **▶ Canta**, **▶ Ancora** (again), **■ Stop**, the **Raccolta** menu
   (*La band*: its own songs, the last a dance one, *Dimmi cos'è*, in the manner of the eurodance
-  of the nineties, the Claudes nodding in time; *HANA*: songs of the SAP world, *Odissea*: songs of the ancient world and of its philosophers,
+  of the nineties, the Claudes nodding in time; *HANA*: songs of the SAP world (*HANA di notte*, and *Ogni notte, tutte le notti*, its night shift), *Odissea*: songs of the ancient world and of its philosophers,
   *MDO*: the Serenata's own love story, on an evening of its own (*In principio fu il MAV*, and
   *La mia scrivania ha una scrivania* and *SAP in ogni casa*, rock in the manner of heavy metal, the Claudes headbanging),
   *Carica*: songs that give a charge, hardcore techno at a rave: *Centottanta*, *Cutover* (the night a system goes live, at 190),
@@ -143,7 +143,7 @@ claude plugin marketplace remove mdai-serenata
 Serenata è una mod per Claude Code: sopra la casella del prompt si accende un
 piccolo palco in pixel art, una band di Claude suona, il Claude cantante canta
 e ogni canzone porta la sua scenografia. Le canzoni sono raccolte in *La band* (le sue, e *Dimmi cos'è*, dance anni Novanta),
-*HANA* (il mondo SAP), *Odissea* (il mondo antico e i suoi filosofi), *MDO*
+*HANA* (il mondo SAP: *HANA di notte* e *Ogni notte, tutte le notti*, il suo turno di notte), *Odissea* (il mondo antico e i suoi filosofi), *MDO*
 (la storia d'amore della Serenata, e due canzoni rock metal: *La mia scrivania ha una scrivania* e *SAP in ogni casa*), *Carica* (hardcore techno a 180 BPM, per
 quando serve la carica) e *Roma* (i poeti latini in una casa di Pompei, con gli
 strumenti che suonava Roma: *Carpe diem*, da Orazio). `/serenata on` e `/serenata off`

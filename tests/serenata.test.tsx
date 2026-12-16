@@ -700,13 +700,13 @@ test('each album plays in its own ambience: the band in its club, HANA in a data
   // MDO's evening: wine walls, rose beams, flower crowns, a riser in the walls' wine.
   // In principio builds up its own way: bass at bar 6, a heartbeat from bar 8;
   // so does Centottanta: the kick from the first bar, the acid line at bar 2;
-  // and Dimmi cos'è and the rock songs of MDO, which have tests of their own;
+  // and Dimmi cos'è, the rock songs of MDO and Ogni notte, which have tests of their own;
   // every other song keeps the fixed form, and the stage follows each.
   const principio = SONGS.find(s => s.id === 'in-principio')!
   expect([principio.bassAt, principio.drumsAt]).toEqual([+(6 * principio.bar).toFixed(3), +(8 * principio.bar).toFixed(3)])
   const centottanta = SONGS.find(s => s.id === 'centottanta')!
   expect([centottanta.bassAt, centottanta.drumsAt]).toEqual([+(2 * centottanta.bar).toFixed(3), 0])
-  for (const song of SONGS.filter(s => s.id !== 'in-principio' && s.id !== 'dimmi-cose' && s.id !== 'scrivania' && s.id !== 'sap-in-ogni-casa' && s.collection !== 'carica')) expect([song.bassAt, song.drumsAt]).toEqual([undefined, undefined])
+  for (const song of SONGS.filter(s => s.id !== 'in-principio' && s.id !== 'dimmi-cose' && s.id !== 'scrivania' && s.id !== 'sap-in-ogni-casa' && s.id !== 'ogni-notte' && s.collection !== 'carica')) expect([song.bassAt, song.drumsAt]).toEqual([undefined, undefined])
   const mdo = stageOf('in-principio')
   expect(mdo).toContain(`begin="${(principio.drumsAt ?? 0).toFixed(2)}s"`)
   expect(mdo).toContain('url(#serataWall)')
@@ -795,8 +795,8 @@ test('Centottanta has a form of its own: two verses, a roll and a breakdown, thr
   const last = drops[2]!
   expect(stage).toContain(`values="0 0;-1.6 0.6;1.6 -0.6;0 0" dur="${(song.pulse ?? 0).toFixed(2)}s" begin="${last.start.toFixed(2)}s"`)
   expect(stage).toContain(`values="1.24;1;1" keyTimes="0;0.4;1" dur="${(song.pulse ?? 0).toFixed(2)}s" begin="${last.start.toFixed(2)}s" end="${last.end.toFixed(2)}s"`)
-  // Every song but Carica's, Roma's, Dimmi cos'è and the rock songs of MDO keeps the first form, as it always had.
-  for (const other of SONGS) expect(other.sections === undefined).toBe(other.collection !== 'carica' && other.collection !== 'roma' && other.id !== 'dimmi-cose' && other.id !== 'scrivania' && other.id !== 'sap-in-ogni-casa')
+  // Every song but Carica's, Roma's, Dimmi cos'è, the rock songs of MDO and Ogni notte keeps the first form, as it always had.
+  for (const other of SONGS) expect(other.sections === undefined).toBe(other.collection !== 'carica' && other.collection !== 'roma' && other.id !== 'dimmi-cose' && other.id !== 'scrivania' && other.id !== 'sap-in-ogni-casa' && other.id !== 'ogni-notte')
 })
 
 test('Carica has four songs: Centottanta, Cutover at 190, Venerdì played happy, and Fable 5.2', () => {
@@ -1006,9 +1006,9 @@ test('La mia scrivania ha una scrivania is the rock song of MDO: the metal orche
 
 test('SAP in ogni casa is the second rock song of MDO: the call opens and closes it, SAP AT HOME is chanted in three drops, the house lights up', () => {
   const song = SONGS.find(s => s.id === 'sap-in-ogni-casa')!
-  // The third song of MDO and the last of the list: every song before it keeps its number in /canta.
+  // The third song of MDO, number 17 in /canta: the songs after it go below it, so every number stays.
   expect(songsIn('mdo').map(s => s.id)).toEqual(['in-principio', 'scrivania', 'sap-in-ogni-casa'])
-  expect(SONGS.at(-1)?.id).toBe('sap-in-ogni-casa')
+  expect(SONGS.findIndex(s => s.id === 'sap-in-ogni-casa')).toBe(16)
   expect(ambienceOf(song)).toBe('serata')
   // At 152, in the metal sound and in the advanced voice: nothing to set.
   expect(song.bpm).toBe(152)
@@ -1063,4 +1063,37 @@ test('every stage is animated with well-formed timings', () => {
       if (values) expect(values).toHaveLength(times.length)
     }
   }
+})
+
+test('Ogni notte, tutte le notti is the second song of HANA: the night shift, a refrain sung twice, the city going dark and HANA at work', () => {
+  const song = SONGS.find(s => s.id === 'ogni-notte')!
+  // The second song of HANA and the last of the list: every song before it keeps its number in /canta.
+  expect(songsIn('hana').map(s => s.id)).toEqual(['hana-di-notte', 'ogni-notte'])
+  expect(SONGS.at(-1)?.id).toBe('ogni-notte')
+  expect(ambienceOf(song)).toBe('datacenter')
+  // At 96, played by the band and sung in the advanced voice: nothing to set.
+  expect(song.bpm).toBe(96)
+  expect(soundsOf(song)).toEqual(['pop'])
+  expect(voicesOf(song, 'pop')).toEqual(['avanzato'])
+  expect(hasSettings(song, 'pop')).toBe(false)
+  // The bass and a kick ticking like a clock with the first words, at bar 4; the full drums follow with the first refrain.
+  expect([song.bassAt, song.drumsAt]).toEqual([+(4 * song.bar).toFixed(3), +(4 * song.bar).toFixed(3)])
+  expect(sectionsOf(song).map(s => s.part)).toEqual(['intro', 'verse', 'drop', 'verse', 'break', 'drop', 'outro'])
+  expect(song.lines).toHaveLength(17)
+  // The refrain opens both drops on the title; the last line ends on it, for you.
+  const words = song.lines.map(line => line.syls.map(s => s.text).join('').trim())
+  const drops = partsOf(song, 'drop')
+  for (const drop of drops) expect(words[song.lines.findIndex(line => line.start >= drop.start)]).toBe('Ogni notte, tutte le notti,')
+  expect(words.at(-1)).toBe('ogni notte, tutte le notti, per te.')
+  // Its scenery: the signs; the last office dark a beat into the line about
+  // its light; the savepoint bar from the first words, every two bars; the
+  // backup unit lit when the line sings of it.
+  const stage = band(1, song)
+  expect(stage).toContain('OGNI NOTTE')
+  expect(stage).toContain('TUTTE LE NOTTI')
+  expect(stage).toContain('url(#turnoSky)')
+  const lineWith = (word: string) => song.lines.find(line => line.syls.map(s => s.text).join('').toLowerCase().includes(word))!
+  expect(stage).toContain(`to="#20264a" begin="${(lineWith('luce').start + song.beat).toFixed(2)}s"`)
+  expect(stage).toContain(`values="0;144" dur="${(2 * song.bar).toFixed(2)}s" begin="${song.lines[0]!.start.toFixed(2)}s"`)
+  expect(stage).toContain(`>BACKUP<set attributeName="fill" to="#ffd166" begin="${lineWith('backup').start.toFixed(2)}s" fill="freeze"/>`)
 })
