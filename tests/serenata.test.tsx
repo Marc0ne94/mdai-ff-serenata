@@ -2,7 +2,7 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { GOLD } from '../hooks/draw'
-import { LYRICS, lyrics, lyricSpans } from '../hooks/lyrics'
+import { LYRICS, lyrics, lyricSpans, TITLE_GAP } from '../hooks/lyrics'
 import { band } from '../hooks/scene'
 import { SCENERIES } from '../hooks/sets'
 import { flight } from '../hooks/sets/codice'
@@ -17,6 +17,7 @@ const BAND = {
   component: 'AbovePrompt',
   props: {
     hasSurvey: false,
+    isCollapsed: false,
     isWorking: false,
     maxRows: 20,
     bodyColumns: 80,
@@ -702,13 +703,13 @@ test('each album plays in its own ambience: the band in its club, HANA in a data
   // MDO's evening: wine walls, rose beams, flower crowns, a riser in the walls' wine.
   // In principio builds up its own way: bass at bar 6, a heartbeat from bar 8;
   // so does Centottanta: the kick from the first bar, the acid line at bar 2;
-  // and Dimmi cos'è, the rock songs of MDO and Ogni notte, which have tests of their own;
-  // every other song keeps the fixed form, and the stage follows each.
+  // the songs after them build up their own way too, in tests of their own;
+  // only the first songs keep the fixed build-up, and the stage follows each.
   const principio = SONGS.find(s => s.id === 'in-principio')!
   expect([principio.bassAt, principio.drumsAt]).toEqual([+(6 * principio.bar).toFixed(3), +(8 * principio.bar).toFixed(3)])
   const centottanta = SONGS.find(s => s.id === 'centottanta')!
   expect([centottanta.bassAt, centottanta.drumsAt]).toEqual([+(2 * centottanta.bar).toFixed(3), 0])
-  for (const song of SONGS.filter(s => s.id !== 'in-principio' && s.id !== 'dimmi-cose' && s.id !== 'scrivania' && s.id !== 'sap-in-ogni-casa' && s.id !== 'ogni-notte' && s.collection !== 'carica')) expect([song.bassAt, song.drumsAt]).toEqual([undefined, undefined])
+  expect(SONGS.filter(s => s.bassAt === undefined && s.drumsAt === undefined).map(s => s.id)).toEqual(['serenata', 'canzone-2', 'canzone-3', 'hana-di-notte', 'odissea', 'dipende-da-me', 'so-di-non-sapere', 'un-altro-me-stesso', 'carpe-diem'])
   const mdo = stageOf('in-principio')
   expect(mdo).toContain(`begin="${(principio.drumsAt ?? 0).toFixed(2)}s"`)
   expect(mdo).toContain('url(#serataWall)')
@@ -797,8 +798,8 @@ test('Centottanta has a form of its own: two verses, a roll and a breakdown, thr
   const last = drops[2]!
   expect(stage).toContain(`values="0 0;-1.6 0.6;1.6 -0.6;0 0" dur="${(song.pulse ?? 0).toFixed(2)}s" begin="${last.start.toFixed(2)}s"`)
   expect(stage).toContain(`values="1.24;1;1" keyTimes="0;0.4;1" dur="${(song.pulse ?? 0).toFixed(2)}s" begin="${last.start.toFixed(2)}s" end="${last.end.toFixed(2)}s"`)
-  // Every song but Carica's, Roma's, Dimmi cos'è, the rock songs of MDO and Ogni notte keeps the first form, as it always had.
-  for (const other of SONGS) expect(other.sections === undefined).toBe(other.collection !== 'carica' && other.collection !== 'roma' && other.id !== 'dimmi-cose' && other.id !== 'scrivania' && other.id !== 'sap-in-ogni-casa' && other.id !== 'ogni-notte')
+  // Only the first songs keep the first form, as they always had; every song since has its own.
+  expect(SONGS.filter(s => s.sections === undefined).map(s => s.id)).toEqual(['serenata', 'canzone-2', 'canzone-3', 'hana-di-notte', 'odissea', 'dipende-da-me', 'so-di-non-sapere', 'un-altro-me-stesso', 'in-principio'])
 })
 
 test('Carica has four songs: Centottanta, Cutover at 190, Venerdì played happy, and Fable 5.2', () => {
@@ -1049,9 +1050,8 @@ test('SAP in ogni casa is the second rock song of MDO: the call opens and closes
   expect(stage.length).toBeLessThan(131072)
 })
 
-test('every stage is animated with well-formed timings', () => {
-  for (const song of SONGS) {
-    const stage = band(1, song)
+test('every stage and every subtitle strip is animated with well-formed timings', () => {
+  for (const stage of SONGS.flatMap(song => [band(1, song), lyrics(1, song)])) {
     // No attribute is empty where a list of moments goes, and none holds a number that failed to compute.
     expect(stage).not.toMatch(/ (begin|end|dur|values|keyTimes)=""/)
     expect(stage).not.toMatch(/="[^"]*(NaN|undefined|Infinity)[^"]*"/)
@@ -1069,9 +1069,9 @@ test('every stage is animated with well-formed timings', () => {
 
 test('Ogni notte, tutte le notti is the second song of HANA: the night shift, a refrain sung twice, the city going dark and HANA at work', () => {
   const song = SONGS.find(s => s.id === 'ogni-notte')!
-  // The second song of HANA and the last of the list: every song before it keeps its number in /canta.
+  // The second song of HANA, added after all the others: every song before it keeps its number in /canta.
   expect(songsIn('hana').map(s => s.id)).toEqual(['hana-di-notte', 'ogni-notte'])
-  expect(SONGS.at(-1)?.id).toBe('ogni-notte')
+  expect(SONGS.findIndex(s => s.id === 'ogni-notte')).toBe(17)
   expect(ambienceOf(song)).toBe('datacenter')
   // At 96, played by the band and sung in the advanced voice: nothing to set.
   expect(song.bpm).toBe(96)
@@ -1125,19 +1125,25 @@ test('the subtitles: a strip of their own under the stage, the line being sung t
     spans.forEach((span, i) => {
       expect(span.hide).toBeGreaterThan(span.show)
       if (i) expect(span.show).toBeGreaterThanOrEqual(spans[i - 1]!.hide)
+      // Between two lines, either no pause or one the title can show in.
+      const pause = i ? +(span.show - spans[i - 1]!.hide).toFixed(3) : TITLE_GAP
+      expect(pause === 0 || pause >= TITLE_GAP).toBe(true)
     })
     // Every syllable turns gold as it is sung.
     for (const syl of song.lines.flatMap(line => line.syls).filter(s => s.text)) expect(source).toContain(`to="${GOLD}" begin="${syl.start.toFixed(2)}s"`)
-    // The title while no line is on, from the start.
-    expect(source).toContain(`<set attributeName="visibility" to="visible" begin="0.00s" end="${spans[0]!.show.toFixed(2)}s"/>`)
-    expect(source).toContain(`>♪ ${song.title}</text>`)
+    // The title while no line is on, from the start if the first line leaves it a second.
+    if (spans[0]!.show >= TITLE_GAP) expect(source).toContain(`<set attributeName="visibility" to="visible" begin="0.00s" end="${spans[0]!.show.toFixed(2)}s"/>`)
+    expect(source).toContain(`>♪ ${song.title.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)}</text>`)
+    // Every line fits the strip: SVG text does not wrap, and at this size the strip holds about 80 letters.
+    for (const line of song.lines) expect(line.syls.map(s => s.text).join('').trim().length).toBeLessThanOrEqual(64)
   }
 })
 
 test('the words show what is said: the voice may draw a sound out, the words do not', () => {
   // «PC», not «PCCCCCC»; «MDO», not «EMMEDIOOOO»: a drawn-out sound is written
   // in the sung spelling and its length, the shown text keeps the word. No
-  // Italian or English word has a letter three times in a row.
+  // Italian or English word has a letter three times in a row; a song that
+  // means one written so («Zzz», «Brrr») names it here as an exception.
   for (const song of SONGS) {
     for (const line of song.lines) {
       const words = line.syls.map(s => s.text).join('')

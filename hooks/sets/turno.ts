@@ -56,9 +56,11 @@ function city(song: Song) {
   const morning =
     `<rect x="610" y="20" width="88" height="78" fill="url(#turnoMorning)" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.85" begin="${sec(song.outroAt)}" dur="${sec(song.duration - song.outroAt)}" fill="freeze"/></rect>`
+  // The moon and the stars fade as the morning comes, which is drawn over them.
+  const night = `<g>${moon}${stars}<animate attributeName="opacity" from="1" to="0" begin="${sec(song.outroAt)}" dur="${sec(song.duration - song.outroAt)}" fill="freeze"/></g>`
   return (
     `<rect x="606" y="16" width="96" height="86" fill="#2a2d36"/><rect x="610" y="20" width="88" height="78" fill="url(#turnoSky)"/>` +
-    `${morning}${moon}${stars}${buildings}${windows}`
+    `${night}${morning}${buildings}${windows}`
   )
 }
 

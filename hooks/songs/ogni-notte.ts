@@ -1,6 +1,6 @@
 // Written by tools/render.mjs from tools/songs/ogni-notte.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 48ada900d7074ac5bfe844e6e49b72cfd0beaed8d825e8e82281b1b4b958f492
+// built 696f4d6c647763b7555f261ad2e60ffb45f3e27792adaba1d6d0bcbe9b8d6705
 // source audio/ogni-notte.m4a e8ef5f34744784dd6ee75866dec6ea5a5b63990a312d8221650c890857e16cb6 18862386bc77d33193f11b2c262c0f6880a74691599e08d6447d1bbc1f45cf53
 import type { Sounds, Timing } from '../song'
 

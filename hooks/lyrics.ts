@@ -7,10 +7,14 @@ import type { Line, Song } from './song'
 // song's title while no line is on. A line comes on a second before it is
 // sung, never before the line before it is sung to its last syllable, and
 // goes when the next comes on, or two seconds after its end; as the radio
-// shows them. Drawn as SMIL like the stage and created with it, so the two
+// shows them. The title shows for a second at least: a shorter pause keeps
+// the line on until the next comes. Drawn as SMIL like the stage and created with it, so the two
 // count from the same moment.
 
 export const LYRICS = { width: 1080, height: 64 }
+
+// The shortest time the title shows between two lines.
+export const TITLE_GAP = 1
 
 const DIM = '#b9aed6'
 const NEXT = '#6f6590'
@@ -24,7 +28,10 @@ const sungOf = (line: Line) => Math.min(line.end, line.syls.at(-1)?.end ?? line.
 // When each line comes on and goes, in seconds.
 export function lyricSpans(song: Song) {
   const shows = song.lines.map((line, i) => Math.max(line.start - 1, i ? sungOf(song.lines[i - 1]!) : 0))
-  return song.lines.map((line, i) => ({ show: shows[i]!, hide: Math.min(shows[i + 1] ?? Infinity, line.end + 2) }))
+  return song.lines.map((line, i) => {
+    const next = shows[i + 1] ?? Infinity
+    return { show: shows[i]!, hide: next - (line.end + 2) < TITLE_GAP ? next : line.end + 2 }
+  })
 }
 
 const shown = (from: number, to: number) => `<set attributeName="visibility" to="visible" begin="${sec(from)}"${Number.isFinite(to) ? ` end="${sec(to)}"` : ''}/>`
@@ -55,7 +62,7 @@ export function lyrics(runId: number, song: Song) {
   let free = 0
   let title = ''
   for (const { show, hide } of spans) {
-    if (show > free + 0.01) title += shown(free, show)
+    if (show - free >= TITLE_GAP) title += shown(free, show)
     free = Math.max(free, hide)
   }
   title += shown(free, Infinity)
