@@ -1,7 +1,7 @@
-import type { At, Chaos } from './draw'
+import type { Ambience, At } from './draw'
 import { box, extra, GOLD, NEON, ORANGE, sec, WIDTH } from './draw'
-import type { AmbienceId, Song } from './song'
-import { ambienceOf, partsOf } from './song'
+import type { Song } from './song'
+import { partsOf } from './song'
 
 // The red button nobody should press: ten seconds of chaos, a different one in
 // each album's place (Ambience.chaos). It comes by itself once in a song, over
@@ -23,33 +23,24 @@ export const chaosAt = (song: Song): At => offset => `casino.click+${offset.toFi
 // What starts at once, with the press or at the song's moment.
 const onPress = (song: Song) => `begin="casino.click;${sec(climaxAt(song))}"`
 
-// The board of each ambience: the colours of its sign, as in Ambience.sign, and
-// half its width, enough to hide the longest sign of its songs in any font. The
-// ambiences take their times from this file, so it imports none of them.
-const BOARDS: Record<AmbienceId, { fill: string; stroke: string; half: number }> = {
-  club: { fill: '#ffe3f6', stroke: '#ff4fc3', half: 132 },
-  datacenter: { fill: '#d9fff4', stroke: '#2ec4a0', half: 144 },
-  antico: { fill: '#ffeec2', stroke: '#d4a24c', half: 176 },
-  serata: { fill: '#ffe6ee', stroke: '#ff4f86', half: 212 },
-  rave: { fill: '#ffe6fb', stroke: '#ff3fd8', half: 168 },
-  roma: { fill: '#fff0d8', stroke: '#d8452f', half: 116 },
-}
+// The song's own sign goes out while the board of the chaos hangs in its place.
+export const signOut = (song: Song) => `<animate attributeName="opacity" values="1;0;0;1" keyTimes="0;0.04;0.95;1" dur="${CHAOS}s" ${onPress(song)}/>`
 
-// The sign over the stage while it lasts, in the ambience's own colours: a
-// board let down on two ropes over the song's sign, the lamps beside its words
-// running in turn; it sways, and is pulled up again at the end. Its glow is a
-// stroke, not the stage's filter, as it moves.
-export function chaosSign(song: Song, chaos: Chaos) {
-  const { fill, stroke, half } = BOARDS[ambienceOf(song)]
+// The sign over the stage while it lasts, in the colours of the song's own: a
+// board let down on two ropes, a lamp running at each side of its words; it
+// sways, and is pulled up again at the end. It is as long as what it says, but
+// never reaches the drums. Its glow is a stroke, not the stage's filter, as it moves.
+export function chaosSign(song: Song, text: string, { fill, stroke }: NonNullable<Ambience['sign']>) {
   const begin = onPress(song)
-  const words = 8 * chaos.sign.length
+  const words = Math.min(8 * text.length, 104)
+  const half = words + 44
   return (
     `<g transform="translate(${CX} -75)"><animateTransform attributeName="transform" type="translate" values="${[-75, 6, 0, 0, -75].map(y => `${CX} ${y}`).join(';')}" keyTimes="0;0.04;0.06;0.95;1" dur="${CHAOS}s" ${begin}/>` +
     `<g><animateTransform attributeName="transform" type="rotate" values="0;1.5;0;-1.5;0" dur="2.5s" ${begin} repeatCount="4"/>` +
     `<path d="M-70 20V-70M70 20V-70" stroke="#8a8794" stroke-width="2"/>` +
     `<rect x="${-half}" y="19" width="${2 * half}" height="38" rx="5" fill="#0b0812" stroke="${stroke}" stroke-width="2"/>` +
-    `<path d="M${12 - half} 38H${-words - 16}M${half - 12} 38H${words + 16}" stroke="${stroke}" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 32"><animate attributeName="stroke-dashoffset" values="0;16" dur="0.8s" calcMode="discrete" ${begin} repeatDur="${CHAOS}s"/></path>` +
-    `<text y="47.5" textLength="${2 * words}" lengthAdjust="spacingAndGlyphs" font-family="${NEON}" font-weight="700" font-size="26" letter-spacing="4" text-anchor="middle" fill="${fill}" stroke="${stroke}" stroke-width="6" stroke-opacity="0.5" stroke-linejoin="round" paint-order="stroke">${chaos.sign}</text>` +
+    `<path d="M${12 - half} 38h17M${half - 12} 38h-17" stroke="${stroke}" stroke-width="10" stroke-linecap="round" stroke-dasharray="0 32"><animate attributeName="stroke-dashoffset" values="0;16" dur="0.8s" calcMode="discrete" ${begin} repeatDur="${CHAOS}s"/></path>` +
+    `<text y="47.5" textLength="${2 * words}" lengthAdjust="spacingAndGlyphs" font-family="${NEON}" font-weight="700" font-size="26" letter-spacing="4" text-anchor="middle" fill="${fill}" stroke="${stroke}" stroke-width="6" stroke-opacity="0.5" stroke-linejoin="round" paint-order="stroke">${text}</text>` +
     `</g></g>`
   )
 }
@@ -104,6 +95,6 @@ function culprit(climax: number) {
     `<g transform="translate(178 0)"><animateTransform attributeName="transform" type="translate" values="${path}" dur="${sec(end - from)}" begin="${sec(from)}"/>` +
     `<g><animateTransform attributeName="transform" type="rotate" values="0 0 -16;360 0 -16" dur="0.6s" begin="${sec(from + 4.6)}"/>` +
     extra({ x: 0, feet: 0, u: 4, arms: box(-1.5, 2, 11, 1.5, ORANGE), front: whites, walk: { step: 0.1, begin: `${sec(from)};${sec(from + 3.6)}`, end: `${sec(from + 1.6)};${sec(end)}` } }) + `</g>` +
-    `<g><set attributeName="visibility" to="hidden" begin="${sec(from + 3)}"/><path d="M-27 -58h54v20h-23l-6 6v-6h-25z" fill="#fff"/><text y="-43" font-size="17">zitti…</text></g></g>`
+    `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(from + 1)}" end="${sec(from + 3)}"/><path d="M-27 -58h54v20h-23l-6 6v-6h-25z" fill="#fff"/><text y="-43" font-size="17">zitti…</text></g></g>`
   )
 }

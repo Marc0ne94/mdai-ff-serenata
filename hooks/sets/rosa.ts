@@ -1,9 +1,10 @@
 import type { Scenery } from '../draw'
-import { grow, HEIGHT, LEAF, n1, petal, random, sec, box } from '../draw'
+import { box, FONT, grow, HEIGHT, lap, LEAF, n1, ORANGE, petal, random, sec, wordAt } from '../draw'
 import type { Song } from '../song'
 
 // The Serenata's scenery: a rose that grows and blooms, a window on the city
-// at night, where the moon rises, and a tulip for the singer. Fireflies wander
+// at night, where the moon rises, and a tulip for the singer. The singing wakes
+// a neighbour up, who asks for quiet and ends up in love. Fireflies wander
 // through the verses and gather round the rose when it blooms; in the finale
 // it leaves its pot, its branches run along the floor and climb the walls and
 // the drummer's riser, roses opening on them one after the other; and at the
@@ -35,7 +36,42 @@ function wall(song: Song, r: () => number) {
   const moon =
     `<g transform="translate(685 85)"><g><animateTransform attributeName="transform" type="translate" values="0 0;-3 -23;-11 -45" dur="${sec(song.finaleAt - 2)}" begin="2s" fill="freeze"/>` +
     `<circle r="17" fill="url(#rosaGlow)"/><circle r="10.5" fill="#fff1c2"/><path d="M-5 -3a2.4 2.4 0 1 0 0.1 0M3 2a3 3 0 1 0 0.1 0" fill="#e3cf94"/></g></g>`
-  return `<rect x="610" y="20" width="88" height="78" fill="url(#night)"/>${stars}${moon}${city}<rect x="653" y="20" width="2" height="78" fill="#3a2a55"/><rect x="608" y="18" width="92" height="82" fill="none" stroke="#3a2a55" stroke-width="4"/>`
+  return `<rect x="610" y="20" width="88" height="78" fill="url(#night)"/>${stars}${moon}${city}${neighbour(song)}<rect x="653" y="20" width="2" height="78" fill="#3a2a55"/><rect x="608" y="18" width="92" height="82" fill="none" stroke="#3a2a55" stroke-width="4"/>`
+}
+
+// ---------- the neighbour ----------
+
+// When the first line wakes him up, and when the rose, out by now, wins him over.
+const woken = (song: Song) => (song.lines[0]?.start ?? 0) + 2
+const won = (song: Song) => song.finaleAt - 2
+
+// A head in a nightcap that comes up at the window, its eyes half shut until he
+// is won over; the finale blows the cap off for a moment and has him sway.
+function neighbour(song: Song) {
+  const { finaleAt, beat } = song
+  const open = (attribute: string, to: number) => `<set attributeName="${attribute}" to="${to}" begin="${sec(won(song))}" fill="freeze"/>`
+  const eye = (x: number) => `<rect x="${x}" y="-3.8" width="1" height="0.5">${open('y', -4.3)}${open('height', 1)}</rect>`
+  return (
+    `<g transform="translate(631 98) scale(4.4)" shape-rendering="crispEdges"><g transform="scale(1 0)"><animateTransform attributeName="transform" type="scale" values="1 0;1 1.2;1 1" begin="${sec(woken(song))}" dur="0.5s" fill="freeze"/>` +
+    `<g><animateTransform attributeName="transform" type="rotate" values="0;8;0;-8;0" begin="${sec(finaleAt)}" dur="${lap(4 * beat)}" repeatCount="indefinite"/>` +
+    `<path d="M-4 -5.3H4V-2.4H5V-0.8H4V0H-4V-0.8H-5V-2.4H-4z" fill="${ORANGE}"/>${eye(-3)}${eye(2)}${box(-1, -2.5, 2, 0.8, '#1a0f14')}` +
+    `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" begin="${sec(finaleAt)}" dur="0.8s"/>` +
+    `<path d="M-3 -6V-7.4H-2V-8.6H0V-9.6H5V-8.6H6.4V-4H4.8V-6.6H3V-6z" fill="#8fb4ff"/><path d="M-3.6 -6.2h7.2v1.3h-7.2zM4.4 -4.4h2.4v2.2h-2.4z" fill="#fff"/></g></g></g></g>`
+  )
+}
+
+// What he says, beside his window: that they keep it down; thank you, when the
+// song tells of somebody who asked; then a heart; and at the end, that they do
+// it again.
+function remarks(song: Song) {
+  const quiet = wordAt(song, 'piano')
+  const says = (at: number, text: string, w: number, color = '#213') =>
+    `<g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1.2;1;1;0" keyTimes="0;.06;.1;.95;1" begin="${sec(at)}" dur="2.8s"/>` +
+    `<path d="M0 0L-16 -20V-8ZM-14 -34h${-w}v28h${w}z" fill="#fff"/><text x="${-14 - w / 2}" y="-14" fill="${color}">${text}</text></g>`
+  return (
+    `<g transform="translate(968 84)" font-family="${FONT}" font-weight="700" font-size="17" text-anchor="middle">` +
+    `${says(woken(song) + 0.6, 'Fate piano!', 104)}${quiet === undefined ? '' : says(quiet + 0.8, 'Grazie.', 72)}${says(won(song), '♥', 30, '#e0245e')}${says(song.outroAt + 3.8, 'Bis!', 46)}</g>`
+  )
 }
 
 // A flower for the singer's other hand: quick taps on the singer bring it out.
@@ -90,27 +126,27 @@ function flower(song: Song) {
   const glow =
     `<circle cx="300" cy="295" r="95" fill="url(#glow)" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.55" begin="${sec(bloomAt)}" dur="3s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="0.45;0.85;0.45" dur="${sec(2 * beat)}" begin="${sec(finaleAt)}" repeatCount="indefinite"/></circle>`
+    `<animate attributeName="opacity" values="0.45;0.85;0.45" dur="${lap(2 * beat)}" begin="${sec(finaleAt)}" repeatCount="indefinite"/></circle>`
   const r = random(11)
   let hearts = ''
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 5; i++) {
     // Each heart floats for 4s and is gone before the closing words appear.
     const begin = [0, 1, 2]
-      .map(k => finaleAt + i * 0.7 + k * 5.6)
+      .map(k => finaleAt + i * 1.1 + k * 5.5)
       .filter(t => t + 4 <= song.outroAt + 0.5)
       .map(sec)
       .join(';')
     const dx = Math.round((r() - 0.5) * 140)
-    const scale = (0.9 + r() * 0.8).toFixed(2)
+    const scale = (1.8 + r() * 0.9).toFixed(2)
     hearts += `<g transform="translate(300 290)"><g opacity="0"><animateTransform attributeName="transform" type="translate" values="0 0;${dx / 2} -60;${dx} -120" dur="4s" begin="${begin}"/><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.7;1" dur="4s" begin="${begin}"/><use href="#heart" transform="scale(${scale})" fill="${i % 2 ? '#ff6f91' : '#ffb3c7'}"/></g></g>`
   }
   let sparkles = ''
-  for (let i = 0; i < 7; i++) {
-    const x = 300 + (r() - 0.5) * 170
-    const y = 300 + (r() - 0.5) * 150
-    sparkles += `<g transform="translate(${n1(x)} ${n1(y)})"><use href="#sparkle" fill="#fff3b0" transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1.2;0" dur="1.6s" begin="${sec(finaleAt + r() * 2)}" repeatCount="indefinite"/></use></g>`
+  for (let i = 0; i < 5; i++) {
+    const x = 300 + (r() - 0.5) * 190
+    const y = 300 + (r() - 0.5) * 170
+    sparkles += `<g transform="translate(${n1(x)} ${n1(y)})"><use href="#sparkle" fill="#fff3b0" transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;2.4;0" dur="1.6s" begin="${sec(finaleAt + r() * 2)}" repeatCount="indefinite"/></use></g>`
   }
-  const sway = `<animateTransform attributeName="transform" type="rotate" values="0 300 491;2 300 491;0 300 491;-2 300 491;0 300 491" dur="${sec(2 * bar)}" begin="${sec(finaleAt)}" repeatCount="indefinite"/>`
+  const sway = `<animateTransform attributeName="transform" type="rotate" values="0 300 491;2 300 491;0 300 491;-2 300 491;0 300 491" dur="${lap(2 * bar)}" begin="${sec(finaleAt)}" repeatCount="indefinite"/>`
   return `${glow}<g>${sway}${pot}${stem}${leaf(297, 442, false, 5.5)}${leaf(303, 388, true, 9)}${bud}${bloom}</g>${hearts}${sparkles}`
 }
 
@@ -205,7 +241,7 @@ export const ROSA: Scenery = {
   defs: DEFS,
   wall,
   prop: flower,
-  backdrop: song => branches(song) + fireflies(song),
+  backdrop: song => branches(song) + fireflies(song) + remarks(song),
   overlay: song => garland(song) + petals(song),
   gadget: { pixels: TULIP, colors: TULIP_COLORS },
 }

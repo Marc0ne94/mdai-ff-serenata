@@ -1,19 +1,19 @@
 import type { Scenery } from '../draw'
-import { grow, n1, NEON, ORANGE, random, sec, shift, wordAt } from '../draw'
+import { grow, lap, n1, NEON, ORANGE, random, sec, shift, wordAt } from '../draw'
 import type { Song } from '../song'
 
 // The scenery of a go-live: a transport travelling from development to quality
 // to production, a calendar counting down to the day beside the singer, and the
 // client's phone ringing in the singer's hand. The transport is a lorry with a
-// Claude at the wheel, which lights the signs on the wall as it drives by and
-// is stopped by a red light in front of production, with the client on the
-// phone; when all is green it goes, and comes back to take the client along.
+// Claude at the wheel: it honks at the edge of the stage, lights the signs on
+// the wall as it drives by and is stopped by a red light in front of production,
+// with the client on the phone; when all is green it goes, and comes back to
+// take the client along, for a coffee together.
 
 const GREEN = '#3fb950'
 const LIT = '#7ee787'
 const AMBER = '#ffd166'
 const RED = '#d81b4f'
-const MONO = "Menlo, 'SF Mono', monospace"
 
 // Short names for what the drawings below are made of.
 const set = (attribute: string, value: string, t: number) => `<set attributeName="${attribute}" to="${value}" begin="${sec(t)}"/>`
@@ -36,36 +36,46 @@ const DEFS = `<defs>
 
 // The signs on the wall, where each hangs: development, quality, production,
 // with the traffic light before it.
-const SIGNS = [[185, 60], [430, 82], [896, 60]] as const
+const SIGNS = [[185, 60], [430, 86], [896, 60]] as const
 const LIGHT_X = 795
-// Where the lorry stops for the light, where it parks at the end, where it
-// comes in from, and where the client waits: all of it clear of the red button,
-// and inside what the camera sees when it is closest.
-const LORRY = { wait: 725, park: 790, off: -150, ground: 217 }
+// The lorry's places, by its middle: where it honks, half on the stage; where it
+// stops for the light, and in the end parks, between the singer and the
+// amplifier; where it comes in from. And where the client waits. All of it is
+// inside what the camera sees when it is closest.
+const LORRY = { gate: 30, stop: 690, off: -150, ground: 219 }
 const CLIENT_X = 138
+// How far it goes while it brakes or gets going, which takes it twice the time.
+const RAMP = 150
 
-// When everything happens, from the words: the lorry drives by each sign as it
-// is sung, at one speed, brakes, waits, goes on the green; in the finale it is
-// past the singer as he sings that it is done.
+// When everything happens, from the words: the lorry comes in for tonight, drives
+// by each sign as it is sung, at one speed, brakes, waits, goes on the green; in
+// the finale it is past the singer as he sings that it is done.
 function day(song: Song) {
-  const [dev, qas, prd, ask, almost, green, done, coffee, together] = ['dev', 'qas', 'produzione', 'allora', 'tutto verde', 'verde', 'è andata', 'caffè', 'con te'].map(word => wordAt(song, word))
+  const [ready, dev, qas, prd, ask, almost, green, done, coffee, together] = ['si va', 'dev', 'qas', 'produzione', 'allora', 'tutto verde', 'verde', 'è andata', 'caffè', 'con te'].map(word => wordAt(song, word))
   const call = song.lines[2]?.start
-  if (dev === undefined || qas === undefined || prd === undefined || ask === undefined || almost === undefined || green === undefined || done === undefined || coffee === undefined || together === undefined || call === undefined) return undefined
-  const { off, wait, park } = LORRY
+  if (ready === undefined || dev === undefined || qas === undefined || prd === undefined || ask === undefined || almost === undefined || green === undefined || done === undefined || coffee === undefined || together === undefined || call === undefined) return undefined
+  const { off, gate, stop } = LORRY
   const speed = (SIGNS[1][0] - SIGNS[0][0]) / (qas - dev)
   const fast = 1.12 * speed
   const back = done - 0.2 - (540 - off) / fast
+  // When it is at `x`, the first time across and the second.
+  const first = (x: number) => dev + (x - SIGNS[0][0]) / speed
+  const second = (x: number) => back + (x - off) / fast
   return {
-    dev, qas, prd, call, ask, almost, green, done, coffee, together, back,
-    enter: dev - (SIGNS[0][0] - off) / speed,
-    brake: dev + (wait - 150 - SIGNS[0][0]) / speed,
-    stop: dev + (wait + 150 - SIGNS[0][0]) / speed,
-    leave: green + 0.3,
-    out: green + 2.1,
-    slow: back + (park - 150 - off) / fast,
-    parked: back + (park + 150 - off) / fast,
+    ready, dev, qas, prd, call, ask, almost, green, done, coffee, together, back,
+    enter: ready - (2 * (gate - off)) / speed,
+    start: first(gate - RAMP),
+    away: first(gate + RAMP),
+    brake: first(stop - RAMP),
+    halt: first(stop + RAMP),
+    leave: green + 0.8,
+    out: green + 2.5,
+    slow: second(stop - RAMP),
+    parked: second(stop + RAMP),
     // When the box passes in front of the client, who is in it from then on.
-    picked: back + (CLIENT_X + 31 - off) / fast,
+    picked: second(CLIENT_X + 31),
+    // When the driver comes up to the singer.
+    ducks: [first(450), second(450)],
   }
 }
 type Day = NonNullable<ReturnType<typeof day>>
@@ -85,7 +95,7 @@ function landscape(song: Song) {
     const x = columnX(i)
     return (
       `<rect x="${x}" y="${COLUMN.top}" width="${COLUMN.w}" height="${COLUMN.bottom - COLUMN.top}" rx="2" fill="#1f2540" stroke="#2f3a5e" stroke-width="1"/>` +
-      `<text x="${x + COLUMN.w / 2}" y="28" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="6" fill="#9fb4ff">${name}</text>`
+      `<text x="${x + COLUMN.w / 2}" y="29" fill="#9fb4ff">${name}</text>`
     )
   }).join('')
   const arrows = [0, 1]
@@ -107,24 +117,24 @@ function landscape(song: Song) {
   const card =
     `<g>${hop(0, COLUMN.step, quality)}${hop(COLUMN.step, 2 * COLUMN.step, production)}` +
     `<rect x="${columnX(0) + 4}" y="52" width="18" height="12" rx="1.5" fill="#ffd166"/>` +
-    `<text x="${columnX(0) + 13}" y="60.5" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="6" fill="#3a2a55">TR</text></g>`
+    `<text x="${columnX(0) + 13}" y="62.3" fill="#3a2a55">TR</text></g>`
   // Live: production lights up green, with a tick and the word.
   const prd = columnX(2)
   const live =
     `<g opacity="0"><set attributeName="opacity" to="1" begin="${sec(song.finaleAt)}" fill="freeze"/>` +
     `<rect x="${prd}" y="${COLUMN.top}" width="${COLUMN.w}" height="${COLUMN.bottom - COLUMN.top}" rx="2" fill="${GREEN}" opacity="0.25">` +
-    `<animate attributeName="opacity" values="0.15;0.4;0.15" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt)}" repeatCount="indefinite"/></rect>` +
+    `<animate attributeName="opacity" values="0.15;0.4;0.15" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt)}" repeatCount="indefinite"/></rect>` +
     `<path d="M ${prd + 7} 41 l 4 4 l 8 -9" stroke="${GREEN}" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
-    `<text x="${prd + COLUMN.w / 2}" y="78" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="6" fill="${GREEN}">LIVE</text></g>`
+    `<text x="${prd + COLUMN.w / 2}" y="79" fill="${LIT}">LIVE</text></g>`
   return (
     `<rect x="606" y="16" width="96" height="86" fill="#3a2a55"/><rect x="610" y="20" width="88" height="78" fill="#161a2e"/>` +
-    columns + arrows + lights + card + live
+    `<g font-family="${NEON}" font-weight="800" font-size="12" text-anchor="middle">${columns}${arrows}${lights}${card}${live}</g>`
   )
 }
 
 // ---------- the calendar beside the singer ----------
 
-const CARD = { x: 210, y: 300, w: 180, h: 170, header: 30 }
+const CARD = { x: 210, y: 300, w: 180, h: 170, header: 36 }
 
 // One page torn off at the start of each of the first five lines: 5, 4, 3, 2,
 // 1, and under the last one the day itself.
@@ -143,7 +153,7 @@ function calendar(song: Song) {
   const cy = pageY + pageH / 2
   const go =
     `<g transform="translate(300 ${cy})"><g>` +
-    `<animateTransform attributeName="transform" type="scale" values="1;1.04;1" dur="${sec(song.beat)}" begin="${sec(song.finaleAt + 1)}" end="${sec(song.outroAt)}" repeatCount="indefinite"/>` +
+    `<animateTransform attributeName="transform" type="scale" values="1;1.04;1" dur="${lap(song.beat)}" begin="${sec(song.finaleAt + 1)}" end="${sec(song.outroAt)}" repeatCount="indefinite"/>` +
     `<g transform="translate(-300 ${-cy})">${sheet}${number('GO!', RED, 64)}${circle}</g></g></g>`
   // The pages above it, the topmost torn first.
   const tear = (t: number) =>
@@ -156,7 +166,7 @@ function calendar(song: Song) {
   }
   const header =
     `<rect x="${CARD.x}" y="${CARD.y}" width="${CARD.w}" height="${CARD.header}" rx="4" fill="${RED}"/>` +
-    `<text x="300" y="${CARD.y + 21}" text-anchor="middle" font-family="${MONO}" font-weight="700" font-size="16" letter-spacing="3" fill="#fff">GO-LIVE</text>` +
+    `<text x="300" y="${CARD.y + 29}" font-size="31" letter-spacing="3" fill="#fff">GO-LIVE</text>` +
     [240, 280, 320, 360].map(x => `<circle cx="${x}" cy="${CARD.y}" r="5" fill="#8d8d9a"/>`).join('')
   const easel =
     `<ellipse cx="300" cy="545" rx="110" ry="7" fill="#000" opacity="0.3"/>` +
@@ -167,7 +177,7 @@ function calendar(song: Song) {
   const glow =
     `<circle cx="300" cy="${pageY + pageH / 2}" r="130" fill="url(#goliveGlow)" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.6" begin="${sec(song.finaleAt)}" dur="1.2s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="0.45;0.8;0.45" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 1.2)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
+    `<animate attributeName="opacity" values="0.45;0.8;0.45" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt + 1.2)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
   const r = random(17)
   let sparkles = ''
   for (let i = 0; i < 5; i++) {
@@ -178,7 +188,7 @@ function calendar(song: Song) {
   // The calendar comes onto the stage at the start.
   // (The scale animates a group of its own: an animated transform replaces the
   // element's whole transform, so the position stays on the group around it.)
-  return `${glow}${easel}<g transform="translate(300 ${CARD.y + CARD.h})"><g transform="scale(0)">${grow(0.6, 1)}<g transform="translate(-300 ${-(CARD.y + CARD.h)})">${header}<g text-anchor="middle" font-family="${NEON}" font-weight="800">${go}${pages}</g></g></g></g><g fill="#fff3b0">${sparkles}</g>`
+  return `${glow}${easel}<g transform="translate(300 ${CARD.y + CARD.h})"><g transform="scale(0)">${grow(0.6, 1)}<g transform="translate(-300 ${-(CARD.y + CARD.h)})"><g text-anchor="middle" font-family="${NEON}" font-weight="800">${header}${go}${pages}</g></g></g></g><g fill="#fff3b0">${sparkles}</g>`
 }
 
 // ---------- the signs on the wall, behind the band ----------
@@ -229,14 +239,15 @@ const light = ({ almost, green }: Day) =>
   `<path d="M0 27h0M0 47h0M0 67h0" stroke="#33303f" stroke-width="15" ${ROUND}/>` +
   `<use href="#goliveLamp" y="27" fill="#ff4d4d">${set('y', '47', almost)}${set('fill', AMBER, almost)}${set('y', '67', green)}${set('fill', LIT, green)}</use></g>`
 
-// Fireworks between the signs through the finale, small and slow, in turn: the
-// rays shoot out of the middle, and go the way they went.
+// Fireworks between the signs in the closing bars, when the chaos has left the
+// air free, small and slow, in turn: the rays shoot out of the middle, and go
+// the way they went.
 function fireworks(song: Song) {
-  return [[276, 62, AMBER], [716, 38, '#ff6f91'], [334, 40, '#7dd3fc']]
+  return [[290, 58, AMBER, 1.4], [712, 32, '#ff6f91', 1.1], [348, 32, '#7dd3fc', 1.1]]
     .map(
-      ([x, y, color], k) =>
-        `<use href="#goliveBurst" x="${x}" y="${y}" stroke="${color}" stroke-dashoffset="21"><animate attributeName="stroke-dashoffset" values="21;0;-21" keyTimes="0;0.3;1" ` +
-        `begin="${sec(song.finaleAt + 0.3 + k * 1.3 * song.beat)}" dur="${sec(4 * song.beat)}" repeatCount="4"/></use>`,
+      ([x, y, color, size], k) =>
+        `<use href="#goliveBurst" transform="translate(${x} ${y}) scale(${size})" stroke="${color}" stroke-dashoffset="21"><animate attributeName="stroke-dashoffset" values="21;0;-21" keyTimes="0;0.3;1" ` +
+        `begin="${sec(song.outroAt + 0.2 + k * 1.3 * song.beat)}" dur="${sec(4 * song.beat)}" repeatCount="3"/></use>`,
     )
     .join('')
 }
@@ -246,7 +257,7 @@ function fireworks(song: Song) {
 // What somebody says, in a balloon over his head, its tip down to him; `wide`
 // is how wide the words are.
 const says = (x: number, wide: number, from: number, to: number, words: string) =>
-  pop(x, LORRY.ground - 57, from, to, `<path d="M0 0L-9 -14H${-wide / 2 - 4}V-44H${wide / 2 + 4}V-14H9Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><text y="-21" ${fitted(wide)}>${words}</text>`)
+  pop(x, LORRY.ground - 50, from, to, `<path d="M0 0L-8 -10H${-wide / 2 - 4}V-33H${wide / 2 + 4}V-10H8Z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/><text y="-14" ${fitted(wide)}>${words}</text>`)
 
 // The client: he walks in with his phone ringing, asks, and waits, hopping up
 // and down, until the lorry comes back and takes him along.
@@ -265,33 +276,42 @@ function client(song: Song, { call, ask, picked }: Day) {
 
 // The lorry, its middle at 0 and its wheels on 0, driving to the right: the
 // transport in its box, a Claude at the wheel, the client in the box at the end.
-function lorry(song: Song, { enter, brake, stop, leave, out, back, slow, parked, picked, done, coffee }: Day) {
-  const { off, wait, park, ground } = LORRY
-  const way = [[enter, off], [brake, wait - 150], [stop, wait], [leave, wait], [out, 1180], [back, 1180], [back, off], [slow, park - 150], [parked, park]] as const
-  const [even, braking] = ['0 0 1 1', '0.33 0.67 0.67 1']
+function lorry(song: Song, { enter, ready, start, away, brake, halt, leave, out, back, slow, parked, picked, done, ducks, coffee, together }: Day) {
+  const { off, gate, stop, ground } = LORRY
+  const way = [[enter, off], [ready, gate], [start, gate], [away, gate + RAMP], [brake, stop - RAMP], [halt, stop], [leave, stop], [out, 1180], [back, 1180], [back, off], [slow, stop - RAMP], [parked, stop]] as const
+  const [even, braking, going] = ['0 0 1 1', '0.33 0.67 0.67 1', '0.33 0 0.67 0.33']
   // The client jumps in, keeps down as they pass the singer, who is singing,
   // and is up again on his words.
   const up = [[picked, 0.4], [picked + 0.3, 1], [done - 0.5, 1], [done - 0.35, 0.4], [done + 0.35, 0.4], [done + 0.55, 1]] as const
   const share = (t: number, from: number, to: number) => +((t - from) / (to - from)).toFixed(4)
+  const hop = shift('0 0;0 -5', song.beat, picked, song.outroAt)
+  // Once a bar from `together` on.
+  const toast = `begin="${sec(together)}" dur="${lap(4 * song.beat)}" repeatCount="indefinite"/>`
   return (
     `<g transform="translate(${off} ${ground})"><animateTransform attributeName="transform" type="translate" begin="${sec(enter)}" dur="${sec(parked - enter)}" fill="freeze" calcMode="spline" ` +
-    `values="${way.map(([, x]) => `${x} ${ground}`).join(';')}" keyTimes="${way.map(([t]) => share(t, enter, parked)).join(';')}" keySplines="${[even, braking, even, '0.33 0 0.67 0.33', even, even, even, braking].join(';')}"/>` +
+    `values="${way.map(([, x]) => `${x} ${ground}`).join(';')}" keyTimes="${way.map(([t]) => share(t, enter, parked)).join(';')}" keySplines="${[braking, even, going, even, braking, even, going, even, even, even, braking].join(';')}"/>` +
     `<path d="M59 -20L146 -38V2L59 -15Z" fill="url(#goliveBeam)">${set('visibility', 'hidden', coffee)}</path><g>${shift('0 0;0 -1.2', 0.3, enter, parked)}` +
-    `<g visibility="hidden">${set('visibility', 'visible', picked)}<g transform="translate(-51 -22) scale(5)"><g><animateTransform attributeName="transform" type="scale" values="${up.map(([, h]) => `1 ${h}`).join(';')}" keyTimes="${up.map(([t]) => share(t, picked, done + 0.55)).join(';')}" begin="${sec(picked)}" dur="${sec(done + 0.55 - picked)}"/>` +
-    `<g transform="translate(0 -8)"><g>${shift('0 0;0 -1.6', song.beat, picked, song.outroAt)}<use href="#goliveClient"/><path d="M-1.6 0H0V3H-1.6ZM8 0H9.6V3H8Z" fill="${ORANGE}"/></g></g></g></g></g>` +
-    `<g transform="translate(4 -40) scale(4)"><use href="#goliveClaude"/><path d="M-0.3 -1.1H8.3V-0.4H10V0.3H-0.3Z" fill="#2f6fe0"/></g>` +
+    // Both of them hop to the beat once they are together.
+    `<g>${hop}<g visibility="hidden">${set('visibility', 'visible', picked)}<g transform="translate(-51 -26) scale(5)"><g><animateTransform attributeName="transform" type="scale" values="${up.map(([, h]) => `1 ${h}`).join(';')}" keyTimes="${up.map(([t]) => share(t, picked, done + 0.55)).join(';')}" begin="${sec(picked)}" dur="${sec(done + 0.55 - picked)}"/>` +
+    `<g transform="translate(0 -8)"><use href="#goliveClient"/><path d="M-1.6 0H0V3H-1.6ZM8 0H9.6V3H8Z" fill="${ORANGE}"/></g></g></g></g>` +
+    // The driver keeps down before the singer too, cap and all, and stands up for the coffee.
+    `<g transform="translate(4 -8) scale(4)"><g><animateTransform attributeName="transform" type="translate" values="0 0;2 -6;2 -4.5" begin="${sec(coffee)}" dur="0.4s" fill="freeze"/>` +
+    `<g><animateTransform attributeName="transform" type="scale" values="1 1;1 0.76;1 0.76;1 1" keyTimes="0;0.2;0.8;1" begin="${ducks.map(sec).join(';')}" dur="0.7s"/><g transform="translate(0 -8)"><use href="#goliveClaude"/><path d="M-0.3 -1.1H8.3V-0.4H10V0.3H-0.3Z" fill="#2f6fe0"/></g></g></g></g></g>` +
     `<path d="M-61 -43H-1V-12H-61Z" fill="${AMBER}" stroke="#c98f2a" stroke-width="2.5"/><text x="-31" y="-18" font-size="27">TR${set('visibility', 'hidden', song.finaleAt)}</text><text x="-31" y="-19" ${fitted(51)} visibility="hidden">LIVE!${set('visibility', 'visible', song.finaleAt)}</text>` +
     `<path d="M1 -27H50Q60 -26 60 -17V-8H1Z" fill="${RED}"/><path d="M39 -27L36 -39" stroke="#bfe6ff" stroke-width="2.6"/><path d="M24 -26L31 -33M-62 -10H60" stroke="#0d0b12" stroke-width="3.4"/><circle cx="57" cy="-18" r="3.4" fill="#fff3b0"/>` +
-    `<g visibility="hidden">${set('visibility', 'visible', coffee)}<use href="#goliveCup" x="42" y="-41"/><use href="#goliveCup" x="-13" y="-57"/></g></g>` +
+    // Two cups that clink between them, one the other's mirror image, and a heart comes out.
+    `<g visibility="hidden">${set('visibility', 'visible', coffee)}<g>${hop}<g id="goliveToast"><g><animateTransform attributeName="transform" type="rotate" values="0 8 -37;-16 8 -37;0 8 -37;0 8 -37" keyTimes="0;0.07;0.2;1" ${toast}<use href="#goliveCup" x="1" y="-51"/></g></g><use href="#goliveToast" transform="scale(-1 1)"/>` +
+    `<g opacity="0"><animateTransform attributeName="transform" type="translate" values="0 -66;0 -90" ${toast}<animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.06;0.14;0.5;0.8;1" ${toast}<use href="#heart" fill="#ff4f7b" transform="scale(1.2)"/></g></g></g></g>` +
     `<g id="goliveWheel"><circle cx="-40" cy="-9" r="9" fill="#0d0b12" stroke="#5a5a70" stroke-width="1.6"/><path d="M-45 -9H-35M-40 -14V-4" stroke="#d9d0e6" stroke-width="2.4"><animateTransform attributeName="transform" type="rotate" values="0 -40 -9;180 -40 -9" dur="0.4s" ` +
-    `begin="${[enter, leave, back].map(sec).join(';')}" end="${[stop, out, parked].map(sec).join(';')}" repeatCount="indefinite"/></path></g><use href="#goliveWheel" x="76"/></g>`
+    `begin="${[enter, start, leave, back].map(sec).join(';')}" end="${[ready, halt, out, parked].map(sec).join(';')}" repeatCount="indefinite"/></path></g><use href="#goliveWheel" x="76"/></g>`
   )
 }
 
-// What goes by in front of the stage; the driver answers while the light is red.
+// What goes by in front of the stage: the driver honks before he sets off, and
+// answers while the light is red.
 const street = (song: Song, today: Day) =>
   `<g font-family="${NEON}" font-weight="800" font-size="21" letter-spacing="1" text-anchor="middle" fill="#2b1c40">${client(song, today)}${lorry(song, today)}` +
-  `${says(LORRY.wait + 22, 89, today.ask + 1.5, today.ask + 4.2, 'È ROSSO!')}</g>`
+  `${says(LORRY.gate + 24, 66, today.ready - 0.3, today.start + 0.1, 'BI-BIP!')}${says(LORRY.stop + 22, 89, today.ask + 1.5, today.ask + 4.2, 'È ROSSO!')}</g>`
 
 // ---------- the client's phone for the singer's hand ----------
 

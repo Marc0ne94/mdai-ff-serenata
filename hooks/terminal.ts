@@ -1,8 +1,9 @@
 import { AMBIENCES } from './ambiences'
 import { climaxAt } from './chaos'
-import { GOLD, ORANGE, random } from './draw'
+import { GOLD, lineAt, ORANGE, random, wordAt } from './draw'
 import { lyricSpans } from './lyrics'
 import { SCENERIES } from './sets'
+import { hours } from './sets/venerdi'
 import type { AmbienceId, Line, Part, SceneryId, Song } from './song'
 import { ambienceOf, partsOf, sectionsOf } from './song'
 
@@ -20,11 +21,13 @@ type Level = 'big' | 'middle' | 'small'
 export type Fit = { columns: number; stage: number; hasBar: boolean; hasNext: boolean; rows: number }
 
 // Each size of the stage: the columns it needs, the fewest rows, the rows it
-// grows to before the next line gets one, and the most.
+// grows to before the next line gets one, and the most. Five rows show a small
+// Claude from hat to feet, so there the bar gives up its own; four cut it.
 const LEVELS: readonly { level: Level; columns: number; least: number; good: number; most: number }[] = [
   { level: 'big', columns: 104, least: 11, good: 11, most: 13 },
   { level: 'middle', columns: 70, least: 8, good: 8, most: 10 },
-  { level: 'small', columns: 50, least: 4, good: 6, most: 7 },
+  { level: 'small', columns: 50, least: 5, good: 6, most: 7 },
+  { level: 'small', columns: 50, least: 4, good: 4, most: 4 },
 ]
 const WIDEST = 140
 
@@ -49,16 +52,17 @@ export function fit(columns: number, maxRows: number, hasStage = true): Fit | nu
   return { columns: width, stage, hasBar, hasNext, rows: 1 + stage + (hasBar ? 1 : 0) + (hasNext ? 1 : 0) }
 }
 
-// How many rows pieces this wide take one after the other, wrapped in `columns`.
-export function rowsOf(widths: readonly number[], columns: number) {
+// How many rows pieces this wide take one after the other, `gap` apart, wrapped
+// in `columns`.
+export function rowsOf(widths: readonly number[], columns: number, gap = 0) {
   let rows = 1
   let used = 0
   for (const width of widths) {
-    if (used && used + width > columns) {
+    if (used && used + gap + width > columns) {
       rows++
       used = 0
     }
-    used += width
+    used += (used ? gap : 0) + width
   }
   return rows
 }
@@ -115,6 +119,13 @@ function canvas(width: number, height: number) {
       for (let x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) if (Math.abs(Math.hypot(x - cx, y - cy) - r) < 0.5) dot(x, y, color)
     }
   }
+  const disc = (cx: number, cy: number, r: number, color: number) => {
+    for (let y = -Math.ceil(r); y <= r; y++) for (let x = -Math.ceil(r); x <= r; x++) if (Math.hypot(x, y) <= r + 0.3) dot(cx + x, cy + y, color)
+  }
+  // From side to side, one colour under the other.
+  const bands = (top: number, foot: number, colors: readonly number[]) => {
+    for (let y = top; y < foot; y++) box(0, y, width, 1, colors[Math.floor(((y - top) / (foot - top)) * colors.length)] ?? BLACK)
+  }
   // Rows of letters, each a colour; '.' lets what is behind show.
   const art = (x: number, y: number, rows: readonly string[], colors: Readonly<Record<string, number>>) => {
     rows.forEach((row, j) => {
@@ -124,13 +135,14 @@ function canvas(width: number, height: number) {
       }
     })
   }
-  return { width, height, get, dot, tint, box, line, ring, art }
+  return { width, height, get, dot, tint, box, line, ring, disc, bands, art, copy: () => px.slice() }
 }
 type Canvas = ReturnType<typeof canvas>
 
 // Words written over the pixels, a letter to a cell; `back` is the board they
-// are on, spaces included, where they have one.
-type Label = { row: number; x: number; text: string; color: number; back?: number }
+// are on, spaces included, where they have one. Those that are on the wall
+// (`isBehind`) are hidden by whatever stands before it.
+type Label = { row: number; x: number; text: string; color: number; back?: number; isBehind?: boolean }
 
 // ---------- the moment ----------
 
@@ -145,15 +157,32 @@ type Moment = {
   floor: number
   // The beats played so far, the running one's fraction included.
   beats: number
+  // Counts the moves of the hands: one a beat, two in the drops.
+  moves: number
   part: Part
   isDrop: boolean
+  // How much of a drop's own light is on, from 0 to 1.
+  heat: number
   // The last ten seconds of the last drop, when everything happens at once:
-  // how long they have lasted, and how long they still have to.
+  // how long they have lasted, in steps of a fifth of a second, and how long
+  // they still have to.
   wild: Wild | null
   bassAt: number
   drumsAt: number
   bandEnd: number
   end: number
+  // Where each one stands, from the left.
+  at: Spots
+}
+type Spots = { bassist: number; singer: number; drums: number; keys: number; prop: number }
+
+function spotsOf(W: number, level: Level): Spots {
+  const at = (bassist: number, singer: number, drums: number, keys: number, prop: number) => {
+    const [a, b, d, k, p] = along(W, [bassist, singer, drums, keys, prop])
+    return { bassist: a ?? 0, singer: b ?? 0, drums: d ?? 0, keys: k ?? 0, prop: p ?? 0 }
+  }
+  if (level === 'big') return at(0.215, 0.5, 0.7, 0.89, 0.365)
+  return level === 'middle' ? at(0.165, 0.5, 0.71, 0.895, 0.33) : at(0.13, 0.4, 0.64, 0.87, 0)
 }
 
 function momentOf(song: Song, t: number, size: Fit): Moment {
@@ -164,6 +193,10 @@ function momentOf(song: Song, t: number, size: Fit): Moment {
   const climax = climaxAt(song)
   const level = levelOf(size)
   const H = 2 * size.stage
+  const isDrop = part === 'drop'
+  // The song's own beat, also in the songs that play in double time: a frame
+  // every tenth of a second would lose the faster one. Two of the fastest rock's.
+  const beats = t / (song.beat < 0.45 ? 2 * song.beat : song.beat)
   return {
     song,
     t,
@@ -171,21 +204,28 @@ function momentOf(song: Song, t: number, size: Fit): Moment {
     W: size.columns,
     H,
     floor: H - (H <= 8 ? 2 : { big: 7, middle: 5, small: 3 }[level]),
-    // The song's own beat, also in the songs that play in double time: a
-    // frame every tenth of a second would lose the faster one.
-    beats: t / song.beat,
+    beats,
+    moves: Math.floor(isDrop ? 2 * beats : beats),
     part,
-    isDrop: part === 'drop',
-    wild: part === 'drop' && t >= climax ? { past: t - climax, left: (section?.end ?? t) - t } : null,
+    isDrop,
+    heat: Math.round(4 * Math.max(0, ...partsOf(song, 'drop').map(({ start, end }) => Math.min(ramp(t, start, 0.5), 1 - ramp(t, end, 0.8))))) / 4,
+    wild: isDrop && t >= climax ? { past: paced(t - climax, 5), left: (section?.end ?? t) - t } : null,
     bassAt: song.bassAt ?? 2 * song.bar,
     drumsAt: song.drumsAt ?? 6 * song.bar,
     bandEnd: end - song.bar,
     end,
+    at: spotsOf(size.columns, level),
   }
 }
 
-// From 0 to 1 and back in `period` seconds, softly: light never flashes here.
-const swell = (t: number, period: number, from = 0) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (t / period + from))
+// How bright the `i`th of many little lights is: up and down in a few steps,
+// each at its own moment, `slow` seconds a step. Whatever changes on a stage is
+// written to the terminal anew, so things here move in steps, and seldom.
+const twinkle = (t: number, i: number, slow = 1) => [0.3, 0.65, 1, 0.65][Math.floor(t / slow + i * 2.7) % 4] ?? 1
+// Large light, that never jumps: from 0 to 1 in two steps, and back in two.
+const swell = (steps: number) => [0, 0.5, 1, 0.5][Math.floor(steps) % 4] ?? 0
+// The time, as it goes for what moves `rate` times a second.
+const paced = (t: number, rate: number) => Math.floor(t * rate) / rate
 const ramp = (t: number, from: number, dur: number) => Math.min(1, Math.max(0, (t - from) / dur))
 
 // ---------- the places, an album each ----------
@@ -219,7 +259,7 @@ type Place = {
   hat?: (c: Canvas, x: number, y: number, s: Body) => void
 }
 
-// A string of lights in swags along the top, each glowing at its own pace.
+// A string of lights in swags along the top.
 function garland(c: Canvas, { t, W }: Moment, wire: number, bulbs: readonly number[]) {
   const swag = 20
   for (let x = 0; x < W; x++) {
@@ -228,7 +268,7 @@ function garland(c: Canvas, { t, W }: Moment, wire: number, bulbs: readonly numb
     c.dot(x, y, wire)
     if (x % 5 === 2) {
       const i = (x - 2) / 5
-      c.dot(x, y + 1, mix(wire, bulbs[i % bulbs.length] ?? wire, 0.35 + 0.65 * swell(t, 2 + (i % 4) * 0.5, (i * 0.37) % 1)))
+      c.dot(x, y + 1, mix(wire, bulbs[i % bulbs.length] ?? wire, twinkle(t, i)))
     }
   }
 }
@@ -241,9 +281,8 @@ const lampsOf = ({ W, level }: Moment) => along(W, level === 'big' ? [0.315, 0.8
 
 // A flame that flickers, and the warm air around it.
 function flame(c: Canvas, t: number, x: number, y: number, seed: number) {
-  const glow = 0.1 + 0.06 * swell(t, 1.7, seed)
-  for (let j = -4; j <= 3; j++) for (let i = -5; i <= 5; i++) if (Math.hypot(i, j * 1.2) < 5) c.tint(x + i, y + j, 0xffb35c, glow)
-  const lean = Math.floor(t * 5 + seed * 7) % 3
+  for (let j = -4; j <= 3; j++) for (let i = -5; i <= 5; i++) if (Math.hypot(i, j * 1.2) < 5) c.tint(x + i, y + j, 0xffb35c, 0.14)
+  const lean = Math.floor(t * 2.5 + seed * 7) % 3
   c.dot(x, y, 0xffd166)
   c.dot(x, y - 1, 0xffd166)
   c.dot(x + (lean === 1 ? 1 : lean === 2 ? -1 : 0), y - 2, 0xff7b39)
@@ -253,6 +292,19 @@ function column(c: Canvas, x: number, top: number, floor: number, stone: number,
   c.box(x - 3, top, 7, 1, stone)
   for (let y = top + 1; y < floor - 1; y++) for (let i = -2; i <= 2; i++) c.dot(x + i, y, i === -2 || i === 2 ? shade : i === 0 ? mix(stone, shade, 0.4) : stone)
   c.box(x - 3, floor - 1, 7, 1, shade)
+}
+
+// A rack of servers, its lights blinking.
+function rack(c: Canvas, t: number, x: number, top: number, floor: number, r: () => number) {
+  c.box(x - 5, top, 11, floor - top, 0x2a3850)
+  c.box(x - 4, top + 1, 9, floor - top - 1, 0x0f1726)
+  for (let y = top + 2; y < floor; y += 2) {
+    c.box(x - 3, y, 4, 1, 0x26334b)
+    for (const i of [1, 3]) {
+      const color = r() < 0.65 ? 0x2ee6c0 : r() < 0.5 ? 0xffd166 : 0x4f8dff
+      c.dot(x + i, y, mix(0x0f1726, color, twinkle(t, r() * 9, 2)))
+    }
+  }
 }
 
 const PLACES: Record<AmbienceId, Place> = {
@@ -271,7 +323,7 @@ const PLACES: Record<AmbienceId, Place> = {
     cries: ['TUTTI IN PISTA!', 'CONGA!'],
     room: (c, m) => garland(c, m, 0x3a2a55, [0xffd166, 0xff6f91, 0xa78bfa, 0x7dd3fc]),
   },
-  // Racks of servers, their lights blinking each at its own pace.
+  // Rows of servers under the cables that feed them.
   datacenter: {
     wall: [0x111122, 0x112233, 0x112244],
     floor: [0x223344, 0x112233],
@@ -291,15 +343,7 @@ const PLACES: Record<AmbienceId, Place> = {
       for (const x of along(W, [level === 'big' ? 0.155 : 0.03, 0.3, 0.6, 0.79, 0.95])) {
         c.line(x - 2, 0, x - 2, 2, 0x2ee6c0, 0.6)
         c.line(x + 2, 0, x + 2, 2, 0x4f8dff, 0.6)
-        c.box(x - 5, 3, 11, floor - 3, 0x2a3850)
-        c.box(x - 4, 4, 9, floor - 4, 0x0f1726)
-        for (let y = 5; y < floor; y += 2) {
-          c.box(x - 3, y, 4, 1, 0x26334b)
-          for (let i = 0; i < 2; i++) {
-            const color = r() < 0.65 ? 0x2ee6c0 : r() < 0.5 ? 0xffd166 : 0x4f8dff
-            c.dot(x + 1 + 2 * i, y, mix(0x0f1726, color, 0.2 + 0.8 * swell(t, 0.9 + r() * 1.6, r())))
-          }
-        }
+        rack(c, t, x, 3, floor, r)
       }
     },
     // An operator's headset.
@@ -361,10 +405,10 @@ const PLACES: Record<AmbienceId, Place> = {
       for (let y = 7; y < m.floor; y += 5) for (let x = (y % 2) * 5 + 2; x < m.W; x += 10) c.tint(x, y, 0x8a3560, 0.4)
       garland(c, m, 0x4a1a34, [0xffd38a, 0xff9ab8])
       const r = random(11)
-      for (let i = 0; i < Math.round(m.W / 9); i++) {
+      const t = paced(m.t, 3)
+      for (let i = 0; i < Math.round(m.W / 16); i++) {
         const [x, slow, from, sway] = [r() * m.W, 7 + r() * 5, r(), 1 + r() * 2]
-        const y = ((m.t / slow + from) % 1) * (m.H + 2) - 1
-        c.dot(x + sway * Math.sin(m.t * 1.3 + from * 6), y, i % 3 ? 0xe0315e : 0xff8fb0)
+        c.dot(x + sway * Math.sin(t * 1.3 + from * 6), ((t / slow + from) % 1) * (m.H + 2) - 1, i % 3 ? 0xe0315e : 0xff8fb0)
       }
     },
     // A crown of little flowers.
@@ -388,7 +432,7 @@ const PLACES: Record<AmbienceId, Place> = {
     instruments: 'band',
     sparks: [GREEN, MAGENTA, CYAN],
     shouts: ['POM!', 'SU LE MANI!', 'ANCORA!'],
-    cries: ['UN UFO?!', 'POM!'],
+    cries: ['GIÙ IL MURO!', 'POM!'],
     room: (c, { t, W, H, floor, beats, drumsAt, isDrop, song }) => {
       const isOn = t >= drumsAt && t < song.outroAt + 1
       for (let x = 0; x < W; x++) {
@@ -396,11 +440,12 @@ const PLACES: Record<AmbienceId, Place> = {
         if (x % 4 < 2) c.dot(x, 1, 0x26242f)
         // The lamps light one after the other, a step to the beat; so do the lights low on the wall.
         if (x % 8 < 2) c.dot(x, 2, mix(0x1a1824, NEONS[Math.floor(x / 8) % 3] ?? 0, isOn && Math.floor(x / 8) % 4 === Math.floor(beats) % 4 ? 1 : 0.25))
-        if (x % 3 === 1) c.dot(x, floor - 1, mix(0x180c2a, NEONS[Math.floor(x / 3) % 3] ?? 0, isOn && Math.floor(x / 3) % 8 === Math.floor(2 * beats) % 8 ? 1 : 0.22))
+        if (x % 3 === 1) c.dot(x, floor - 1, mix(0x180c2a, NEONS[Math.floor(x / 3) % 3] ?? 0, isOn && Math.floor(x / 3) % 8 === Math.floor(beats) % 8 ? 1 : 0.22))
       }
       for (let y = floor + 2; y < H; y += 2) c.box(0, y, W, 1, 0x440055)
       if (!isDrop) return
-      const sweep = Math.sin((2 * Math.PI * t) / (8 * song.beat)) * 0.22
+      // The lasers turn with the beat, a step each.
+      const sweep = [-0.2, 0, 0.2, 0][Math.floor(beats) % 4] ?? 0
       for (const [side, x, color] of [[1, 0.1 * W, GREEN], [-1, 0.9 * W, MAGENTA]] as const) {
         for (let i = 0; i < 3; i++) {
           const angle = 0.42 + i * 0.36 + side * sweep
@@ -545,9 +590,9 @@ export function mouthAt(song: Song, t: number) {
   return 0
 }
 
-// How a Claude moves at this moment: a hop on the beat from when it plays, a
-// jump in the drops, or the song's own move there (a dance, a nod, a bow of
-// the head). `off` puts it on the other half of the beat.
+// How a Claude moves at this moment: up and down with the beat from when it
+// plays, a jump in the drops, or the song's own move there (a dance, a nod, a bow of
+// the head). `off` puts it on the other beats.
 function moveOf(m: Moment, s: Body, from: number, off: 0 | 1, feet: number): Pose {
   // When all is played they take a bow, less of one behind an instrument that
   // would hide the face, and look up again for the curtain.
@@ -556,14 +601,15 @@ function moveOf(m: Moment, s: Body, from: number, off: 0 | 1, feet: number): Pos
   const beat = Math.floor(m.beats)
   const u = m.beats - beat
   const isOn = u < 0.5
-  if (!m.isDrop) return { lift: isOn === !off ? 1 : 0 }
+  // By turns, a beat each: when one is up its neighbours are down.
+  if (!m.isDrop) return { lift: beat % 2 === off ? 1 : 0 }
   // Not out of the picture: there is a hat on that head.
   const high = Math.min({ 8: 2, 12: 3, 16: 4 }[s.w] ?? 2, Math.max(1, feet - s.legs - s.body - 1))
   if (m.song.headbang) return { lift: 0, bow: isOn ? high : 0 }
   if (m.song.nod) return { lift: isOn ? 0 : 1, lean: isOn ? (beat % 2 ? 1 : -1) * (s.w > 8 ? 2 : 1) : 0 }
   // Two by two, a beat each; all together at the end.
   const isUp = m.wild || m.song.dance || beat % 2 === off
-  return { lift: isUp ? Math.round(high * 4 * u * (1 - u)) : isOn ? 1 : 0, side: m.song.dance && !isOn ? (beat % 2 ? 1 : -1) : 0 }
+  return { lift: isUp ? Math.round(high * ([0.6, 1, 0.6, 0][Math.floor(4 * u)] ?? 0)) : 0, side: m.song.dance && !isOn ? (beat % 2 ? 1 : -1) : 0 }
 }
 
 const blinks = (t: number, from: number) => (t + from) % 4.3 > 4.15
@@ -602,7 +648,7 @@ function bassist({ c, m, place, s, cx, feet }: Player) {
   const isBig = s.w > 8
   const pose = moveOf(m, s, m.bassAt, 0, feet)
   const isPlaying = m.t >= m.bassAt && m.t < m.bandEnd
-  const strum = isPlaying && Math.floor(2 * m.beats) % 2 ? 1 : 0
+  const strum = isPlaying ? m.moves % 2 : 0
   const { x, top } = claude(c, s, cx, feet, BACK, { ...pose, arms: [null, null], isBlinking: blinks(m.t, 1.3) }, place.hat)
   const y = top + (pose.bow ?? 0)
   if (place.instruments === 'romana') {
@@ -634,13 +680,13 @@ function drummer({ c, m, place, s, cx, feet }: Player) {
   const half = isBig ? 12 : 9
   const [face, edge] = place.riser
   const isPlaying = m.t >= m.drumsAt && m.t < m.song.outroAt
-  const hand = isPlaying ? (Math.floor(2 * m.beats) % 2 ? 1 : -1) : 0
+  const hand = isPlaying ? (m.moves % 2 ? 1 : -1) : 0
   const floor = m.H - { big: 4, middle: 3, small: 2 }[m.level]
   if (floor > feet) {
     c.box(cx - half, feet, 2 * half, floor - feet, face)
     c.box(cx - half, feet, 2 * half, 1, edge)
   }
-  const pose = moveOf(m, s, m.drumsAt, 1, feet)
+  const pose = moveOf(m, s, m.drumsAt, 0, feet)
   const high = isBig ? 2 : 1
   const { x, top } = claude(c, s, cx, feet, BACK, { ...pose, arms: [high * hand, -high * hand], isBlinking: blinks(m.t, 2.1) }, place.hat)
   const y = top + (pose.bow ?? 0) + s.armY
@@ -660,7 +706,7 @@ function drummer({ c, m, place, s, cx, feet }: Player) {
     for (let i = -2; i <= 2; i++) if (isBig || Math.abs(i) < 2) c.dot(sx + i, sy + (tip ? Math.sign(i) : 0), metal)
   }
   const drum = isBig ? DRUM.middle : DRUM.small
-  const boom = isPlaying && m.beats % 1 < 0.4
+  const boom = isPlaying && Math.floor(m.beats) % 2
   const colors = DRUM_COLORS[place.instruments]
   c.art(Math.round(cx) - (isBig ? 5 : 4), feet - drum.length, drum, boom ? { ...colors, R: mix(colors.R, 0xffffff, 0.35) } : colors)
 }
@@ -669,7 +715,7 @@ function drummer({ c, m, place, s, cx, feet }: Player) {
 function keyboardist({ c, m, place, s, cx, feet }: Player) {
   const isBig = s.w > 8
   const isPlaying = m.t >= 0.2 && m.t < m.bandEnd
-  const step = isPlaying ? Math.floor(2 * m.beats) : 0
+  const step = isPlaying ? m.moves : 0
   const pose = moveOf(m, s, 0.2, 1, feet)
   const { x, top } = claude(c, s, cx, feet, BACK, { ...pose, arms: [null, null], isBlinking: blinks(m.t, 3.2) }, place.hat)
   if (place.instruments === 'antica') {
@@ -717,7 +763,7 @@ function keyboardist({ c, m, place, s, cx, feet }: Player) {
 // In front, in the light: the singer, hands up in the drops, at the microphone.
 function singer({ c, m, place, s, cx, feet }: Player) {
   const { song, t } = m
-  const pose = moveOf(m, s, m.bassAt, 0, feet)
+  const pose = moveOf(m, s, m.bassAt, 1, feet)
   const beat = Math.floor(m.beats)
   const isIn = t >= m.bassAt && t < song.outroAt + 1
   const up = s.w > 8 ? 2 : 1
@@ -753,14 +799,14 @@ function thingOf(scenery: SceneryId) {
 
 // It stands beside the singer: a rose grows in its pot until it blooms, any
 // other thing comes up on a little box as the band comes in, and the box bounces
-// it on the beat.
+// it in the drops.
 function prop(c: Canvas, m: Moment, place: Place, cx: number, feet: number) {
   const { rows, colors } = thingOf(m.song.scenery)
   const wide = rows[0]?.length ?? 0
   const isRose = m.song.scenery === 'rosa'
   const shown = Math.ceil(rows.length * (isRose ? 0.25 + 0.75 * ramp(m.t, 0, m.song.bloomAt) : ramp(m.t, m.bassAt, 1.2)))
   const x = Math.round(cx - wide / 2)
-  const hop = !isRose && m.t > m.bassAt + 1.2 && m.t < m.bandEnd && m.beats % 1 >= 0.5 ? 1 : 0
+  const hop = !isRose && m.isDrop && m.moves % 2 ? 1 : 0
   const base = feet - 3
   // The rose shows its foot first, the rest its head.
   const part = isRose ? rows.slice(rows.length - shown) : rows.slice(0, shown)
@@ -798,10 +844,10 @@ function rain(c: Canvas, m: Moment, wild: Wild) {
 // begins, then without end in the last ten seconds.
 function sparks(c: Canvas, m: Moment, colors: readonly number[]) {
   const starts = partsOf(m.song, 'drop').map(d => d.start)
-  const since = m.wild ? m.wild.past : m.t - (starts.filter(at => m.t >= at).at(-1) ?? Infinity)
+  const since = m.wild ? m.wild.past : paced(m.t - (starts.filter(at => m.t >= at).at(-1) ?? Infinity), 6)
   if (since < 0 || (!m.wild && since > 2.4)) return
   const r = random(41)
-  const many = Math.round(m.W / 1.5)
+  const many = Math.round(m.W / (m.wild ? 6 : 3))
   for (let i = 0; i < many; i++) {
     const [late, wide, high, long] = [r(), r(), r(), 1.3 + r() * 0.7]
     const u = since - late * (m.wild ? 2 : 0.4)
@@ -809,7 +855,8 @@ function sparks(c: Canvas, m: Moment, colors: readonly number[]) {
     const k = (u % long) / long
     const x = i % 2 ? 0.27 * m.W + (wide - 0.4) * 0.34 * m.W * k : 0.8 * m.W + (wide - 0.6) * 0.34 * m.W * k
     const y = m.H - (0.6 + 0.6 * high) * m.H * 4 * k * (1 - k)
-    c.dot(x, y, colors[i % colors.length] ?? 0)
+    // As tall as a cell, and right on it: it is seen, and it is one to write.
+    c.box(x, 2 * Math.floor(y / 2), 1, 2, colors[i % colors.length] ?? 0)
   }
 }
 
@@ -834,7 +881,7 @@ function parade(c: Canvas, m: Moment, x: number, many: number, wear: (x: number,
   if (m.H <= 10) return
   for (let i = many - 1; i >= 0; i--) {
     const isUp = (2 * m.beats + i) % 2 < 1
-    claude(c, SMALL, x - 14 * i, m.H + (m.level === 'small' ? 5 : 3), i % 2 ? BACK : SKIN, { lift: isUp ? 1 : 0, hands: isUp ? 1 : -1 }, (_, hx, hy) => wear(hx, hy, i))
+    claude(c, SMALL, 6 * Math.round(x / 6) - 14 * i, m.H + (m.level === 'small' ? 5 : 3), i % 2 ? BACK : SKIN, { lift: isUp ? 1 : 0, hands: isUp ? 1 : -1 }, (_, hx, hy) => wear(hx, hy, i))
   }
 }
 
@@ -842,8 +889,9 @@ function parade(c: Canvas, m: Moment, x: number, many: number, wear: (x: number,
 // its crest's, `k` how much of what is in it is hidden.
 function flood(c: Canvas, { t, W, H }: Moment, deep: number, body: number, crest: number, k: number) {
   if (deep < 0.5) return
+  const drift = 3 * paced(t, 2)
   for (let x = 0; x < W; x++) {
-    const top = Math.round(H - deep + 0.8 * Math.sin(x * 0.35 - t * 3))
+    const top = Math.round(H - deep + 0.8 * Math.sin(x * 0.35 - drift))
     for (let y = top; y < H; y++) c.tint(x, y, y === top ? crest : body, y === top ? 0.9 : k)
   }
 }
@@ -878,9 +926,9 @@ const HORSE: Picture = {
   ],
   colors: { W: 0xb9824a, M: 0xd8452f, K: BLACK, H: 0x2a1a10, E: 0xffffff, B: 0x7a4f24, O: 0x4a2f16 },
 }
-const SAUCER: Picture = {
-  rows: ['....GGGGGGG....', '...GGOOOOOGG...', '...GGKOOOKGG...', '.MMMMMMMMMMMMM.', 'MMYMMYMMMYMMYMM', '...LLLLLLLLL...'],
-  colors: { G: 0x7fd4ff, O: SKIN, K: BLACK, M: 0x9aa0c4, Y: 0xffe45e, L: 0x5c6290 },
+const BURST: Picture = {
+  rows: ['Y....Y....Y', '.YY..Y..YY.', '..YYYYYYY..', '..YYWWWYY..', 'YYYWWWWWYYY', '..YYWWWYY..', '..YYYYYYY..', '.YY..Y..YY.', 'Y....Y....Y'],
+  colors: { Y: 0xffe45e, W: 0xffffff },
 }
 const LITTLE_HEART: Picture = { rows: ['HH.HH', 'HHHHH', '.HHH.', '..H..'], colors: { H: 0xff5c93 } }
 
@@ -888,7 +936,7 @@ const LITTLE_HEART: Picture = { rows: ['HH.HH', 'HHHHH', '.HHH.', '..H..'], colo
 // what the desktop's stage does. What goes by passes behind the singer, whose
 // face is never covered; only what rises from the floor comes over the singer
 // too. All of it has gone by the time the drop ends.
-type Layer = 'behind the band' | 'behind the singer' | 'over all'
+type Layer = 'on the wall' | 'behind the band' | 'behind the singer' | 'over all'
 const CHAOS: Record<AmbienceId, (c: Canvas, m: Moment, wild: Wild, layer: Layer) => void> = {
   // A ball of mirrors comes down and its light wheels round the room; a conga goes by.
   club: (c, m, wild, layer) => {
@@ -908,15 +956,18 @@ const CHAOS: Record<AmbienceId, (c: Canvas, m: Moment, wild: Wild, layer: Layer)
       const [x, y] = [m.W * (0.5 + ring * Math.cos(angle)), m.floor * (0.5 + 1.1 * ring * Math.sin(angle))]
       for (const side of [0, 1]) c.tint(x + side, y, [0xffffff, 0xff9ad5, 0x9fe8ff][i % 3] ?? 0, 0.6 * on)
     }
+    // Its mirrors in rows, one in a few catching the light as it turns, the side away from it in the shade.
+    c.box(cx, 0, 1, cy - r, 0x8a84b0)
     for (let y = -r; y <= r; y++) {
       for (let x = -r; x <= r; x++) {
         if (Math.hypot(x, y) > r + 0.4) continue
-        const tile = (Math.floor((x + r + wild.past * 4) / 2) + Math.floor((y + r) / 2)) % 3
-        c.dot(cx + x, cy + y, mix([0xffffff, 0xa79fe0, 0x6a61a8][tile] ?? 0, 0x2b2350, x > r / 2 ? 0.4 : 0))
+        const glint = (Math.floor(wild.past * 2.5) + x + 3 * y + 5 * r) % 7 === 0
+        c.dot(cx + x, cy + y, glint ? 0xffffff : x + y > r / 2 ? 0x6a61a8 : y % 2 ? 0x9a92d4 : 0xc4bdf2)
       }
     }
   },
-  // The alarm, a red that breathes slowly, and the coolant floods the room, a rubber duck on it.
+  // The alarm, its red lamps swelling and fading by turns along the wall, a
+  // second each way, and the coolant floods the room, a rubber duck on it.
   datacenter: (c, m, wild, layer) => {
     const deep = (m.level === 'small' ? 0.3 : 0.36) * m.H * during(wild, 0.4, 1.6)
     if (layer === 'over all') flood(c, m, deep, 0x1fa79a, 0xd6fff6, 0.55)
@@ -924,9 +975,13 @@ const CHAOS: Record<AmbienceId, (c: Canvas, m: Moment, wild: Wild, layer: Layer)
       const x = Math.round(gone(wild) * (m.W + 9)) - 9
       c.art(x, Math.round(m.H - deep - 4 + 0.8 * Math.sin(m.t * 2)), DUCK.rows, DUCK.colors)
     }
-    if (layer !== 'behind the band') return
-    const red = Math.round(8 * during(wild, 0) * swell(wild.past, 2)) / 24
-    for (let y = 0; y < m.floor; y++) for (let x = 0; x < m.W; x++) c.tint(x, y, 0xe5232b, red)
+    if (layer !== 'on the wall') return
+    for (const [i, x] of along(m.W, [0.13, 0.33, 0.62, 0.79, 0.97]).entries()) {
+      const lit = swell(2 * (wild.past + i))
+      const glow = (0.2 + 0.5 * lit) * during(wild, 0)
+      for (let y = 0; y < m.floor; y++) for (let far = -9; far <= 9; far++) c.tint(x + far, y, 0xff2a2a, glow * Math.max(0, 1 - Math.hypot(far, 1.3 * y) / 10))
+      c.box(x - 1, 0, 3, 2, mix(0x882222, 0xff6655, lit))
+    }
   },
   // Zeus on his cloud throws a bolt every other beat; a wooden horse rolls by,
   // under him or, on a stage too low for both, when he has gone.
@@ -957,7 +1012,7 @@ const CHAOS: Record<AmbienceId, (c: Canvas, m: Moment, wild: Wild, layer: Layer)
   serata: (c, m, wild, layer) => {
     if (layer !== 'behind the band') return
     if (!isLove(m.song)) {
-      for (const x of lampsOf(m)) blaze(c, m.t, x, m.floor + 1, 1.1 * m.floor * during(wild, 0))
+      for (const x of lampsOf(m)) blaze(c, paced(m.t, 3), x, m.floor + 1, 1.1 * m.floor * during(wild, 0))
       return
     }
     const r = random(53)
@@ -967,21 +1022,24 @@ const CHAOS: Record<AmbienceId, (c: Canvas, m: Moment, wild: Wild, layer: Layer)
       if (up > 0 && wild.left > slow * (1 - (up % 1))) c.art(Math.round(x + 2 * Math.sin(up * 7 + i)), Math.round(m.H - (up % 1) * (m.H + 5)), LITTLE_HEART.rows, LITTLE_HEART.colors)
     }
   },
-  // A flying saucer takes a Claude of the crowd away, and brings it back on the other side.
+  // A wrecking ball on its chain, a Claude in a hard hat riding it, swings from
+  // one wall to the other, and there is a burst where it hits.
   rave: (c, m, wild, layer) => {
     if (layer !== 'behind the singer' || m.level === 'small') return
-    const isBack = wild.past >= 5
-    const past = wild.past - (isBack ? 5 : 0)
-    const stop = isBack ? Math.round(0.77 * m.W) : clearing(m)
-    const x = Math.round(stop + (m.W + 9 - stop) * ramp(past, 4, 0.9) ** 2)
-    const y = Math.round(1 - 8 * (1 - ramp(past, 0.1, 0.8)))
-    const light = Math.min(ramp(past, 0.9, 0.4), 1 - ramp(past, 3.6, 0.4))
-    if (light > 0) {
-      for (let j = y + 6; j < m.H; j++) for (let i = -Math.floor(3 + (j - y) / 5); i <= 3 + (j - y) / 5; i++) c.tint(x + i, j, 0xc8ffe8, 0.4 * light)
-      const up = ramp(past, 1.2, 2.2)
-      claude(c, SMALL, x, m.H + 8, SKIN, { lift: Math.round((isBack ? 1 - up : up) * (m.H - y)), hands: Math.floor(4 * past) % 2 ? 1 : -1 })
-    }
-    c.art(x - 7, y, SAUCER.rows, SAUCER.colors)
+    const r = m.level === 'big' ? 4 : 3
+    const swings = Math.max(0, wild.past - 0.6) / 1.8
+    const x = Math.round(m.W * (0.5 - 0.41 * Math.cos(Math.PI * swings)))
+    const y = Math.round(m.floor - r + 1 - (m.floor + 4) * (1 - during(wild, 0, 0.8)))
+    const side = Math.round(swings) % 2 ? 1 : -1
+    if (swings > 0.5 && wild.left > 1 && Math.abs(swings - Math.round(swings)) < 0.14) c.art(x + side * r - 5, y - 4, BURST.rows, BURST.colors)
+    c.line(x + (m.W / 2 - x) * 0.12, 0, x, y - r, 0x9a94b4)
+    c.disc(x, y, r, 0x4a4560)
+    for (let i = -r; i <= r; i++) for (const j of [0, 1]) c.dot(x + i, y + j, (i + j + 2 * r) % 4 < 2 ? 0xffe45e : 0x17141c)
+    c.dot(x - 1, y - r + 1, 0x8f89ac)
+    claude(c, SMALL, x, y - r + 1, SKIN, { lift: 0, hands: 1 }, (_, hx, hy) => {
+      c.box(hx - 1, hy - 1, 10, 1, 0xffd23b)
+      c.box(hx + 1, hy - 2, 6, 1, 0xffd23b)
+    })
   },
   // The volcano: ash like snow, and people in togas who run from the lava.
   roma: (c, m, wild, layer) => {
@@ -995,9 +1053,10 @@ const CHAOS: Record<AmbienceId, (c: Canvas, m: Moment, wild: Wild, layer: Layer)
     }
     if (layer !== 'behind the band') return
     const r = random(59)
-    for (let i = 0; i < m.W / 2; i++) {
-      const [x, slow, from] = [r() * m.W, 2.5 + r() * 2, r()]
-      if (wild.past > from * 2) c.tint(x + Math.sin(wild.past + i), ((wild.past / slow + from) % 1) * m.H, 0xb8aca8, 0.8 * during(wild, 0))
+    const past = paced(wild.past, 2.5)
+    for (let i = 0; i < m.W / 3; i++) {
+      const [x, slow, from] = [r() * m.W, 3.5 + r() * 2, r()]
+      if (past > from * 2) c.tint(x + Math.sin(past + i), ((past / slow + from) % 1) * m.H, 0xb8aca8, 0.8 * during(wild, 0))
     }
   },
 }
@@ -1016,34 +1075,29 @@ function beam(c: Canvas, m: Moment, cx: number, narrow: number, wide: number, co
   }
 }
 
-function lights(c: Canvas, m: Moment, place: Place, at: Spots) {
-  const slow = Math.max(2.4, 4 * m.song.beat)
-  const drop = m.isDrop ? 1 : 0
+function lights(c: Canvas, m: Moment, place: Place) {
+  const { at } = m
   const wide = { big: 15, middle: 10, small: 7 }[m.level]
   const out = 1 - ramp(m.t, m.song.outroAt + 1, 2)
-  const light = (from: number, turn: number) => out * ramp(m.t, from, 1.5) * (drop ? 0.12 + 0.24 * swell(m.t, slow, turn) : 0.14)
-  beam(c, m, at.bassist, 2, wide, place.beams[0], light(m.bassAt, 0))
-  beam(c, m, at.keys, 2, wide, place.beams[1], light(m.drumsAt, 0.5))
+  const light = (from: number) => out * ramp(m.t, from, 1.5) * (0.14 + 0.16 * m.heat)
+  beam(c, m, at.bassist, 2, wide, place.beams[0], light(m.bassAt))
+  beam(c, m, at.keys, 2, wide, place.beams[1], light(m.drumsAt))
   beam(c, m, at.singer, 3, wide * 1.2, 0xfff6d8, 0.2 * ramp(m.t, m.bassAt - 0.8, 1.5))
 }
 
 // The crowd of the rave at both edges, Claudes too, seen from behind: arms up,
-// jumping on the beat, the stage's light along the top of them, a glow stick each.
-const FAN = ['LL........LL', 'XX........XX', 'XX.LLLLLL.XX', 'XXXXXXXXXXXX', '.XXXXXXXXXX.', ...Array.from({ length: 6 }, () => '..XXXXXXXX..')]
+// jumping by turns, the stage's light along the top of them, a glow stick each.
+const FAN = ['L........L', 'X.LLLLLL.X', 'XXXXXXXXXX', '..XXXXXX..', '..XXXXXX..', '..XXXXXX..', '..X.XX.X..']
 function crowd(c: Canvas, m: Moment) {
   if (m.level === 'small') return
   const isOn = m.t >= m.drumsAt && m.t < m.song.outroAt + 1
   const many = m.level === 'big' ? 2 : 1
-  // Where there is less room they stand half out of the picture, clear of the instruments.
-  const out = m.level === 'big' ? 0 : 5
   for (let i = 0; i < 2 * many; i++) {
-    const k = i % many
-    const x = i < many ? k * 12 - out : m.W - 12 - k * 12 + out
-    const u = (m.beats + (i % 2) * 0.5) % 1
-    const up = isOn ? Math.round((m.wild ? 3 : 1.6) * 4 * u * (1 - u)) : 0
-    const y = m.H - 6 + k - up
-    c.art(x, y, FAN, { X: k ? 0x3a2a58 : 0x4a366e, L: k ? 0x9a5a5c : 0xc7765e })
-    c.box(i < many ? x + (out ? 11 : 0) : x + (out ? 0 : 11), y - 3, 1, 3, NEONS[i % 3] ?? GREEN)
+    const isLeft = i < many
+    const x = isLeft ? 11 * i : m.W - 10 - 11 * (i - many)
+    const y = m.H - 6 + (i % 2) - (isOn && (m.moves + i) % 2 ? (m.isDrop ? 2 : 1) : 0)
+    c.art(x, y, FAN, { X: 0x6a3a3a, L: 0xd08060 })
+    c.box(isLeft ? x + 9 : x, y - 3, 1, 3, NEONS[i % 3] ?? GREEN)
   }
 }
 
@@ -1101,8 +1155,9 @@ function lettering(text: string, W: number, H: number) {
 }
 
 // The curtain opens on the first bars and closes after the bow: the song's name
-// is on it, then its closing words, and they part with the cloth. Answers how
-// much of each side it covers.
+// is on it, then its closing words. The cloth hangs still and only its edge
+// goes by, a gold braid along it: a cloth that slid would be all to write anew,
+// time after time. Answers how much of each side it covers.
 function curtain(c: Canvas, { song, t, end }: Moment, place: Place) {
   const soft = (u: number) => u * u * (3 - 2 * u)
   const shut = t < end ? 1 - soft(ramp(t, 1.3, 1.5)) : soft(ramp(t, end + 1.7, 1.2))
@@ -1110,28 +1165,444 @@ function curtain(c: Canvas, { song, t, end }: Moment, place: Place) {
   if (!edge) return 0
   const [fold, cloth] = place.curtain
   const isLit = lettering(SCENERIES[song.scenery].neon[t < end ? 0 : 1], c.width, c.height)
-  for (let x = 0; x < edge; x++) {
-    const from = x + Math.floor(c.width / 2) - edge
-    const color = mix(fold, cloth, [0, 0.5, 1, 1, 0.6, 0.2][from % 6] ?? 0)
-    for (let y = 0; y < c.height; y++) {
-      const isHem = c.height > 8 && y === c.height - 1
-      for (const [at, u] of [[x, from], [c.width - 1 - x, c.width - 1 - from]] as const) c.dot(at, y, isLit(u, y) ? hex(GOLD) : isHem ? BRONZE : isLit(u - 1, y - 1) ? fold : color)
+  for (let i = 0; i < edge; i++) {
+    const color = shut < 1 && i === edge - 1 ? BRONZE : mix(fold, cloth, [0, 0.5, 1, 1, 0.6, 0.2][i % 6] ?? 0)
+    for (const x of [i, c.width - 1 - i]) {
+      for (let y = 0; y < c.height; y++) {
+        const isHem = c.height > 10 && y === c.height - 1
+        c.dot(x, y, isLit(x, y) ? hex(GOLD) : isHem ? BRONZE : isLit(x - 1, y - 1) ? fold : color)
+      }
     }
   }
   return edge
 }
 
-// ---------- the stage ----------
+// ---------- what each song brings ----------
 
-type Spots = { bassist: number; singer: number; drums: number; keys: number; prop: number }
-function spotsOf({ W, level }: Moment): Spots {
-  const at = (bassist: number, singer: number, drums: number, keys: number, prop: number) => {
-    const [a, b, d, k, p] = along(W, [bassist, singer, drums, keys, prop])
-    return { bassist: a ?? 0, singer: b ?? 0, drums: d ?? 0, keys: k ?? 0, prop: p ?? 0 }
-  }
-  if (level === 'big') return at(0.215, 0.5, 0.7, 0.89, 0.365)
-  return level === 'middle' ? at(0.165, 0.5, 0.71, 0.895, 0.33) : at(0.13, 0.4, 0.64, 0.87, 0)
+// What a song puts behind the band, in the story its words tell: it draws on the
+// bare wall, and has the album's `room` put its own things before it, or not at
+// all. Nearly all of it stands still, and what stands still costs nothing.
+type World = (c: Canvas, m: Moment, room: () => void) => Label[] | void
+
+// A board that hangs over the band, its middle at `x`.
+const board = (x: number, row: number, text: string, color: number, back: number): Label => ({ row, x: Math.round(x - text.length / 2) - 1, text: ` ${text} `, color, back })
+
+// The board of a clock, which reads the last of its hours to have come: between
+// the bassist and the singer, or over the keyboard where the prop is as high.
+function clockOf({ t, W, level }: Moment, hours: readonly (readonly [number | undefined, string])[], color: number, back: number): Label[] {
+  const text = hours.findLast(([from]) => from !== undefined && t >= from)?.[1] ?? ''
+  return level === 'small' ? [] : [board((level === 'big' ? 0.31 : 0.885) * W, 1, text, color, back)]
 }
+
+// Words written on the wall one after the other, each in its colour, `shown`
+// letters of them.
+type Words = readonly (readonly [string, number])[]
+function written(row: number, x: number, words: Words, shown = Infinity): Label[] {
+  let at = 0
+  return words.map(([text, color]) => {
+    const from = at
+    at += text.length
+    return { row, x: x + from, text: text.slice(0, Math.max(0, shown - from)), color, isBehind: true }
+  })
+}
+
+// A letter in pixels, its top left at `x`, `y`.
+function letter(c: Canvas, x: number, y: number, char: string, color: number) {
+  const wide = widthOf(char)
+  rowsOfLetter(char).forEach((bits, j) => {
+    for (let i = 0; i < wide; i++) if ((bits >> (wide - 1 - i)) & 1) c.dot(x + i, y + j, color)
+  })
+}
+
+// A hill, lit on its left side: its top at `cx`, `top`, its foot `wide` to each side.
+function hill(c: Canvas, cx: number, top: number, foot: number, wide: number, color: number, shade: number) {
+  for (let y = top; y < foot; y++) {
+    const half = Math.round(1 + ((y - top) / (foot - top)) * (wide - 1))
+    for (let x = -half; x <= half; x++) c.dot(cx + x, y, x < half * 0.25 ? color : shade)
+  }
+}
+
+function stars(c: Canvas, foot: number, many: number, seed: number) {
+  const r = random(seed)
+  for (let i = 0; i < many; i++) c.dot(r() * c.width, 1 + r() * (foot - 2), r() < 0.3 ? 0xeeeeff : 0x7777aa)
+}
+
+// The city along the wall, its windows lit where `lamp` gives a colour.
+function city(c: Canvas, foot: number, tall: number, color: number, lamp: () => number | undefined) {
+  const r = random(23)
+  for (let x = 0; x < c.width;) {
+    const [wide, high] = [5 + 2 * Math.floor(r() * 3), Math.round(tall * (0.45 + 0.55 * r()))]
+    c.box(x, foot - high, wide, high, r() < 0.5 ? color : mix(color, 0xffffff, 0.08))
+    for (let y = foot - high + 1; y < foot - 1; y += 2) {
+      for (let k = x + 1; k < x + wide - 1; k += 2) {
+        const light = lamp()
+        if (light !== undefined) c.dot(k, y, light)
+      }
+    }
+    x += wide
+  }
+}
+
+const HOUSE: Picture = {
+  rows: ['....R....', '...RRR...', '..RRRRR..', '.RRRRRRR.', 'RRRRRRRRR', '.BBBBBBB.', '.BLLBLLB.', '.BLLBLLB.', '.BBBBBBB.', '.BBBDDBB.', '.BBBDDBB.'],
+  colors: { R: 0x1e6fd9, B: 0x5a4580, D: 0x2a1a33 },
+}
+const PALM: Picture = {
+  rows: ['..GGG.GGG..', '.GGGGGGGGG.', 'GGG.GGG.GGG', 'G..G.B.G..G', '.....B.....', '....B......', '....B......', '....B......', '...B.......', '...B.......', '...B.......'],
+  colors: { G: 0x2f7a4a, B: 0x6a4030 },
+}
+const TRUCK: Picture = { rows: ['YYYYYYYY....', 'YYYYYYYYRRR.', 'YYYYYYYYRCCR', 'YYYYYYYYRRRR', 'RRRRRRRRRRRR', '.KK....KKK..'], colors: { Y: 0xffcc44, R: 0xcc3344, C: 0xaaddff, K: 0x111118 } }
+const SHIP: Picture = { rows: ['...WW...', '...WWW..', '...WWWW.', 'B..BB..B', 'BBBBBBBB', '.BBBBBB.'], colors: { W: 0xeeddcc, B: 0x5a3320 } }
+
+// The code on the wall, a line for each one sung before the refrain, and where
+// it stands: clear of the heads.
+const [NAME, CALL, SIGNS, VALUE] = [0x79c0ff, 0xd2a8ff, 0xaab0b8, 0x7ee787]
+const CODE: readonly { row: number; at: number; words: Words }[] = [
+  { row: 0, at: 0.125, words: [['tutto', NAME], ['.pronto', CALL], [' = ', SIGNS], ['vero;', VALUE]] },
+  { row: 1, at: 0.125, words: [['codice', NAME], ['.pulisci', CALL], ['();', SIGNS]] },
+  { row: 0, at: 0.79, words: [['amico', NAME], ['.riposa', CALL], ['();', SIGNS]] },
+  { row: 1, at: 0.79, words: [['canto', CALL], ['(', SIGNS], ['te', NAME], [');', SIGNS]] },
+]
+// The day over the gulf, hour by hour: the sky's colours from the top, then the sea's.
+const DAY: readonly (readonly [number, number, number, number])[] = [
+  [0x554477, 0x996688, 0xdd9988, 0x556688],
+  [0x3377bb, 0x5599cc, 0x88bbdd, 0x336699],
+  [0x4488bb, 0x77aacc, 0xccccaa, 0x3377aa],
+  [0x553366, 0xaa4466, 0xee8855, 0x774466],
+  [0x111133, 0x222244, 0x333355, 0x1a2244],
+]
+
+const WORLDS: Record<SceneryId, World> = {
+  // In the garland's place a climbing rose: it grows along the wall while the
+  // song asks, and blooms with the refrain, a flower after the other.
+  rosa: (c, { t, W, song, level }) => {
+    const grown = W * (0.2 + 0.8 * ramp(paced(t, 2), 3, song.finaleAt - 5))
+    const at = (x: number) => (level === 'small' ? 1 : 3) + Math.round(1.6 * Math.sin(x * 0.27))
+    for (let x = 0; x < grown; x++) {
+      c.dot(x, at(x), 0x3f8f45)
+      if (x % 4 === 1) c.box(x, at(x) + (x % 8 === 1 ? 1 : -1), 2, 1, 0x6fb055)
+    }
+    for (let i = 0; 11 * i + 7 < grown; i++) {
+      const [x, y] = [11 * i + 7, at(11 * i + 7)]
+      if (t < song.finaleAt + 0.12 * i) c.box(x, y - 1, 2, 2, 0xb3123f)
+      else c.art(x - 2, y - 2, ['.RRR.', 'RRPRR', 'RPPPR', 'RRPRR', '.RRR.'], { R: 0xdd2255, P: 0xff88aa })
+    }
+  },
+  // The code is written on the wall as it is sung; with the refrain it is all green.
+  codice: (_c, { t, W, song, level }, room) => {
+    if (level === 'small') return room()
+    const isDone = t >= song.finaleAt
+    return CODE.flatMap(({ row, at, words }, i) => {
+      const long = words.reduce((sum, [text]) => sum + text.length, 0)
+      const line: Words = isDone ? [...words.map(([text]) => [text, GREEN] as const), [' ✓', GREEN]] : words
+      return written(row, Math.round(at * W), line, isDone ? long + 2 : Math.floor(9 * (t - (song.lines[i]?.start ?? 0))))
+    })
+  },
+  // The way to production: each stop lights up as the song gets there, and the
+  // truck that takes it all there goes by.
+  golive: (c, { t, W, H, level, song }, room) => {
+    room()
+    const leaves = lineAt(song, 'dev') ?? Infinity
+    c.art(Math.round(ramp(paced(t, 7), leaves, 7) * (W + 12)) - 12, H - 7, TRUCK.rows, TRUCK.colors)
+    if (level === 'small') return
+    const stops: [string, number][] = [['DEV', leaves], ['QAS', wordAt(song, 'qas') ?? 0], ['PRD', song.finaleAt]]
+    return along(W, [0.15, 0.3, 0.815]).map((x, i) => {
+      const [name, at] = stops[i] ?? ['', 0]
+      return board(x, 1, name, t >= at ? 0x001a08 : 0x8888aa, t >= at ? GREEN : 0x222233)
+    })
+  },
+  // A wall of question marks, hearts at the last refrain; the books it has
+  // read; and what each player answers.
+  domanda: (c, { t, W, H, floor, level, song, at }, room) => {
+    if (level === 'small') return room()
+    const last = partsOf(song, 'drop').at(-1)?.start ?? 0
+    const r = random(19)
+    // Clear of the name in the corner.
+    const marks = Array.from({ length: Math.floor(W / 2) - 5 }, (_, i): Label => {
+      const [row, x, k] = [Math.floor((r() * floor) / 2), 10 + 2 * i, r()]
+      return t > last + 0.02 * i
+        ? { row, x, text: '♥', color: mix(0x552244, 0xff5c93, k), isBehind: true }
+        : { row, x, text: '?', color: mix(0x44307a, 0xb79aff, k), isBehind: true }
+    })
+    ;[0xcc4466, 0x44aa77, 0xddaa44, 0x4477bb, 0x8855bb].forEach((color, i) => t > 8 + 0.7 * i && c.box(2 + ((i * 3) % 4), H - 2 - i, 9 - (i % 3), 1, color))
+    const answers: [string, string, number][] = [['numero', '42', at.bassist], ['segnale', '▂▄▆', at.drums], ['errore', '!', at.keys]]
+    const isSaid = (word: string) => [0, 1].some(nth => {
+      const from = wordAt(song, word, nth)
+      return from !== undefined && t >= from && t < from + 3
+    })
+    return [...marks, ...answers.filter(([word]) => isSaid(word)).map(([, text, x]) => board(x, 0, text, BLACK, 0xffffff))]
+  },
+  // The data that fly, one and zero, down between the racks under a thin moon;
+  // in the refrain they are all there is.
+  hana: (c, { t, W, floor, level, at, isDrop }, room) => {
+    if (!isDrop) room()
+    const [x, r] = [at.singer - (level === 'small' ? 9 : 14), level === 'small' ? 3 : 4]
+    c.disc(x, 4, r, 0xddddbb)
+    c.disc(x + 2, 3, r - 1, 0x112233)
+    if (level === 'small') return
+    const places = isDrop ? Array.from({ length: Math.floor(W / 4) }, (_, i) => 4 * i + 1) : along(W, [0.115, 0.205, 0.245, 0.625, 0.745, 0.845, 0.99])
+    return places.flatMap((x, k) => Array.from({ length: Math.floor(floor / 2) }, (_, row): Label => {
+      const past = (Math.floor(2 * t) + 5 * k + 9 - row) % (isDrop ? 6 : 9)
+      return { row, x, text: (row * 7 + k * 3) % 5 < 2 ? '0' : '1', color: mix(0x112233, 0x55ffcc, [1, 0.7, 0.45, 0.25][past] ?? 0), isBehind: true }
+    }).filter(({ color }) => color !== 0x112233))
+  },
+  // The city out of a window as wide as the wall, its lights out one by one as
+  // it falls asleep; two racks work on among the houses, and the day comes with
+  // the last words.
+  turno: (c, m) => {
+    const { t, W, floor, level, song, bassAt } = m
+    const dawn = Math.round(6 * ramp(t, song.outroAt - 4, 9)) / 6
+    c.bands(0, floor, [0x1a1a44, 0x2a2a66, 0x443a77, 0x554488].map((color, i) => mix(color, [0x6677aa, 0xaa88aa, 0xee9988, 0xffbb88][i] ?? 0, dawn)))
+    if (dawn < 0.5) stars(c, floor, W / 6, 3)
+    c.disc(Math.round(0.39 * W), 4, level === 'small' ? 2 : 3, mix(0xeeeecc, 0xffbb88, dawn))
+    const r = random(31)
+    city(c, floor, 0.7 * floor, mix(0x11152b, 0x445070, dawn), () => (bassAt + r() * (song.finaleAt + 25) > t || r() < 0.05 ? 0xffcc66 : undefined))
+    const leds = random(7)
+    for (const x of along(W, [0.3, 0.79])) rack(c, t, x, Math.round(0.45 * floor), floor, leds)
+    return clockOf(m, [
+      [0, '22:00'], [lineAt(song, 'luce'), '00:00'], [wordAt(song, 'due'), '02:00'], [wordAt(song, 'tre'), '03:00'],
+      [partsOf(song, 'break')[0]?.start, '04:00'], [partsOf(song, 'drop')[1]?.start, '05:00'], [song.outroAt, '07:00'],
+    ], 0xff6655, 0x1a0a0a)
+  },
+  // The sea the colour of wine, up to the columns' feet; the sun goes down on it
+  // and a ship sails home.
+  tempio: (c, { t, W, H, floor, level, at, end }, room) => {
+    const far = floor - 3
+    c.bands(0, far, [0x221133, 0x332255, 0x553366, 0x774477])
+    c.disc(at.singer, far - 11 + Math.round((11 * t) / end), level === 'big' ? 11 : 8, 0xffbb66)
+    c.bands(far, H, [0x773355, 0x662244, 0x551133, 0x441133])
+    c.art(Math.round((W + 16) * ramp(paced(t, 2.5), 3, end - 8)) - 10, far - 4, SHIP.rows, SHIP.colors)
+    room()
+    c.bands(floor, H, [0x662244, 0x551133, 0x441133])
+    const drift = Math.floor(1.5 * t)
+    for (let y = far; y < H; y += 2) for (let x = 0; x < W; x++) if ((x + (y % 4 ? drift : -drift) + 5 * y + 4 * W) % 11 < 4) c.dot(x, y, y < floor ? 0xaa5577 : 0x994466)
+  },
+  // The wind and the rain, that do not depend on us; at the refrain they give
+  // way to a rainbow.
+  stoa: (c, { t, W, floor, level, song }, room) => {
+    const clear = Math.round(4 * ramp(t, song.finaleAt, 0.8)) / 4
+    c.bands(0, floor, [0x222233, 0x222a44, 0x333a55].map((color, i) => mix(color, [0x4477aa, 0x6699bb, 0x99bbcc][i] ?? 0, clear)))
+    if (clear === 1) {
+      const [cx, rx, ry] = [W / 2, 0.42 * W, floor - 1]
+      ;[0xdd4455, 0xee8844, 0xeecc55, 0x55aa66, 0x4477cc].forEach((color, k) => {
+        for (let x = 0; x < W; x++) {
+          const u = 1 - ((x - cx) / (rx - 1.6 * k)) ** 2
+          if (u > 0) for (const y of [0, 1]) if (t > song.finaleAt + 0.8 + (1.5 * x) / W) c.dot(x, floor + y - Math.sqrt(u) * (ry - k), color)
+        }
+      })
+    }
+    room()
+    if (clear) return
+    const r = random(13)
+    for (let i = 0; i < W / 14; i++) c.art(Math.round(14 * i + 4 * r()) - 3, 1 + (i % 2), CLOUD.rows, { C: 0x777b99, D: 0x4a5072 })
+    if (level === 'small') return
+    const rows = Math.floor(floor / 2)
+    return Array.from({ length: Math.round(W / 4) }, (_, i): Label => {
+      const [x, row] = [Math.floor(r() * W), (Math.floor(5 * t) + Math.floor(20 * r())) % (rows + 1)]
+      return { row: 2 + row, x: x - row, text: '/', color: i % 3 ? 0x6677aa : 0xaabbdd, isBehind: true }
+    })
+  },
+  // Two peaks with the moon between them, and the vapours that creep over the floor.
+  delfi: (c, { t, W, H, floor, at, isDrop }, room) => {
+    c.bands(0, floor, [0x111133, 0x222255, 0x443366])
+    stars(c, floor, W / 6, 9)
+    c.disc(at.prop + 3, 4, 3, 0xddddbb)
+    hill(c, Math.round(0.29 * W), 3, floor, 0.17 * W, 0x55507a, 0x3a3560)
+    hill(c, Math.round(0.8 * W), 2, floor, 0.17 * W, 0x55507a, 0x332f58)
+    room()
+    const drift = Math.floor(1.5 * t)
+    for (let y = floor + 1; y < H; y += 2) for (let x = 0; x < W; x++) if ((x + (y % 4 === 1 ? drift : -drift) + 9 * y + 4 * W) % 23 < 14) c.tint(x, y, isDrop ? 0xffdd99 : 0xccbbee, 0.3)
+  },
+  // The garden of the Lyceum; and when the song says who a friend is, the two
+  // players at the sides have one each, another themselves who does what they do.
+  liceo: (c, m, room) => {
+    const { t, W, H, floor, level, at, song } = m
+    c.bands(0, floor, [0x335577, 0x558899, 0x99aa88])
+    for (let i = 0; 13 * i < W; i++) hill(c, 13 * i + 6, i % 2 ? 4 : 2, floor, 3, 0x336644, 0x224433)
+    c.box(0, floor - 2, W, 2, 0x3a6a44)
+    room()
+    const from = lineAt(song, 'altro me') ?? 0
+    if (t < from) return
+    const near = Math.round(ramp(paced(t, 6), from, 1) * { big: 9, middle: 6, small: 4 }[level])
+    const { back, feet } = standing(H, level)
+    claude(c, back, at.bassist + near, feet, 0xd8b89c, moveOf(m, back, m.bassAt, 0, feet), PLACES.antico.hat)
+    claude(c, back, at.keys + near, feet, 0xd8b89c, moveOf(m, back, 0.2, 1, feet), PLACES.antico.hat)
+  },
+  // The three stars, each lit as it is named, a heart as large as the wall
+  // around the singer, and candles along the front.
+  principio: (c, { t, W, H, floor, level, song, at, beats, isDrop }, room) => {
+    c.bands(0, floor, [0x1a0a2a, 0x2a1133, 0x441a3a])
+    stars(c, floor, W / 5, 21)
+    room()
+    const wide = level === 'big' ? 3 : 2
+    if (t >= song.finaleAt) {
+      const color = mix(0x881a44, 0xaa2255, isDrop ? swell(2 * beats) : 0)
+      const k = Math.round(4 * ramp(t, song.finaleAt, 0.6)) / 4
+      const [left, high] = [at.singer - 7 * wide, 6 * wide]
+      for (let y = 0; y < high; y++) for (let x = 0; x < 14 * wide; x++) if (HEART[Math.floor(y / wide)]?.[Math.floor(x / (2 * wide))] === 'H') c.tint(left + x, y - 1, color, k)
+    }
+    for (let x = 4; x < W && level !== 'small'; x += 9) {
+      if (t < 0.4 + 0.04 * x) continue
+      c.box(x, H - 2, 1, 2, 0xddccbb)
+      c.dot(x, H - 3, Math.floor(2 * t + x) % 5 ? 0xffcc55 : 0xff8844)
+    }
+    const names: [string, number][] = [['mav', 0.295], ['m2v', 0.625], ['m4v', 0.8]]
+    return names.flatMap(([name, place]) => {
+      const from = wordAt(song, name) ?? Infinity
+      if (t < from) return []
+      const x = Math.round(place * W)
+      const k = 1 - 0.6 * ramp(t, from, 1.5)
+      c.line(x - 3, 2, x + 3, 2, 0xffeeaa, 0.5 + 0.5 * k)
+      c.line(x, 0, x, 5, 0xffeeaa, 0.5 + 0.5 * k)
+      c.box(x - 1, 1, 3, 3, 0xffffff)
+      return level === 'small' ? [] : [{ row: 3, x: x - 1, text: name.toUpperCase(), color: 0xffddee }]
+    })
+  },
+  // The wall as an equalizer, and over the keyboard the battery, that fills up
+  // refrain by refrain, over the brim too.
+  batteria: (c, { t, W, floor, level, beats, isDrop, song, bassAt }, room) => {
+    room()
+    const isQuiet = t < bassAt || t >= song.outroAt
+    const r = random(Math.floor(beats / (isDrop ? 1 : 2)))
+    for (let x = 1; x < W - 3; x += 5) {
+      const high = isQuiet ? 1 : Math.round((isDrop ? 0.85 : 0.5) * (floor - 3) * (0.3 + 0.7 * r()))
+      const color = x < W / 2 ? mix(GREEN, CYAN, (2 * x) / W) : mix(CYAN, MAGENTA, (2 * x) / W - 1)
+      c.box(x, floor - 1 - high, 4, high, mix(BLACK, color, 0.3))
+      c.box(x, floor - 2 - high, 4, 1, mix(BLACK, color, 0.8))
+    }
+    if (level === 'small') return
+    const drops = partsOf(song, 'drop')
+    const isOver = t >= (drops.at(-1)?.start ?? Infinity)
+    const full = Math.min(5, Math.floor(1 + (4 * t) / (drops[0]?.start ?? t)))
+    const [x, back] = [Math.round(0.885 * W) - 7, isOver ? 0xffdd44 : full < 3 ? 0xee7733 : GREEN]
+    c.box(x - 1, 1, 14, 4, 0xccccdd)
+    c.box(x + 13, 2, 1, 2, 0xccccdd)
+    const text = `${isOver ? 200 : 20 * full}%`.padStart(8).padEnd(12)
+    const cells = Math.round((12 * full) / 5)
+    return [
+      { row: 1, x, text: text.slice(0, cells), color: BLACK, back, isBehind: true },
+      { row: 1, x: x + cells, text: text.slice(cells), color: 0xffffff, back: 0x222233, isBehind: true },
+    ]
+  },
+  // The transports on their belt, one by one into production: stuck and red in
+  // the breaks, green in the drops; and how late it is.
+  cutover: (c, m, room) => {
+    room()
+    const { t, W, floor, part, isDrop, beats, song } = m
+    const row = Math.floor((floor - 5) / 2)
+    c.box(0, 2 * row + 4, W, 1, 0x555566)
+    const isStuck = part === 'break'
+    const way = isStuck ? 0 : Math.floor(beats) * (isDrop ? 2 : 1)
+    const isDone = isDrop || t >= song.outroAt
+    const [box, tape] = isDone ? [0x22884a, 0xccffdd] : isStuck ? [0x882233, 0xffccd0] : [0x885a33, 0xffe0aa]
+    const crates = Array.from({ length: Math.ceil(W / 11) + 1 }, (_, i): Label => {
+      const x = 11 * i + (way % 11) - 11
+      c.box(x, 2 * row, 7, 4, box)
+      return { row: row + 1, x: x + 2, text: isDone ? ' ✓ ' : isStuck ? 'RC8' : String(901 + ((((i - Math.floor(way / 11)) % 9) + 9) % 9)), color: tape, isBehind: true }
+    })
+    const [night, late] = partsOf(song, 'break')
+    const [first, second] = partsOf(song, 'drop')
+    return crates.concat(clockOf(m, [
+      [0, '03:00'], [night?.start, '03:59'], [first?.start, '04:00'], [late?.start, '05:30'], [second?.start, '06:00'], [wordAt(song, 'buongiorno'), '07:00'],
+    ], 0xff5555, 0x1a0808))
+  },
+  // The clock of a Friday afternoon, half past five as it is sung, and as it
+  // strikes six the wall is gone: a beach, palms, the sun behind the singer.
+  venerdi: (c, m, room) => {
+    const { t, W, H, floor, level, song, at, part } = m
+    const free = song.finaleAt
+    if (t < free) {
+      room()
+      const count = ['tre', 'due', 'uno'].findLastIndex(word => t >= (wordAt(song, word) ?? Infinity))
+      if (part === 'break' && count >= 0) {
+        for (const x of along(W, [0.13, 0.335, 0.785])) letter(c, x, level === 'small' ? 1 : 4, String(3 - count), MAGENTA)
+      }
+      return clockOf(m, hours(song), 0xffaa44, 0x1a1008)
+    }
+    const sea = floor - 3
+    c.bands(0, sea, [0x332266, 0x552d80, 0x884090, 0xbb5588])
+    c.disc(at.singer, sea - 3, level === 'big' ? 13 : level === 'middle' ? 10 : 6, 0xffcc44)
+    c.bands(sea, floor, [0x2277aa, 0x3399bb])
+    c.bands(floor, H, [0xccaa77, 0xbb9966, 0xaa8855])
+    const drift = Math.floor(1.5 * t)
+    for (let x = 0; x < W; x++) if ((x + drift) % 12 < 5) c.dot(x, floor - 1, 0xddeeff)
+    for (const x of along(W, [0.31, 0.79])) c.art(x - 5, Math.max(0, floor - 11), PALM.rows, PALM.colors)
+    // Out of the dark of the room, not all of a sudden.
+    const dusk = 1 - Math.round(4 * ramp(t, free - 0.1, 0.7)) / 4
+    if (dusk) for (let y = 0; y < H; y++) c.line(0, y, W - 1, y, BLACK, dusk)
+    return clockOf(m, [[free, '18:00'], [partsOf(song, 'drop').at(-1)?.start, 'WEEKEND!']], 0x001a08, GREEN)
+  },
+  // The night of the fable, and with the first refrain the castle comes up out
+  // of it, flags on its towers.
+  favola: (c, { t, W, floor, level, song, moves }, room) => {
+    c.bands(0, floor, [0x000011, 0x110a2a, 0x221144])
+    stars(c, floor, W / 4, 8)
+    room()
+    const down = floor - Math.round(floor * ramp(t, song.finaleAt - 0.2, 1))
+    if (down === floor) return
+    const stone = 0x5a4f99
+    for (let x = 0; x < W; x++) c.box(x, floor + down - 5 - (x % 6 < 3 ? 1 : 0), 1, 6, stone)
+    for (const [i, x] of along(W, [0.14, 0.33, 0.61, 0.79, 0.98]).entries()) {
+      const [half, top] = [i % 2 ? 5 : 4, down + (level === 'small' ? 3 : 6) - (i % 2)]
+      c.box(x - half, top, 2 * half, floor - top, mix(stone, 0xffffff, 0.2))
+      c.box(x + half - 2, top, 2, floor - top, stone)
+      for (let k = 0; k <= 4; k++) c.box(x - half - 1 + k, top - 1 - k, 2 * (half + 1 - k), 1, k % 2 ? 0xdd3a99 : 0xbb2a80)
+      c.box(x - 1, top + 2, 2, 2, 0xffcc55)
+      c.box(x, top - 7, 1, 2, 0xaaaacc)
+      c.box(x + 1, top - 7 + ((moves + i) % 2), 3, 1, GREEN)
+    }
+    c.box(0, floor, W, 1, PLACES.rave.edge)
+  },
+  // The gulf seen between the columns, Vesuvius smoking over it, and a whole day
+  // that goes by.
+  meridiana: (c, { t, W, floor, end }, room) => {
+    const at = Math.min(3.99, (4 * t) / end)
+    const [from, to] = [DAY[Math.floor(at)], DAY[Math.floor(at) + 1]]
+    const hour = (i: number) => mix(from?.[i] ?? 0, to?.[i] ?? 0, Math.round(4 * (at % 1)) / 4)
+    const shore = floor - 4
+    c.bands(0, shore, [hour(0), hour(1), hour(2)])
+    const u = paced(t, 1) / (0.86 * end)
+    if (u < 1) c.disc(0.12 * W + 0.8 * W * u, shore - (shore - 3) * Math.sin(Math.PI * u), 2, 0xffee99)
+    c.bands(shore, floor, [hour(3), mix(hour(3), BLACK, 0.2)])
+    const [green, shade] = [mix(0x668866, hour(0), 0.35), mix(0x446655, hour(0), 0.45)]
+    hill(c, Math.round(0.36 * W), 3, shore, 0.16 * W, green, shade)
+    hill(c, Math.round(0.78 * W), 4, shore, 0.12 * W, green, shade)
+    c.box(Math.round(0.36 * W) - 1, 2, 3, 1, 0xbbaaaa)
+    c.box(Math.round(0.36 * W) + 1, 1, 4, 1, 0x998899)
+    room()
+  },
+  // A window as wide as the wall that shows a window that shows a window: one
+  // more at every refrain, all of them the same desk.
+  scrivania: (c, { t, W, floor, song, at, moves, isDrop, level }, room) => {
+    room()
+    const many = t < (lineAt(song, 'accendo') ?? 0) ? 0 : 1 + partsOf(song, 'drop').filter(d => t >= d.start).length + (isDrop ? 1 : 0)
+    return Array.from({ length: Math.min(4, many) }, (_, k): Label[] => {
+      const half = Math.round(0.37 * W * 0.68 ** k)
+      const [x, row] = [at.singer - half, k + (level === 'small' ? 0 : 1)]
+      const isLit = isDrop && moves % 4 === k
+      c.box(x, 2 * row, 2 * half, floor - 2 * row - k, isLit ? 0x77ccff : 0x4466bb)
+      c.box(x + 1, 2 * row + 2, 2 * half - 2, floor - 2 * row - k - 3, [0x111a3a, 0x16224a, 0x1c2c5c, 0x24386e][k] ?? 0)
+      return level === 'small' ? [] : written(row, x + 1, [['♥ ', 0xffaacc], ['scrivania', isLit ? BLACK : 0xffffff]])
+    }).flat()
+  },
+  // A street of houses behind the band: one after the other the lights come on
+  // in them, as SAP gets there.
+  casa: (c, { t, W, floor, level, song, moves, isDrop }, room) => {
+    room()
+    const many = Math.ceil(W / 11)
+    const top = floor - HOUSE.rows.length
+    // First those that are seen between one player and the next.
+    const order = [3, 8, 1, 6, 10, 4, 0, 9, 11, 5, 2, 12, 7].filter(i => i < many)
+    return Array.from({ length: many }, (_, i): Label[] => {
+      const isLit = t > 6 + (order.indexOf(i) / many) * (song.outroAt - 14)
+      const hop = isDrop && isLit && (moves + i) % 4 === 0 ? 2 : 0
+      c.art(11 * i, top - hop, HOUSE.rows, { ...HOUSE.colors, L: isLit ? 0xffcc66 : 0x2a1a3a, ...(isLit ? {} : { R: 0x44447a, B: 0x443a66 }) })
+      return isLit && level !== 'small' ? written(Math.floor((top - hop + 3) / 2), 11 * i + 3, [['SAP', 0xffffff]]) : []
+    }).flat()
+  },
+}
+
+// ---------- the stage ----------
 
 const BOARD = 0x110011
 
@@ -1158,54 +1629,66 @@ function shouts({ song, t, W, level, isDrop, wild }: Moment, place: Place): Labe
   return [{ row: 1, x, text, color: BOARD, back: place.sign }]
 }
 
+// How big the band is and where its feet are: the singer's, then the others',
+// who stand a step behind, and how much higher the drummer is.
+function standing(H: number, level: Level) {
+  const { front, back } = { big: { front: LARGE, back: MIDDLE }, middle: { front: MIDDLE, back: SMALL }, small: { front: SMALL, back: SMALL } }[level]
+  // In four rows their feet are out of the picture, so there is room to hop.
+  const foot = H <= 8 ? H + 1 : H - 1
+  const feet = H <= 10 ? foot : H - { big: 4, middle: 3, small: 2 }[level]
+  return { front, back, foot, feet, riser: level === 'small' ? (H > 10 ? 1 : 0) : H > 22 ? 4 : 3 }
+}
+
 const HEART = ['.HH.HH.', 'HHHHHHH', 'HHHHHHH', '.HHHHH.', '..HHH..', '...H...']
 
 function stage(m: Moment) {
   const { song, t, W, H, floor, level } = m
   const c = canvas(W, H)
   const place = PLACES[ambienceOf(song)]
-  const band = (colors: readonly number[], u: number) => colors[Math.floor(u * colors.length)] ?? BLACK
-  for (let y = 0; y < H; y++) c.box(0, y, W, 1, y < floor ? band(place.wall, y / floor) : y === floor ? place.edge : band(place.floor, (y - floor) / (H - floor)))
-  place.room(c, m)
-  const at = spotsOf(m)
+  c.bands(0, floor, place.wall.map((color, i) => mix(color, place.beams[i % 2] ?? 0, 0.14 * m.heat)))
+  c.bands(floor, H, place.floor)
+  c.box(0, floor, W, 1, place.edge)
+  const boards = WORLDS[song.scenery](c, m, () => place.room(c, m)) ?? []
+  const { at } = m
+  lights(c, m, place)
+  const chaos = (layer: Layer) => m.wild && CHAOS[ambienceOf(song)](c, m, m.wild, layer)
+  chaos('on the wall')
+  // Whatever is drawn from here on stands before the words on the wall.
+  const wall = c.copy()
   if (level === 'big') {
     c.box(1, 3, 11, 10, mix(place.heart, BLACK, 0.7))
     c.box(2, 4, 9, 8, 0x140c1c)
-    c.art(3, 5, HEART, { H: mix(place.heart, 0xffffff, 0.25 * swell(t, 2 * song.beat)) })
+    c.art(3, 5, HEART, { H: mix(place.heart, 0xffffff, Math.floor(m.beats) % 2 ? 0.25 : 0) })
   }
-  lights(c, m, place, at)
   sparks(c, m, place.sparks)
-  const chaos = (layer: Layer) => m.wild && CHAOS[ambienceOf(song)](c, m, m.wild, layer)
   if (m.wild) rain(c, m, m.wild)
   chaos('behind the band')
 
-  const size = level === 'big' ? MIDDLE : SMALL
-  // In four rows their feet are out of the picture, so there is room to hop.
-  const front = H <= 8 ? H + 1 : H - 1
-  const feet = H <= 10 ? front : H - { big: 4, middle: 3, small: 2 }[level]
-  const riser = level === 'small' ? (H > 10 ? 1 : 0) : H > 22 ? 4 : 3
-  const player = { c, m, place, s: size, feet }
+  const { front, back, foot, feet, riser } = standing(H, level)
+  const player = { c, m, place, s: back, feet }
   drummer({ ...player, cx: at.drums, feet: feet - riser })
   bassist({ ...player, cx: at.bassist })
   keyboardist({ ...player, cx: at.keys })
   if (level === 'big' || (level === 'middle' && W >= 78)) prop(c, m, place, at.prop, H - 1)
   chaos('behind the singer')
-  singer({ ...player, s: level === 'big' ? LARGE : level === 'middle' ? MIDDLE : SMALL, cx: at.singer, feet: front })
+  singer({ ...player, s: front, cx: at.singer, feet: foot })
   if (ambienceOf(song) === 'rave') crowd(c, m)
   chaos('over all')
 
   // The notes fly behind the sign, which lights up with the song and changes as it closes.
-  const labels = notes(m, at.singer)
+  const labels = [...boards, ...notes(m, at.singer)]
   const [open, close] = SCENERIES[song.scenery].neon
   const isClosing = t >= song.outroAt + 1
   const text = ` ${m.wild ? wildSign(song) : isClosing ? close : open} `
   const lit = isClosing ? ramp(t, song.outroAt + 1, 0.8) : ramp(t, 0.2, 1) * (1 - ramp(t, song.outroAt + 0.4, 0.6))
   if (level !== 'small' || H > 12) labels.push({ row: level === 'big' && H > 22 ? 1 : 0, x: at.singer - Math.floor(text.length / 2), text, color: mix(BOARD, place.sign, lit), back: BOARD })
   if (level !== 'small') labels.push({ row: 0, x: 1, text: 'M2V-MDO', color: place.sign, back: BOARD })
-  labels.push(...shouts(m, place))
+  // Nobody shouts over a board, nor right beside it.
+  const isOver = (a: Label, b: Label) => a.row === b.row && a.x <= b.x + b.text.length && b.x <= a.x + a.text.length
+  labels.push(...shouts(m, place).filter(shout => !boards.some(sign => (sign.back !== undefined || !sign.isBehind) && isOver(sign, shout))))
   const edge = curtain(c, m, place)
 
-  return { c, labels: edge ? labels.filter(({ x, text }) => x >= edge && x + text.length <= W - edge) : labels }
+  return { c, wall, labels: edge ? labels.filter(({ x, text }) => x >= edge && x + text.length <= W - edge) : labels }
 }
 
 // Notes fly up from the singer while a line is sung, one on each side.
@@ -1305,8 +1788,14 @@ export function barAt(song: Song, t: number, columns: number): Letter[] {
 
 // ---------- the frame ----------
 
-const HALF = 0x2580
+const UPPER = 0x2580
+const LOWER = 0x2584
 const SPACE = 0x20
+// The terminal's own colour, the shortest there is to write: a cell with no
+// character in it has that for its letters.
+const NONE = 0x1000000
+// How bright a colour looks, near enough.
+const light = (color: number) => 2 * ((color >> 16) & 255) + 4 * ((color >> 8) & 255) + (color & 255)
 
 // A frame: for each cell, row by row, its character and its two colours, as a
 // Raster takes them.
@@ -1318,27 +1807,33 @@ export function frameAt(song: Song, second: number, size: Fit): Frame {
   const cells = new Uint32Array(3 * columns * rows)
   const put = (x: number, row: number, code: number, color: number, back: number) => {
     if (x < 0 || x >= columns || row < 0 || row >= rows) return
-    cells.set([code, shown(color), shown(back)], 3 * (row * columns + x))
+    cells.set([code, color === NONE ? NONE : shown(color), shown(back)], 3 * (row * columns + x))
   }
   if (size.stage) {
-    const { c, labels } = stage(momentOf(song, t, size))
+    const { c, wall, labels } = stage(momentOf(song, t, size))
     for (let row = 0; row < size.stage; row++) {
       for (let x = 0; x < columns; x++) {
-        const [top, bottom] = [c.get(x, 2 * row), c.get(x, 2 * row + 1)]
-        if (shown(top) === shown(bottom)) put(x, row, SPACE, top, top)
-        else put(x, row, HALF, top, bottom)
+        // The brighter of the two is always the letter's, so along a shape's edge,
+        // above it or below, a colour is written once for many cells.
+        const [top, bottom] = [shown(c.get(x, 2 * row)), shown(c.get(x, 2 * row + 1))]
+        if (top === bottom) put(x, row, SPACE, NONE, top)
+        else if (light(top) > light(bottom)) put(x, row, UPPER, top, bottom)
+        else put(x, row, LOWER, bottom, top)
       }
     }
-    for (const { row, x, text, color, back } of labels) {
+    for (const { row, x, text, color, back, isBehind } of labels) {
       if (row < 0 || row >= size.stage) continue
       ;[...text].forEach((char, i) => {
         if (x + i < 0 || x + i >= columns || (char === ' ' && back === undefined)) return
-        put(x + i, row, char.charCodeAt(0), color, back ?? mix(c.get(x + i, 2 * row), c.get(x + i, 2 * row + 1), 0.5))
+        const [top, bottom] = [c.get(x + i, 2 * row), c.get(x + i, 2 * row + 1)]
+        const at = 2 * row * columns + x + i
+        if (isBehind && (wall[at] !== top || wall[at + columns] !== bottom)) return
+        put(x + i, row, char.charCodeAt(0), color, back ?? mix(top, bottom, 0.5))
       })
     }
   }
   const write = (row: number, letters: Letter[], from: number, played = 0) => {
-    for (let x = 0; x < columns; x++) put(x, row, SPACE, STRIP, x < played ? PLAYED : STRIP)
+    for (let x = 0; x < columns; x++) put(x, row, SPACE, NONE, x < played ? PLAYED : STRIP)
     letters.forEach(({ text, color }, i) => text !== ' ' && put(from + i, row, text.charCodeAt(0), color, from + i < played ? PLAYED : STRIP))
   }
   const [now, next] = wordsAt(song, t, columns)

@@ -135,6 +135,25 @@ test('the terminal shows the stage while a song plays, and paints it as it goes'
   await ui.unmount()
 })
 
+test('in a terminal the first song starts at once, its row in words that a narrow one does without', async ($, on) => {
+  const clock = session(on)
+  painter(on)
+  const ui = await $.ui.mount(BAND)
+  await ui.press({ key: 'sing' })
+  await clock.advance(400)
+  expect(await ui.find({ type: 'Raster' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '♪ Claude sta cantando…' })).toBeDefined()
+  // A colon is the terminal's to put, after each menu's name.
+  for (const key of ['collection', 'song']) expect((await ui.find({ key }))?.props.label).not.toContain(':')
+  await ui.press({ key: 'stop' })
+  await ui.unmount()
+
+  const narrow = await singing($, clock, { ...BAND, props: { ...BAND.props, bodyColumns: 70 } })
+  expect(await narrow.find({ type: 'Text', text: '♪' })).toBeDefined()
+  expect(await narrow.find({ type: 'Text', text: /sta cantando/ })).toBeUndefined()
+  await narrow.unmount()
+})
+
 test('with the band off nothing is painted', async ($, on) => {
   const clock = session(on)
   const blits = painter(on)
@@ -223,6 +242,12 @@ test('the stage takes the room there is, the words first', () => {
   expect(rowsOf([10, 10, 10], 30)).toBe(1)
   expect(rowsOf([10, 10, 11], 30)).toBe(2)
   expect(rowsOf([50, 50], 30)).toBe(2)
+  // The space between one and the next counts too, but not where a row ends.
+  expect(rowsOf([10, 10, 8], 30, 1)).toBe(1)
+  expect(rowsOf([10, 10, 9], 30, 1)).toBe(2)
+  expect(rowsOf([30, 30], 30, 1)).toBe(2)
+  // In a window of 24 rows the Claudes are whole, and the words' row tells how far the song is.
+  expect(fit(75, 6)).toEqual({ columns: 75, stage: 5, hasBar: false, hasNext: false, rows: 6 })
 })
 
 test('every song, at every size, is a frame the terminal takes', () => {
@@ -280,6 +305,56 @@ test('the mouth and the gold letters go with the syllables', () => {
   expect(lettersIn(song, first.start + 0.01, GOLD)).toBe(first.text.trim())
   expect(lettersIn(song, second.start + 0.01, GOLD)).toBe((first.text + second.text).trim())
   expect(lettersIn(song, line.end - 0.01, GOLD)).toBe(line.syls.map(s => s.text).join('').trim())
+})
+
+test('little of the stage changes from a frame to the next in a verse, so that a terminal has little to write', () => {
+  const size = sized(115, 14)
+  for (const song of SONGS) {
+    const from = partsOf(song, 'verse')[0]?.start ?? 0
+    let [changes, last] = [0, frameAt(song, from, size).cells]
+    for (let i = 1; i <= 18; i++) {
+      const { cells } = frameAt(song, from + i / 9, size)
+      for (let k = 0; k < cells.length; k += 3) if ([0, 1, 2].some(j => cells[k + j] !== last[k + j])) changes++
+      last = cells
+    }
+    // In two seconds: less than one cell in fifteen each time.
+    expect(changes).toBeLessThan(2000)
+  }
+})
+
+test('the light never jumps as a refrain comes in', () => {
+  const size = sized(115, 14)
+  // How bright the whole picture is, from 0 to 1.
+  const lightAt = (song: Song, t: number) => {
+    const { cells } = frameAt(song, t, size)
+    let sum = 0
+    for (let k = 0; k < cells.length; k += 3) {
+      const back = cells[k + 2] ?? 0
+      const front = cells[k + 1] ?? 0
+      for (const color of [back, front > 0xffffff ? back : front]) sum += (color >> 16) + ((color >> 8) & 255) + (color & 255)
+    }
+    return sum / (2 * 765 * (cells.length / 3))
+  }
+  for (const song of SONGS) {
+    for (const { start } of partsOf(song, 'drop')) {
+      let last = lightAt(song, start - 0.1)
+      for (let i = 0; i < 8; i++) {
+        const light = lightAt(song, start + i / 9)
+        expect(Math.abs(light - last)).toBeLessThan(0.08)
+        last = light
+      }
+    }
+  }
+})
+
+test('each song has a stage of its own: no two look the same in their verses', () => {
+  const size = sized(115, 14)
+  const looks = SONGS.map(song => {
+    const { cells } = frameAt(song, (partsOf(song, 'verse')[0]?.end ?? 0) - 1, size)
+    // The wall as far as the bassist, above everybody's head.
+    return [...cells.subarray(3 * 115 + 3 * 13, 3 * 115 + 3 * 45)].join()
+  })
+  expect(new Set(looks).size).toBe(SONGS.length)
 })
 
 test('the bar is the whole row: the title, the song, the time', () => {

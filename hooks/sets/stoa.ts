@@ -1,6 +1,6 @@
-import { claude } from '../ambiences/antico'
+import { claude, fade } from '../ambiences/antico'
 import type { Scenery } from '../draw'
-import { box, grow, n1, ORANGE, random, sec, shift, wordAt } from '../draw'
+import { box, EVER, grow, lap, move, n1, ORANGE, random, sec, shift, STAY, wordAt } from '../draw'
 import type { Song } from '../song'
 
 // The scenery of the stoics' porch, for Epictetus: in the window a storm, what
@@ -8,7 +8,8 @@ import type { Song } from '../song'
 // with an owl, Athena's bird of wisdom, watching it calmly; a scroll, the
 // Manual, for the singer's hand. At «altre no» the storm comes out of the
 // window and rains on the stage: the band opens its umbrellas, all but the owl;
-// in the finale it stops by itself and a rainbow opens behind the band.
+// in the finale it stops by itself and a rainbow opens behind the band. At the
+// close one last cloud comes, for the owl alone.
 
 const DEFS = `<defs>
 <clipPath id="stoaWindow"><rect x="610" y="20" width="88" height="78"/></clipPath>
@@ -46,12 +47,13 @@ function sky(song: Song) {
   const clouds =
     `<g><animate attributeName="opacity" from="1" to="0" begin="${sec(clearing)}" dur="${sec(song.bloomAt - clearing)}" fill="freeze"/>` +
     cloud(628, 30, 1, 30) + cloud(668, 38, 1.2, 40) + cloud(646, 50, 0.9, 50) + `</g>`
-  // Two lightnings while the storm lasts, the window flashing with them.
+  // Two lightnings while the storm lasts, the window lighting up with them: slowly,
+  // half a second for each change, as it is too large to flash.
   const lightning = [song.lines[0]?.start ?? 6, (song.lines[1]?.start ?? 12) + 2.5]
     .map(
       t =>
-        `<rect x="610" y="20" width="88" height="78" fill="#fff" opacity="0"><animate attributeName="opacity" values="0;0.7;0;0.4;0" dur="0.5s" begin="${sec(t)}"/></rect>` +
-        `<path d="M 672 24 L 664 40 L 671 40 L 661 60" stroke="#fff6c8" stroke-width="1.6" fill="none" opacity="0"><animate attributeName="opacity" values="0;1;0;1;0" dur="0.5s" begin="${sec(t)}"/></path>`,
+        `<rect x="610" y="20" width="88" height="78" fill="#dfe6ff" opacity="0">${fade('0;0.6;0.15;0.4;0', 2, t, '')}</rect>` +
+        `<path d="M672 21L661 43H671L657 71" stroke="#fff6c8" stroke-width="2.6" fill="none" opacity="0">${fade('0;1;0.4;1;0', 2, t, '')}</path>`,
     )
     .join('')
   // The rainbow at the finale, drawn arc by arc.
@@ -95,18 +97,13 @@ const storm = (song: Song) => ({
   end: song.finaleAt,
 })
 
-const move = (type: string, values: string, dur: number, begin: number, attrs = ' fill="freeze"') =>
-  `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${sec(dur)}" begin="${sec(begin)}"${attrs}/>`
-const fade = (values: string, dur: number, begin: number) => `<animate attributeName="opacity" values="${values}" dur="${sec(dur)}" begin="${sec(begin)}" fill="freeze"/>`
-const LOOP = ' repeatCount="indefinite"'
-
 // The clouds fly out of the window, small, and spread along the top of the wall;
 // in the finale they go away. Then the rainbow, from one side of the hall to the
 // other, color by color, out of a white cloud at each side; darker behind the sign.
 function weather(song: Song) {
   const { at, end } = storm(song)
   const clouds = [[905, 14], [690, 11], [452, 15], [226, 12]]
-    .map(([x, y], i) => `<g transform="translate(1014 60)">${move('translate', `1014 60;${x} ${y}`, 1.6 + i * 0.4, at - 1.9)}<g transform="scale(0)">${move('scale', '0;1.15;1', 1.6 + i * 0.4, at - 1.9)}<use href="#stoaCloud"/></g></g>`)
+    .map(([x, y], i) => `<g transform="translate(1014 60)">${move('translate', `1014 60;${x} ${y}`, 1.6 + i * 0.4, at - 1.9, STAY)}<g transform="scale(0)">${move('scale', '0;1.15;1', 1.6 + i * 0.4, at - 1.9, STAY)}<use href="#stoaCloud"/></g></g>`)
     .join('')
   const rainbow = ['#e0245e', '#ff9a3c', '#ffd166', '#7ee787', '#7dd3fc', '#a78bfa']
     .map((c, i) => {
@@ -119,9 +116,21 @@ function weather(song: Song) {
     })
     .join('')
   return (
-    `<g fill="#39425c">${fade('1;0', 1.6, end)}${move('translate', '0 0;0 -90', 1.8, end)}${clouds}</g>` +
+    `<g fill="#39425c">${fade('1;0', 1.6, end)}${move('translate', '0 0;0 -90', 1.8, end, STAY)}${clouds}</g>` +
     `<g opacity="0.6" stroke-width="7" fill="none" stroke-dasharray="920" stroke-dashoffset="920">${rainbow}</g>` +
     `<g opacity="0">${fade('0;1', 1, end + 0.2)}<ellipse cx="540" cy="41" rx="170" ry="30" fill="url(#stoaShade)"/><g fill="#cfd8ea"><use href="#stoaCloud" transform="translate(126 146) scale(0.42)"/><use href="#stoaCloud" transform="translate(954 146) scale(0.42)"/></g></g>`
+  )
+}
+
+// At the close, with the sky clear and the umbrellas shut, a small cloud hurries in
+// and rains on the owl, which minds it as much as it minded the storm. On the wall,
+// so that it passes behind Zeus, if he is there.
+function lastCloud({ outroAt, duration }: Song) {
+  const at = outroAt + 3.4
+  return (
+    `<g transform="translate(-40 72)">${move('translate', '-40 72;430 72', 3, outroAt + 0.4, `${STAY} calcMode="spline" keyTimes="0;1" keySplines="0.2 0.2 0.4 1"`)}` +
+    `<path d="M-16 6V30M-6 6V30M4 6V30M14 6V30" stroke="#b9d0f0" stroke-width="2.4" stroke-dasharray="7 9" opacity="0">${fade('0;1', 0.3, at)}<animate attributeName="stroke-dashoffset" values="16;0" dur="0.5s" begin="${sec(at)}" end="${sec(duration)}"${EVER}/></path>` +
+    `<use href="#stoaCloud" transform="scale(0.34)" fill="#4f5b7a"/></g>`
   )
 }
 
@@ -138,48 +147,58 @@ function rain(song: Song) {
         return `m${x - fromX} ${y - fromY - length}v${length}`
       })
       .join('')
-    return `<g opacity="${opacity}">${move('translate', '0 -224;0 0', dur, at - 0.4, `${LOOP} end="${sec(end + 1.2)}"`)}<path id="${id}" d="${d}" stroke="#b9d0f0" stroke-width="${width}"/><use href="#${id}" y="224"/></g>`
+    return `<g opacity="${opacity}">${move('translate', '0 -224;0 0', dur, at - 0.4, `${EVER} end="${sec(end + 1.2)}"`)}<path id="${id}" d="${d}" stroke="#b9d0f0" stroke-width="${width}"/><use href="#${id}" y="224"/></g>`
   }
   return (
-    `<g opacity="0">${fade('0;1', 1, at)}${fade('1;0', 1.2, end - 0.2)}<g transform="skewX(-8)">${move('skewX', '-8;-32', 0.8, wind)}${move('skewX', '-32;-8', 1.2, calm)}` +
+    `<g opacity="0">${fade('0;1', 1, at)}${fade('1;0', 1.2, end - 0.2)}<g transform="skewX(-8)">${move('skewX', '-8;-32', 0.8, wind, STAY)}${move('skewX', '-32;-8', 1.2, calm, STAY)}` +
     `${sheet('stoaRainFar', 60, 13, 0.95, 1.4, 0.5)}${sheet('stoaRainNear', 44, 24, 0.7, 2.2, 0.6)}</g></g>`
   )
 }
 
 // The umbrellas, over each head: they all open together on «no», lean in the wind,
 // which turns the piper's inside out, and close when the rain stops. The drummer's
-// is lower while he still sleeps. In the band's own plane, as the prop is, and the
-// boat with them, so that it passes behind the singer.
+// is lower while he still sleeps, the bassist's close to his head, as Zeus may come
+// and stand above him; the owl has a small one, after the last bow. In the band's own
+// plane, as the prop is, and the boat with them, so that it passes behind the singer.
 function umbrellas(song: Song) {
   const { at, wind, calm, end } = storm(song)
   const open = at + song.beat
   const canopy =
-    `<g id="stoaUmbrella"><g transform="scale(0)">${move('scale', '0.1 0.5;1.2 1.1;1 1', 0.5, open)}${move('scale', '1 1;0.1 0.9;0', 0.5, end + 0.3)}` +
-    `<g>${move('rotate', '0;-13;-7;-13', 1.2, wind, `${LOOP} end="${sec(calm)}"`)}` +
+    `<g id="stoaUmbrella"><g transform="scale(0)">${move('scale', '0.1 0.5;1.2 1.1;1 1', 0.5, open, STAY)}${move('scale', '1 1;0.1 0.9;0', 0.5, end + 0.3, STAY)}` +
+    `<g id="stoaCanopy">${move('rotate', '0;-13;-7;-13', 1.2, wind, `${EVER} end="${sec(calm)}"`)}` +
     `<path d="M-42 0C-40 -34 40 -34 42 0Q35 -7 28 0Q14 -8 0 0Q-14 -8 -28 0Q-35 -7 -42 0Z"/><path d="M-28 0C-27 -13 -14 -23 0 -25.5C14 -23 27 -13 28 0Q14 -8 0 0Q-14 -8 -28 0Z" fill="#fff" opacity="0.28"/></g></g></g>`
-  const stick = `<path id="stoaStick" d="M0 -20V16" stroke="#d9c4a0" stroke-width="2.4" opacity="0"><set attributeName="opacity" to="1" begin="${sec(open + 0.2)}" end="${sec(end + 0.6)}"/></path>`
+  const stick = `<path id="stoaStick" d="M0 -20V9" stroke="#d9c4a0" stroke-width="2.4" opacity="0"><set attributeName="opacity" to="1" begin="${sec(open + 0.2)}" end="${sec(end + 0.6)}"/></path>`
   const again = `<use href="#stoaStick"/>`
   const over = (place: string, fill: string, umbrella = `${again}<use href="#stoaUmbrella"/>`) => `<g transform="${place}" fill="${fill}">${umbrella}</g>`
   return (
     `<g transform="translate(300 545) scale(2.7778) translate(-430 -216)">` +
-    `<g>${shift('0 0;0 -4', song.pulse ?? song.beat, song.bassAt ?? 2 * song.bar, end + 1.2)}${over('translate(280 92)', '#d8434e', stick + canopy)}${over('translate(540 112) scale(1.35)', '#3f8fd0')}</g>` +
-    `<g transform="translate(0 16)">${move('translate', '0 16;0 -5;0 0', 0.5, (song.drumsAt ?? 6 * song.bar) - 0.7)}${over('translate(700 54)', '#e0a83a')}</g>` +
-    over('translate(870 92)', '#4fa36a', `${again}<g transform="translate(0 -13)"><g>${move('scale', '1 1;1.1 0.2;0.9 -1.15;1 -1', 0.45, wind + 2 * song.beat)}${move('scale', '1 -1;1 1.1;1 1', 0.4, calm)}<use href="#stoaUmbrella" y="13"/></g></g>`) +
+    `<g>${shift('0 0;0 -4', song.pulse ?? song.beat, song.bassAt ?? 2 * song.bar, end + 1.2)}${over('translate(280 100)', '#d8434e', stick + canopy)}${over('translate(540 112) scale(1.35)', '#3f8fd0')}</g>` +
+    `<g transform="translate(0 16)">${move('translate', '0 16;0 -5;0 0', 0.5, (song.drumsAt ?? 6 * song.bar) - 0.7, STAY)}${over('translate(700 54)', '#e0a83a')}</g>` +
+    over('translate(870 100)', '#4fa36a', `${again}<g transform="translate(0 -13)"><g>${move('scale', '1 1;1.1 0.2;0.9 -1.15;1 -1', 0.45, wind + 2 * song.beat, STAY)}${move('scale', '1 -1;1 1.1;1 1', 0.4, calm, STAY)}<use href="#stoaUmbrella" y="13"/></g></g>`) +
+    over('translate(430 104)', '#ffd166', `<g transform="scale(0)">${move('scale', '0;0.75;0.6', 0.4, song.duration - 2.1, STAY)}<use href="#stoaCanopy"/></g>`) +
     `${boat(song)}</g>`
   )
 }
 
-// On «la vela» a Claude in a yellow coat comes out from behind the singer in a paper
-// boat, an umbrella for a sail: it crosses the water that the rain leaves on the stage.
+// A Claude in a yellow coat crosses the water that the rain leaves on the stage in a
+// paper boat, an umbrella for a sail. On «la vela», as it comes out from behind the
+// singer, the umbrella takes it up in the air, over the piper and into the window,
+// where the sky is clear by now: there it floats, small, under the rainbow, and goes
+// off into the evening.
 function boat(song: Song) {
   const sail = wordAt(song, 'vela')
   if (sail === undefined) return ''
   const from = sail - 4.3
+  const evening = song.outroAt + 1
+  // The way up, a curve in steps of a tenth.
+  const curve = (t: number, [a, b, c, d]: readonly [number, number, number, number]) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t ** 2 * c + t ** 3 * d
+  const flight = Array.from({ length: 11 }, (_, i) => `${Math.round(curve(i / 10, [640, 800, 830, 1012]))} ${Math.round(curve(i / 10, [212, 212, -30, 86]))}`).join(';')
   return (
-    `<g transform="translate(-70 212)">${move('translate', '-70 212;1150 212', 7.4, from)}<g>${move('rotate', '-4;4;-4', 2 * song.beat, from, `${LOOP} end="${sec(from + 7.4)}"`)}` +
-    `<path d="M14 -6V-50" stroke="#d9c4a0" stroke-width="2.4"/><use href="#stoaUmbrella" transform="translate(14 -44) scale(0.85)" fill="#a78bfa"/>` +
+    `<g transform="translate(-70 212)">${move('translate', '-70 212;640 212', 4.3, from, STAY)}${move('translate', flight, 2.7, sail, STAY)}${move('translate', '1012 86;1022 58;1046 34', 5, evening, STAY)}` +
+    `<g>${move('scale', '1;0.36', 2.7, sail, STAY)}${move('scale', '0.36;0', 5, evening, STAY)}<g>${move('rotate', '-4;4;-4', 2 * song.beat, from, `${EVER} end="${sec(evening + 5)}"`)}` +
+    `<path d="M14 -6V-50" stroke="#d9c4a0" stroke-width="2.4"/><use href="#stoaCanopy" transform="translate(14 -44) scale(0.85)" fill="#a78bfa"/>` +
     `${claude(-6, 0, 3.8, `<path d="M8 1h2.6v1.5h-2.6z" fill="${ORANGE}"/><path d="M-1.6 0.4V-0.7H0.4V-2H7.6V-0.7H9.6V0.4ZM0 3h8v3h-8zM-1.6 3h1.6v1.6h-1.6z" fill="#ffd166"/>`)}` +
-    `<path d="M-38 -12L-22 8H26L42 -12L14 -5H-10Z" fill="#f4f1ea"/><path d="M-10 -5L-22 8H26L14 -5Z" fill="#d5dbe6"/></g></g>`
+    `<path d="M-38 -12L-22 8H26L42 -12L14 -5H-10Z" fill="#f4f1ea"/><path d="M-10 -5L-22 8H26L14 -5Z" fill="#d5dbe6"/></g></g></g>`
   )
 }
 
@@ -187,7 +206,7 @@ function boat(song: Song) {
 function water(song: Song) {
   const { at, end } = storm(song)
   return (
-    `<g transform="translate(0 30)">${move('translate', '0 30;0 0', 9, at + 1)}${move('translate', '0 0;0 30', 3, end + 1.5)}<g>${move('translate', '-60 0;-30 2;0 0', 3, at, `${LOOP} end="${sec(end + 5)}"`)}` +
+    `<g transform="translate(0 30)">${move('translate', '0 30;0 0', 9, at + 1, STAY)}${move('translate', '0 0;0 30', 3, end + 1.5, STAY)}<g>${move('translate', '-60 0;-30 2;0 0', 3, at, `${EVER} end="${sec(end + 5)}"`)}` +
     `<path d="M-60 208${'q30 9 60 0'.repeat(20)}V226H-60Z" fill="#5f86bd" fill-opacity="0.62" stroke="#c3d8f2" stroke-width="1.6"/></g></g>`
   )
 }
@@ -240,7 +259,7 @@ function column(song: Song) {
     const pivotX = side < 0 ? OWL_X : OWL_X + 12 * P
     return (
       `<g transform="translate(${pivotX} ${OWL_Y + 7 * P})"><g transform="scale(0)">${grow(song.finaleAt, 0.5)}<g>` +
-      `<animateTransform attributeName="transform" type="rotate" values="0;${side * -25};0" dur="${sec(song.beat)}" begin="${sec(song.finaleAt + 0.5)}" end="${sec(song.outroAt)}" repeatCount="indefinite"/>` +
+      `<animateTransform attributeName="transform" type="rotate" values="0;${side * -25};0" dur="${lap(song.beat)}" begin="${sec(song.finaleAt + 0.5)}" end="${sec(song.outroAt)}" repeatCount="indefinite"/>` +
       `<g transform="translate(${-pivotX} ${-(OWL_Y + 7 * P)})">${box(x, OWL_Y + 7 * P, 2 * P, 5 * P, '#6e5238')}${box(x + (side < 0 ? 0 : P), OWL_Y + 8 * P, P, 3 * P, '#5a422c')}</g></g></g></g>`
     )
   }
@@ -249,12 +268,12 @@ function column(song: Song) {
     `<line x1="0" y1="0" x2="26" y2="4" stroke="#5a4a2a" stroke-width="2"/>` +
     [[8, 0, -20], [15, 3, 25], [21, 1, -15]].map(([x, y, a]) => `<ellipse cx="${x}" cy="${y}" rx="5" ry="2.2" fill="#6f8f4a" transform="rotate(${a} ${x} ${y})"/>`).join('') +
     `<circle cx="26" cy="5" r="2.4" fill="#3d4a2a"/></g></g>`
-  const bob = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="${sec(2 * song.beat)}" begin="${sec(song.lines[0]?.start ?? 0)}" end="${sec(song.outroAt + 1)}" repeatCount="indefinite"/>`
+  const bob = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="${lap(2 * song.beat)}" begin="${sec(song.lines[0]?.start ?? 0)}" end="${sec(song.outroAt + 1)}" repeatCount="indefinite"/>`
   const owl = `<g>${bob}${wing(-1)}${wing(1)}${owlPixels(OWL, OWL_COLORS, OWL_X, OWL_Y)}${eyelids}${sprig}</g>`
   const glow =
     `<circle cx="300" cy="300" r="120" fill="url(#stoaGlow)" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.6" begin="${sec(song.finaleAt)}" dur="1.5s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="0.45;0.75;0.45" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
+    `<animate attributeName="opacity" values="0.45;0.75;0.45" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
   const r = random(83)
   let sparkles = ''
   for (let i = 0; i < 7; i++) {
@@ -289,7 +308,7 @@ export const STOA: Scenery = {
   defs: DEFS,
   wall: sky,
   prop: column,
-  backdrop: weather,
+  backdrop: song => weather(song) + lastCloud(song),
   overlay: song => rain(song) + water(song),
   gadget: { pixels: SCROLL, colors: SCROLL_COLORS },
 }

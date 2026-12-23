@@ -1,6 +1,7 @@
 import { AMBIENCES } from './ambiences'
+import { CHAOS, chaosAt, climaxAt } from './chaos'
 import { extra, FONT, GOLD, ORANGE, random, sec, WIDTH } from './draw'
-import type { Song } from './song'
+import type { AmbienceId, Song } from './song'
 import { ambienceOf, sectionsOf } from './song'
 
 // The extras: small things that happen once and are not in the script, picked
@@ -13,7 +14,7 @@ import { ambienceOf, sectionsOf } from './song'
 // A gag lasts eight beats, or sixteen of a fast song: as long as a line or two,
 // so it comes in with the words and is gone when the next ones start.
 const BEATS = 8
-const beatOf = (song: Song) => (song.beat < 0.55 ? 2 * song.beat : song.beat)
+const paceOf = (song: Song) => (song.beat < 0.55 ? 2 * song.beat : song.beat)
 
 // ---------- what a gag is written with ----------
 
@@ -55,14 +56,15 @@ function clock(start: number, beat: number) {
     // To and fro every `every` beats, from a beat to another.
     loop: (type: Move, values: string, every: number, art: string, from = 0, to = BEATS) =>
       `<g><animateTransform attributeName="transform" type="${type}" values="${values}" dur="${sec(every * beat)}" begin="${sec(start + from * beat)}" repeatDur="${sec((to - from) * beat)}"/>${art}</g>`,
-    // A speech bubble, its tip at (x, y), its body moved by `dx`.
-    say: (x: number, y: number, text: string, from: number, to: number, dx = 0) => {
+    // A speech bubble, its tip at (x, y), its body above it, moved by `dx`, or at its left.
+    say: (x: number, y: number, text: string, from: number, to: number, dx: number | 'left' = 0) => {
       const w = 2 * Math.round(text.length * 3.7 + 8)
+      const [body, tx, ty] = dx === 'left' ? [`M0 0l-9-6v-7h${-w}v23h${w}v-7z`, -9 - w / 2, 3] : [`M0 0l-5-8H${dx - w / 2}v-23h${w}v23H5z`, dx, -15]
       return at(
         x,
         y,
         `<g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1.2;1;1;0" keyTimes="0;.08;.13;.95;1" ${when(from, to)}/>` +
-          `${shape(`M0 0l-5-8H${dx - w / 2}v-23h${w}v23H5z`, '#fff')}<text${dx ? ` x="${dx}"` : ''} y="-15">${text}</text></g>`,
+          `${shape(body, '#fff')}<text${tx ? ` x="${tx}"` : ''} y="${ty}">${text}</text></g>`,
       )
     },
   }
@@ -71,18 +73,19 @@ type Clock = ReturnType<typeof clock>
 
 // ---------- the pool ----------
 
-// A gag: where it plays, the words that call for it, where it stops for a while
-// if it does (those at the side all stop on the floor at the left), whether the
-// bassist has a part in it, and its drawing. One from each place makes a run: at
-// the left of the stage, across its front, and a surprise for the band. In each,
-// the first one called is the radio's.
+// A gag: where it plays, what it takes up, the words that call for it, and its
+// drawing. One from each place makes a run: at the left of the stage, across its
+// front, and a surprise for the band. In each, the first one called is the radio's.
 // The camera closes in while the verse goes on: what matters stays between 90
 // and 1020, with its feet at 220 at most; what crosses the front stays below
 // 172, where the singer's mouth ends, and nothing stops at the sign, which
 // starts at 390 where it is longest.
 type Place = 'side' | 'front' | 'surprise'
-type Stop = 'floor' | 'wall'
-type Gag = { place: Place; cue: RegExp; stops?: Stop; bassist?: true; draw: (c: Clock) => string }
+// The floor at the left, the strip along the front of the stage, the wall at the
+// left, the heads of the band, who have a part in some, and the way out at the
+// left, where most of them are still leaving when the next line starts.
+type Spot = 'floor' | 'front' | 'wall' | 'band' | 'exit'
+type Gag = { place: Place; takes: readonly Spot[]; cue: RegExp; draw: (c: Clock) => string }
 
 const DUCK =
   shape('M24-22l16-12-6 26z', '#fd4') + `<ellipse cx="4" cy="-15" rx="29" ry="15" fill="#fd4"/><circle cx="-14" cy="-38" r="14" fill="#fd4"/>` +
@@ -92,7 +95,8 @@ const GAGS: Record<string, Gag> = {
   // One comes down by parachute, and then the parachute on him.
   parachute: {
     place: 'side',
-    cue: /il vento|spegne|volano/,
+    takes: ['floor', 'wall', 'exit'],
+    cue: /il vento/,
     draw: c => {
       c.walk(4.3, 8)
       const canopy =
@@ -106,28 +110,30 @@ const GAGS: Record<string, Gag> = {
       )
     },
   },
-  // The user's pointer copies a Claude and pastes it four times, then thinks better of it.
+  // The user's pointer copies a Claude and pastes it three times, then thinks better of it.
   copies: {
     place: 'side',
-    cue: /altro me|raddoppi|savepoint|tutti i claude|dal dev/,
+    takes: ['floor', 'exit'],
+    cue: /altro me|raddoppi|savepoint|tutti i claude/,
     draw: c => {
       c.walk(0, 1.3)
       c.walk(7.1, 8)
-      const word = (text: string, from: number, to: number) => c.during(from, to, `<text y="-35">${text}</text>`)
+      const word = (text: string, from: number, to: number) => c.during(from, to, `<text x="-10" y="-25">${text}</text>`)
       return (
-        `<clipPath id="extrasPaste"><rect width="149" height="224"><animate attributeName="width" ${c.keys('0 149,3 202,3.5 255,4 308,4.5 370,6 308,6.3 255,6.6 202,6.9 149')} calcMode="discrete"/></rect></clipPath>` +
-        c.loop('translate', '0 0;0 -8;0 0', 0.5, c.move('translate', '0 -40 218,1.3 123 218,7.1 123 218,8 -40 218', claude(4.4)) + `<g clip-path="url(#extrasPaste)">${[176, 229, 282, 335].map(x => claude(4.4, '', x, 218)).join('')}</g>`, 5, 6) +
-        c.during(1.7, 2.8, line('M94 176h58v45h-58z', '#7df', 2, ' fill="none" stroke-dasharray="5 5"')) +
-        c.move('translate', '0 340 -40,1.5 140 197,2.8 140 197,4.5 352 197,6.9 352 197,7.6 330 -40',
+        `<clipPath id="extrasPaste"><rect width="141" height="224"><animate attributeName="width" ${c.keys('0 141,3.2 187,3.8 233,4.4 279,6 233,6.4 187,6.8 141')} calcMode="discrete"/></rect></clipPath>` +
+        c.loop('translate', '0 0;0 -8;0 0', 0.5, c.move('translate', '0 -40 218,1.3 118 218,7.1 118 218,8 -40 218', claude(4)) + `<g clip-path="url(#extrasPaste)">${[164, 210, 256].map(x => claude(4, '', x, 218)).join('')}</g>`, 5, 6) +
+        c.during(1.7, 2.8, line('M91 177h54v44h-54z', '#7df', 2, ' fill="none" stroke-dasharray="5 5"')) +
+        c.move('translate', '0 340 -40,1.5 135 197,2.8 135 197,4.4 273 197,6.9 273 197,7.6 330 -40',
           `<path d="M0 0v28l7-6 5 11 5-2-5-11h9z" fill="#fff" stroke="#112" stroke-width="2"/>` +
-            c.during(1.7, 7, shape('M-33-51h66v23h-66z', '#7df')) + word('Copia', 1.7, 2.8) + word('Incolla', 2.8, 5.6) + word('Annulla', 5.6, 7))
+            c.during(1.7, 7, shape('M-43-41h66v23h-66z', '#7df')) + word('Copia', 1.7, 2.8) + word('Incolla', 2.8, 5.6) + word('Annulla', 5.6, 7))
       )
     },
   },
   // A saucer, a Claude at its wheel, takes one of them up and gives a cow back.
   saucer: {
     place: 'side',
-    cue: /sale, sale|il dio|gli dèi/,
+    takes: ['floor', 'wall', 'exit'],
+    cue: /il dio|gli dèi/,
     draw: c => {
       c.walk(0, 1.4)
       c.walk(2.3, 3.5)
@@ -148,7 +154,8 @@ const GAGS: Record<string, Gag> = {
   // A swatter comes up behind a bug, which turns round: it is a feature.
   bug: {
     place: 'side',
-    cue: /bug|fatture|ticket|erre ci otto/,
+    takes: ['floor', 'exit'],
+    cue: /fatture|ticket|erre ci otto/,
     draw: c => {
       c.walk(0, 2.2)
       c.walk(6.6, 8)
@@ -166,7 +173,8 @@ const GAGS: Record<string, Gag> = {
   // Somebody of the audience stands up to film the show, finds us behind, and sits down again.
   audience: {
     place: 'side',
-    cue: /per te|guarda|ci penso io/,
+    takes: ['floor', 'wall', 'exit'],
+    cue: /per te/,
     draw: c =>
       c.move(
         'translate',
@@ -179,8 +187,8 @@ const GAGS: Record<string, Gag> = {
   // The consultant, tie and laptop, has bad news, and runs to give it.
   consultant: {
     place: 'front',
-    cue: /trasporti|produzione|sistema|riunioni|macchine|riposa|credo di sapere/,
-    stops: 'floor',
+    takes: ['floor', 'front'],
+    cue: /trasporti|sistema|riunioni|credo di sapere/,
     draw: c => {
       c.walk(0, 1)
       c.walk(3.6, 7.6)
@@ -195,7 +203,8 @@ const GAGS: Record<string, Gag> = {
   // The conga line every Italian party ends in.
   conga: {
     place: 'front',
-    cue: /weekend|e canto|la mia stanza/,
+    takes: ['front'],
+    cue: /la mia stanza/,
     draw: c => {
       c.walk(0, 8)
       const five = ['#f79', GOLD, '#7df', '#7d4', '#caf'].map((color, i) => claude(4.4, shape('M-2.5-7.7L0-10.1l2.5 2.4z', color), -50 * i)).join('')
@@ -205,7 +214,8 @@ const GAGS: Record<string, Gag> = {
   // A skater clears the amplifier; something is heard, and the board comes back alone.
   skate: {
     place: 'front',
-    cue: /veloce|fuggito|parte|altro me stesso/,
+    takes: ['front', 'exit'],
+    cue: /fuggito|parte/,
     draw: c =>
       c.move('translate', '0 -50 220,2.6 680 220,2.8 728 172,3 780 154,3.2 832 172,3.4 880 220,4.4 1150 220', c.move('rotate', '2.6 0 0 -26,3.4 360 0 -26',
         `<g id="extrasBoard">${line('M-29-12q5 5 10 5h38q5 0 10-5', '#3ec', 4)}${line('M-15-3h0M15-3h0', '#ffc', 7)}</g>` +
@@ -215,18 +225,20 @@ const GAGS: Record<string, Gag> = {
   // A fin crosses the floor as if it were the sea; there is a Claude under it.
   fin: {
     place: 'front',
-    cue: /sirene|mare|vela|sole/,
+    takes: ['front', 'exit'],
+    cue: /mare/,
     draw: c =>
       `<clipPath id="extrasSea"><path d="M0 0h${WIDTH}v216H0z"/></clipPath><g clip-path="url(#extrasSea)">` +
       c.move('translate', '0 1120 216,3.4 342 216,4.2 342 216,4.5 342 236,4.8 342 166,5 342 172,6.3 342 172,6.6 342 216,8 -40 216',
         shape('M-18 16V0q6-26 30-34-8 18 2 34v16z', '#abc') + claude(5, shape('M-4.4-7.6h8.8v2.4h-8.8z', GOLD) + shape('M-3.6-7.2h7.2v1.6h-7.2z', '#7df') + shape('M-3-6.9h1v1h-1zM2-6.9h1v1h-1z', '#000'), 0, 54)) +
       `</g>` +
-      c.during(0, 4.3, c.move('translate', '0 1120 216,3.4 342 216', line('M-34 1q-8-6-16 0M30 1q8-6 16 0 8 6 16 0', '#def', 2.5))) + c.say(344, 134, 'Bu!', 5, 6.3, 14),
+      c.during(0, 4.3, c.move('translate', '0 1120 216,3.4 342 216', line('M-34 1q-8-6-16 0M30 1q8-6 16 0 8 6 16 0', '#def', 2.5))) + c.say(314, 194, 'Bu!', 5, 6.3, 'left'),
   },
   // A cat runs off with the sausages, a cook after it; then the cook runs back, from a much bigger cat.
   sausages: {
     place: 'front',
-    cue: /caos|vino|giro e rigiro|ogni altro bene/,
+    takes: ['front', 'exit'],
+    cue: /caos|vino/,
     draw: c => {
       c.walk(0, 8)
       const cat =
@@ -243,9 +255,8 @@ const GAGS: Record<string, Gag> = {
   // Pizza delivered by scooter, and by air: from head to head, under the sign, and the last one wears it.
   pizza: {
     place: 'surprise',
-    cue: /caffè|va bene|speranza|spritz|turno/,
-    stops: 'floor',
-    bassist: true,
+    takes: ['floor', 'band', 'exit'],
+    cue: /caffè|spritz|turno/,
     draw: c => {
       const scooter =
         line('M-24-7h0M25-7h0', '#445', 14) + claude(4.4, shape('M-4.5-7.2c0-3.8 9-3.8 9 0z', '#fff'), -5, -14) +
@@ -258,21 +269,21 @@ const GAGS: Record<string, Gag> = {
       )
     },
   },
-  // The duck every programmer asks: down on a string, a word, and up again.
+  // The duck every programmer asks: down on a string, a word, and up again. It
+  // hangs between what sceneries write on the wall and the sign.
   duck: {
     place: 'surprise',
-    cue: /domando|non lo so|che cosa|per amor|pulito|allora, va/,
-    stops: 'wall',
-    bassist: true,
+    takes: ['wall', 'band'],
+    cue: /saggio|non chiedere|non (lo )?so |pulito|riprovo|aiuto/,
     draw: c =>
-      c.move('translate', '0 355 -30,1.5 355 122,1.8 355 110,2.1 355 114,6.7 355 114,8 355 -30', c.loop('rotate', '-4 0 -200;4 0 -200;-4 0 -200', 2, line('M-6-50V-300', '#fed', 1.5) + DUCK)) +
-      c.say(290, 106, 'E tu che dici?', 2.2, 4.6, -50) + c.say(326, 62, 'Qua.', 5.1, 6.7, 12),
+      c.move('translate', '0 330 -30,1.5 330 122,1.8 330 110,2.1 330 114,6.7 330 114,8 330 -30', c.loop('rotate', '-4 0 -200;4 0 -200;-4 0 -200', 2, line('M-6-50V-300', '#fed', 1.5) + DUCK)) +
+      c.say(276, 106, 'E tu che dici?', 2.2, 4.6, -58) + c.say(287, 82, 'Qua.', 5.1, 6.7, 'left'),
   },
   // A grand piano from above. He pushes it off, as stagehands do.
   piano: {
     place: 'surprise',
+    takes: ['floor', 'exit'],
     cue: /piano|pom|dorm/,
-    stops: 'floor',
     draw: c => {
       c.walk(0, 1.4)
       c.walk(5.8, 8)
@@ -290,7 +301,8 @@ const GAGS: Record<string, Gag> = {
   // A duck and her ducklings, the last one lost for a moment.
   ducklings: {
     place: 'surprise',
-    cue: /uno per uno|fiore|felici|il cane|telefono|ritorno/,
+    takes: ['front'],
+    cue: /uno per uno|fiore|felici/,
     draw: c => {
       const duckling = (x: number) => `<use href="#extrasDuck" transform="translate(${x})scale(-.46 .46)"/>`
       return (
@@ -304,12 +316,14 @@ const GAGS: Record<string, Gag> = {
 
 // ---------- who comes on, and when ----------
 
-// Where a gag fits: in the verses and the breaks, after the first line, on the
-// bars, whole; never in a drop, nor in the ten seconds before the outro, nor
-// where nobody sings, which is somebody's solo. A line with one of the acronyms
-// is kept apart, as nothing may seem to explain them.
+type Slot = { start: number; words: string; named: boolean }
+
+// Where a gag fits: in the verses and the breaks, on the bars, whole; never in a
+// drop, nor where nobody sings, which is somebody's solo, and it is over when the
+// small Claude comes for the red button, four seconds before he presses it. A line
+// with one of the acronyms is kept apart, as nothing may seem to explain them.
 function slotsOf(song: Song) {
-  const length = BEATS * beatOf(song)
+  const length = BEATS * paceOf(song)
   const quiet: [number, number][] = []
   for (const { part, start, end } of sectionsOf(song)) {
     if (part !== 'verse' && part !== 'break') continue
@@ -317,79 +331,93 @@ function slotsOf(song: Song) {
     if (last && Math.abs(last[1] - start) < 0.01) last[1] = end
     else quiet.push([start, end])
   }
-  const from = (song.lines[0]?.end ?? 0) - 0.05
-  const slots: { start: number; words: string; named: boolean }[] = []
+  const slots: Slot[] = []
   for (const [start, end] of quiet) {
-    for (let t = start; t + length <= Math.min(end + 0.05, song.outroAt - 10); t += length) {
+    for (let t = start; t + length <= Math.min(end + 0.05, climaxAt(song) - 4.1); t += length) {
       const sung = song.lines.filter(l => l.start < t + length - 0.5 && l.end > t + 0.5)
       const words = sung.map(l => l.syls.map(s => s.text).join('')).join(' ').toLowerCase()
-      if (t >= from && words) slots.push({ start: t, words, named: /\bm(av|[24]v|do)\b/.test(words) })
+      if (words) slots.push({ start: t, words, named: /\bm(av|[24]v|do)\b/.test(words) })
     }
   }
   return slots
 }
 
-// When a scenery needs a stop for itself, and no gag stops there: the floor at the
-// left for its own people and things, the wall by the bassist for what it shows.
-type Span = readonly [from: number, to: number]
-const TAKEN: Partial<Record<Song['scenery'], Partial<Record<Stop, readonly Span[]>>>> = {
-  codice: { floor: [[10, 13]] },
-  golive: { floor: [[17.2, Infinity]] },
-  tempio: { floor: [[22, 32]] },
-  liceo: { floor: [[0, Infinity]] },
-  domanda: { floor: [[0, 23]] },
-  favola: { floor: [[39, 46], [53, 57]], wall: [[38, 57]] },
-  scrivania: { floor: [[36, 43]], wall: [[43, 50]] },
-  casa: { floor: [[37, Infinity]], wall: [[37, 50]] },
-  turno: { floor: [[0, 23], [57, 75]] },
+// What a scenery takes up with its own people and things, and the words they
+// come with: there no gag gets in their way.
+type Scene = readonly [words: RegExp, ...takes: Spot[]]
+const SCENES: Partial<Record<Song['scenery'], readonly Scene[]>> = {
+  codice: [[/pronto/, 'wall', 'exit'], [/pulito/, 'floor', 'front'], [/riposa/, 'wall', 'front']],
+  golive: [[/./, 'wall'], [/stanotte/, 'exit'], [/dev|cliente/, 'floor', 'front']],
+  hana: [[/memoria/, 'floor', 'front'], [/volano/, 'wall', 'band'], [/lavora/, 'floor', 'wall']],
+  tempio: [[/vento/, 'floor'], [/sirene/, 'floor', 'front']],
+  stoa: [[/altre|vento/, 'band']],
+  delfi: [[/chiesero/, 'front'], [/nessuno/, 'front', 'band']],
+  liceo: [[/./, 'floor', 'front'], [/altro me/, 'band']],
+  principio: [[/raddoppi/, 'wall', 'band']],
+  batteria: [[/cuore|ticket|pom|sale/, 'wall']],
+  cutover: [[/adesso|finito/, 'wall']],
+  venerdi: [[/./, 'wall'], [/cinque|ticket|orologio|uno|spritz|tardi/, 'front'], [/tardi|si parte/, 'band']],
+  favola: [[/prompt|aiuto|cinque|tutti i/, 'front'], [/vento|capitolo/, 'front', 'wall'], [/fondo|finisce/, 'floor', 'front', 'wall'], [/colpo|vissero/, 'wall']],
+  meridiana: [[/babilonia|inverno|fuggito/, 'wall', 'band'], [/accettare/, 'wall'], [/vino/, 'floor', 'front', 'wall', 'band']],
+  domanda: [[/mondo|spiegare/, 'floor', 'front']],
+  scrivania: [[/./, 'wall'], [/ventola/, 'floor']],
+  casa: [[/./, 'wall'], [/lavatrice|mutuo/, 'floor', 'front']],
+  turno: [[/./, 'wall'], [/savepoint/, 'band'], [/città|ufficio|macchine|backup|dormi|occhio/, 'floor', 'front']],
 }
+
+// The jokes a place makes by itself, in its chaos or in its scenery.
+const TOLD: Partial<Record<AmbienceId | Song['scenery'], string>> = { club: 'conga', codice: 'bug', domanda: 'bug', liceo: 'copies' }
 
 // The gags of a run, one from each place, in the order they come. First those
 // the words call for, each with its words, then the others, as far from them as
 // they can. The radio's run has the ones its song calls for.
-// Where three only fit with an acronym's line, somebody stands up to film that
-// one, which says nothing about it, and nobody crosses the front.
-export function castOf(song: Song, runId: number) {
-  const r = random(runId + Math.round(song.duration * 1000))
+// Where three only fit with an acronym's line, the one at the side is somebody
+// who stands up to film that line, which says nothing about it.
+export function castOf(song: Song, runId: number, tries = 0): { name: string; start: number }[] {
+  const r = random(runId + 100 * tries + Math.round(song.duration * 1000))
   const pick = <T>(list: readonly T[]) => list[Math.floor(r() * list.length)]
-  const length = BEATS * beatOf(song)
+  const told = [TOLD[ambienceOf(song)], TOLD[song.scenery]]
+  const names = Object.keys(GAGS).filter(name => !told.includes(name))
+  const fits = (name: string, { start, words }: Slot) => {
+    const { takes } = GAGS[name]!
+    if (takes.includes('band') && start < (song.bassAt ?? 0)) return false
+    return !SCENES[song.scenery]?.some(([when, ...spots]) => when.test(words) && spots.some(spot => takes.includes(spot)))
+  }
   const slots = slotsOf(song)
-  const free = slots.filter(slot => !slot.named)
+  const free = slots.filter(slot => !slot.named && names.some(name => fits(name, slot)))
   const film = free.length < 3 ? slots.find(slot => slot.named) : undefined
   const cast = film ? [{ name: 'audience', start: film.start }] : []
-  const names = Object.keys(GAGS)
-  // Where a gag that is not in yet can still go; only with its own words, if `called`.
-  const room = (name: string, called: boolean) => {
-    const { place, cue, stops, bassist } = GAGS[name]!
-    const stop = place === 'side' ? 'floor' : stops
-    const taken = (stop && TAKEN[song.scenery]?.[stop]) ?? []
-    if (cast.some(other => other.name === name)) return []
-    return free.filter(({ start, words }) =>
-      (!called || cue.test(words)) && !cast.some(other => other.start === start) &&
-      !taken.some(([from, to]) => from < start + length && to > start) && !(bassist && start < (song.bassAt ?? 0)))
-  }
+  const most = Math.min(3, cast.length + free.length)
+  // Whether nobody is on yet from the place of a gag; and where one that is not
+  // on yet can still go, only with its own words if `called`.
+  const isNew = (name: string) => !cast.some(other => GAGS[other.name]!.place === GAGS[name]!.place)
+  const room = (name: string, called: boolean) =>
+    cast.some(other => other.name === name)
+      ? []
+      : free.filter(slot => fits(name, slot) && (!called || GAGS[name]!.cue.test(slot.words)) && !cast.some(other => other.start === slot.start))
   const firstCalled = (list: readonly string[]) => list.find(name => room(name, true).length)
-  const far = (slot: { start: number }) => Math.min(...cast.map(other => Math.abs(other.start - slot.start)))
-  const places: Place[] = film ? ['side', 'surprise'] : ['side', 'front', 'surprise']
-  const others = places.filter(place => {
-    const here = names.filter(name => GAGS[name]!.place === place)
+  const far = (slot: Slot) => Math.min(...cast.map(other => Math.abs(other.start - slot.start)))
+  for (const place of ['side', 'front', 'surprise']) {
+    const here = names.filter(name => GAGS[name]!.place === place && isNew(name))
     const name = runId === 0 ? firstCalled(here) : pick(here)
     const slot = name && room(name, true)[0]
     if (slot) cast.push({ name, start: slot.start })
-    return !slot
-  })
-  for (const place of others) {
-    const fit = names.filter(name => room(name, false).length)
-    const name = (runId === 0 && firstCalled(fit)) || (pick(fit.filter(each => GAGS[each]!.place === place)) ?? pick(fit))
-    if (!name) continue
-    const slot = room(name, true)[0] ?? (cast.length ? room(name, false).sort((a, b) => far(b) - far(a))[0] : pick(room(name, false)))
-    if (slot) cast.push({ name, start: slot.start })
   }
-  return cast.sort((a, b) => a.start - b.start)
+  while (cast.length < most) {
+    const fit = names.filter(name => room(name, false).length)
+    const name = (runId === 0 && firstCalled(fit)) || (pick(fit.filter(isNew)) ?? pick(fit))
+    const slot = name && (room(name, true)[0] ?? (cast.length ? room(name, false).sort((a, b) => far(b) - far(a))[0] : pick(room(name, false))))
+    if (!name || !slot) break
+    cast.push({ name, start: slot.start })
+  }
+  // One may have taken the only line where another could go: then they are picked again.
+  return cast.length < most && tries < 9 ? castOf(song, runId, tries + 1) : cast.sort((a, b) => a.start - b.start)
 }
 
+// The gags of a run, drawn. They fade out while the button's chaos lasts, as it
+// can be pressed in the middle of one.
 export function extras(song: Song, runId: number) {
-  const beat = beatOf(song)
+  const beat = paceOf(song)
   const walks: [number, number][] = []
   const gags = castOf(song, runId).map(({ name, start }) => {
     const c = clock(start, beat)
@@ -406,6 +434,7 @@ export function extras(song: Song, runId: number) {
     .replace(/\.0(?!\d)/g, '')
   return (
     `<defs><g id="extrasClaude">${claudeArt}</g></defs>` +
-    `<g font-family="${FONT}" font-weight="700" font-size="14" text-anchor="middle" stroke-linecap="round" fill="#213">${gags.join('')}</g>`
+    `<g font-family="${FONT}" font-weight="700" font-size="14" text-anchor="middle" stroke-linecap="round" fill="#213">` +
+    `<animate attributeName="opacity" values="1;0;0;1" keyTimes="0;.04;.96;1" dur="${CHAOS}s" begin="${chaosAt(song)(0)}"/>${gags.join('')}</g>`
   )
 }

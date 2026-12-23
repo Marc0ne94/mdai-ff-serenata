@@ -1,8 +1,8 @@
 import { AMBIENCES } from './ambiences'
-import { shot } from './camera'
-import { button, chaosAt, chaosSign } from './chaos'
-import { box, dropLights, FONT, GOLD, HEIGHT, n1, NEON, ORANGE, random, sec, shift, SKIN, toggle, WIDTH } from './draw'
-import type { Ambience, Scenery } from './draw'
+import { short, shot } from './camera'
+import { button, chaosAt, chaosSign, signOut } from './chaos'
+import { box, dropLights, FONT, GOLD, HEIGHT, lap, move, n1, NEON, ORANGE, random, sec, shift, toggle, WIDTH } from './draw'
+import type { Ambience, Chaos, Motion, Scenery } from './draw'
 import { extras } from './extras'
 import { SCENERIES } from './sets'
 import type { Section, Song } from './song'
@@ -10,8 +10,8 @@ import { ambienceOf, partsOf, sectionsOf } from './song'
 
 // The stage the band draws while the song plays: a band of pixel Claudes at
 // the back (bass, drums on a riser, keys), the singer and the rose in front.
-// Its timeline is the song's: every animation
-// counts from the moment the drawing appears, as the audio does.
+// Its timeline is the song's: every animation counts from the moment the
+// drawing appears, as the audio does.
 const CX = WIDTH / 2
 
 // Where everyone stands, across the stage.
@@ -44,8 +44,10 @@ type Tuned = {
   WAKE: number
   // The verse nobody sings, when the song has one: it is the bassist's.
   SOLO: Section | undefined
-  // The first of the two bows at the end, once the band has stopped playing.
-  BOW: number
+  // The two bows at the end, once the band has stopped playing, and when the
+  // singer waves goodbye after them.
+  BOWS: readonly [number, number]
+  GOODBYE: number
 }
 let TUNED: Tuned | null = null
 
@@ -107,12 +109,14 @@ function room() {
 <rect y="150" width="${WIDTH}" height="${HEIGHT - 150}" fill="url(#floor)"/><rect y="150" width="${WIDTH}" height="2" fill="#4c3270"/>`
 }
 
-function neon() {
+// The sign on the wall: the song's name, and in the outro its closing words.
+// While the chaos lasts it is out, and the chaos hangs its own there.
+function neon(chaos?: Chaos) {
   const { SONG, SCENERY, AMBIENCE } = tuned()
-  const { fill, stroke } = AMBIENCE.sign ?? { fill: '#ffe3f6', stroke: '#ff4fc3' }
+  const colors = AMBIENCE.sign ?? { fill: '#ffe3f6', stroke: '#ff4fc3' }
   const sign = (text: string, extra: string) =>
-    `<text x="${CX}" y="46" text-anchor="middle" font-family="${NEON}" font-weight="700" font-size="22" letter-spacing="4" fill="${fill}" stroke="${stroke}" stroke-width="0.8" filter="url(#neon)" opacity="0">${text}${extra}</text>`
-  return (
+    `<text x="${CX}" y="46" text-anchor="middle" font-family="${NEON}" font-weight="700" font-size="22" letter-spacing="4" fill="${colors.fill}" stroke="${colors.stroke}" stroke-width="0.8" filter="url(#neon)" opacity="0">${text}${extra}</text>`
+  const signs =
     sign(
       SCENERY.neon[0],
       `<animate attributeName="opacity" values="0;1;0.2;1;0.4;1" keyTimes="0;0.2;0.35;0.5;0.7;1" dur="1.2s" begin="0.2s" fill="freeze"/>` +
@@ -122,7 +126,7 @@ function neon() {
       SCENERY.neon[1],
       `<animate attributeName="opacity" values="0;1;0.3;1" keyTimes="0;0.4;0.6;1" dur="1s" begin="${sec(SONG.outroAt + 1)}" fill="freeze"/>`,
     )
-  )
+  return chaos ? `<g>${signOut(SONG)}${signs}</g>${chaosSign(SONG, chaos.sign, colors)}` : signs
 }
 
 function lights() {
@@ -134,15 +138,15 @@ function lights() {
     `<animate attributeName="opacity" from="0" to="0.35" begin="${sec(begin)}" dur="1.5s" fill="freeze"/>` +
     toggle('opacity', values, 2 * beat, finaleAt, outroAt) +
     `</polygon>`
-  const during = (values: string) =>
+  const inSolo = (values: string) =>
     SOLO ? `<animate attributeName="opacity" values="${values}" keyTimes="0;.12;.88;1" dur="${sec(SOLO.end - SOLO.start)}" begin="${sec(SOLO.start)}"/>` : ''
   const spot =
     `<polygon points="${SINGER_X - 14},0 ${SINGER_X + 14},0 ${SINGER_X + 78},218 ${SINGER_X - 78},218" fill="url(#beamWhite)" opacity="0">` +
-    `<animate attributeName="opacity" from="0" to="0.8" begin="${sec(BASS_AT - 0.8)}" dur="1.5s" fill="freeze"/>${during('.8;.2;.2;.8')}</polygon>`
+    `<animate attributeName="opacity" from="0" to="0.8" begin="${sec(BASS_AT - 0.8)}" dur="1.5s" fill="freeze"/>${inSolo('.8;.2;.2;.8')}</polygon>`
   // In a solo the singer's light goes down and one comes up on the front of the
   // stage, and follows the bassist's feet from where it hangs.
   const front = SOLO
-    ? `<polygon points="226,0 254,0 336,224 144,224" fill="url(#beamWhite)" opacity="0">${during('0;.9;.9;0')}` +
+    ? `<polygon points="226,0 254,0 336,224 144,224" fill="url(#beamWhite)" opacity="0">${inSolo('0;.9;.9;0')}` +
       `${move('skewX', SOLO_WAY.map(([x]) => short((Math.atan((x + 40) / 214) * 180) / Math.PI, 0)).join(';'), SOLO.end - SOLO.start, sec(SOLO.start))}</polygon>`
     : ''
   return beam(BASS_X, left, '0.6;0.2', BASS_AT) + beam(KEYS_X, right, '0.2;0.6', DRUMS_AT) + spot + front
@@ -161,16 +165,9 @@ const SOLO_WAY = [
   [-145, 46], [-95, 46], [-45, 46], [0, 46], [5, 46], [5, 46], [2, 23], [0, 0],
 ] as const
 
-// A number as short as it can be written: the stage has a size to keep within.
-const short = (x: number, digits = 2) => String(+x.toFixed(digits)).replace(/^(-?)0\./, '$1.')
-
 // The moments something happens at: seconds of the song, and taps.
 const moments = (...at: (number | string)[]) => at.map(t => (typeof t === 'number' ? sec(t) : t)).join(';')
 
-// A movement of a whole group, from each of its moments.
-type Motion = 'translate' | 'rotate' | 'scale' | 'skewX'
-const move = (type: Motion, values: string, dur: number, begin: string, rest = '') =>
-  `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${sec(dur)}" begin="${begin}"${rest}/>`
 
 // One that goes on through every drop, and stops as it ends.
 const inDrops = () => {
@@ -190,7 +187,7 @@ function dropping(type: Motion, values: string, dur: number, rest = '') {
 // the two behind the drums and the keys, who peek at you over them. The rave's
 // glasses turn by less, to stay on the head.
 function look(seat: number) {
-  const { SONG, BASS_AT, CRASHES, WALK, WAKE, SOLO, BOW } = tuned()
+  const { SONG, BASS_AT, CRASHES, WALK, WAKE, SOLO, BOWS, GOODBYE } = tuned()
   const YOU = '0'
   const far = ambienceOf(SONG) === 'rave' ? '.4' : '.7'
   const at = (other: number) => (other === seat ? YOU : `${other < seat ? '-' : ''}${far}${other === 2 ? ' -.4' : seat === 2 ? ' .4' : ''}`)
@@ -206,26 +203,33 @@ function look(seat: number) {
   }
   if (WAKE) points.push([WAKE, at(2)], [WAKE + 1.6, at(1)])
   if (seat === 2) for (const crash of CRASHES) points.push([crash, `0 -${far}`], [crash + 0.9, YOU])
-  for (const bow of [BOW, BOW + 2.1]) points.push([bow + 0.3, seat > 1 ? '0 -.5' : '0 1.8'], [bow + 1.5, YOU])
-  points.push([BOW + 4.3, at(1)])
+  for (const bow of BOWS) points.push([bow + 0.3, seat > 1 ? '0 -.5' : '0 1.8'], [bow + 1.5, YOU])
+  points.push([GOODBYE, at(1)])
   const kept = points.sort(([a], [b]) => a - b).filter(([t, value], i, all) => t < SONG.duration && value !== all[i - 1]?.[1])
   const values = [...kept.map(([, value]) => value), kept.at(-1)?.[1] ?? YOU].join(';')
   return move('translate', values, SONG.duration, '0s', ` keyTimes="${kept.map(([t]) => short(t / SONG.duration, 4)).join(';')};1" calcMode="discrete" fill="freeze"`)
 }
 
+// The love song of an evening: its chaos puts hearts on their eyes, and whoever
+// jumped or turned would leave them behind.
+const inLove = (song: Song) => ambienceOf(song) === 'serata' && !song.headbang
+
 // In the verses the band sways, a step to each side in a bar. In the drops of a
 // song that has no dance of its own it dances, four bars over and over: first
 // the wave, twice, each jumping half a beat after the one on its left; then two
 // bars of steps to the side, all together; then the wave again, which in the
-// last drop they turn through, and a jump all together.
+// last drop they turn through, and a jump all together. In love they only step
+// from side to side, as in a slow dance.
 function steps(seat: number) {
   const { SONG, SOLO } = tuned()
   const verses = partsOf(SONG, 'verse').filter(verse => verse !== SOLO)
   const sway = move('translate', '0;.9;0;-.9;0', SONG.bar, verses.map(v => sec(v.start)).join(';'), ` end="${verses.map(v => sec(v.end)).join(';')}" repeatCount="indefinite"`)
   if (SONG.dance || SONG.nod || SONG.headbang) return sway
   const values = Array.from({ length: 33 }, (_, half) => {
-    if ([1, 5, 25].some(wave => half === wave + seat) || half === 30) return '0 -2.6'
-    if (half < 8 || half > 24) return '0'
+    if (!inLove(SONG)) {
+      if ([1, 5, 25].some(wave => half === wave + seat) || half === 30) return '0 -2.6'
+      if (half < 8 || half > 24) return '0'
+    }
     return `${['0', '.7', '1.4', '.7', '0', '-.7', '-1.4', '-.7'][half % 8]}${half % 2 ? ' -.8' : ''}`
   })
   return sway + dropping('translate', values.join(';'), 16 * SONG.beat)
@@ -233,30 +237,30 @@ function steps(seat: number) {
 
 // A turn on the spot, a beat long: seen from the side, from behind, from the
 // other side. It goes through the band at the end of every four bars of the
-// last drop, but not where they headbang, and answers a tap.
+// last drop, but where they headbang or are in love, and answers a tap.
 function turns(seat: number, tap?: string) {
   const { SONG } = tuned()
   const { beat } = SONG
   const last = partsOf(SONG, 'drop').at(-1)
   const at: (number | string)[] = tap ? [tap] : []
-  if (last && !SONG.headbang) for (let t = last.start + 12 * beat; t < last.end - beat; t += 16 * beat) at.unshift(t + (seat * beat) / 2)
+  if (last && !SONG.headbang && !inLove(SONG)) for (let t = last.start + 12 * beat; t < last.end - beat; t += 16 * beat) at.unshift(t + (seat * beat) / 2)
   return at.length ? move('scale', '1 1;.15 1;-1 1;.15 1;1 1', Math.max(0.6, beat), moments(...at)) : ''
 }
 
 // Down to the floor and up again, all together: in the last moment of a break,
 // up as the drop comes; and twice at the end, when it is their bow.
 function bends() {
-  const { SONG, BOW } = tuned()
+  const { SONG, BOWS } = tuned()
   const drops = sectionsOf(SONG).filter((s, i, all) => s.part === 'drop' && all[i - 1]?.part === 'break')
-  return move('scale', '1 1;1.06 .66;1.06 .66;1 1.1;1 1', 2, moments(...drops.map(d => d.start - 1.76), BOW, BOW + 2.1), ' keyTimes="0;.3;.72;.88;1"')
+  return move('scale', '1 1;1.06 .66;1.06 .66;1 1.1;1 1', 2, moments(...drops.map(d => d.start - 1.76), ...BOWS), ' keyTimes="0;.3;.72;.88;1"')
 }
 
 // The keyboardist gone wild, on a tap, bouncing with his hands.
 const WILD = move('scale', '1 1;1.1 .8;.94 1.2;1 1', 0.4, 'tapKeys.click', ' repeatCount="4"')
 
-// Notes flying up from an instrument.
+// Notes flying up from an instrument, gone before the next ones of a solo.
 const flying = (x: number, y: number, begin: string) =>
-  `<g font-family="${FONT}" font-size="24" fill="${GOLD}" opacity="0"><animate attributeName="opacity" values="0;1;1;0" dur="1.6s" begin="${begin}"/>${move('translate', `${x} ${y};${x} ${y - 50}`, 1.6, begin)}<text x="-36 -8 20" y="0 -14 4">♪♫♪</text></g>`
+  `<g font-family="${FONT}" font-size="24" fill="${GOLD}" opacity="0"><animate attributeName="opacity" values="0;1;1;0" dur="1.5s" begin="${begin}"/>${move('translate', `${x} ${y};${x} ${y - 50}`, 1.5, begin)}<text x="-36 -8 20" y="0 -14 4">♪♫♪</text></g>`
 
 // Where a tap on one of the band is answered, and what it says it does.
 const touch = (id: string, title: string, x: number, y: number, width: number, height: number) =>
@@ -287,47 +291,36 @@ type Member = {
   tap?: string
 }
 
-// How the band dances in a song that asks for it (`dance`), in cells: in the
-// drops a jump on every off-beat, to the left and to the right in turn; in
-// the last drop, when there are more, the hips besides, tilting from the feet
-// one way and the other on every beat.
-function dance() {
-  const { SONG, PULSE: beat } = tuned()
-  if (!SONG.dance) return { jump: '', wiggle: '' }
-  const lit = dropLights(SONG)
+// The dances a song may ask for, in a Claude's cells: a pose a beat, in every
+// drop and a moment into the outro.
+function posing(type: Motion, values: string, beats: number) {
+  const { SONG, PULSE } = tuned()
+  const { on, off } = dropLights(SONG)
+  return move(type, values, beats * PULSE, on, ` end="${off}" calcMode="discrete" repeatCount="indefinite"`)
+}
+// `dance`: a jump on every off-beat, to the left and to the right in turn.
+const jumping = () => (tuned().SONG.dance ? posing('translate', '0 0;-0.5 -1.5;0 0;0.5 -1.5', 2) : '')
+// And in the last drop, when there are more, the hips besides, tilting from the
+// feet one way and the other on every beat.
+function wiggling() {
+  const { SONG, PULSE } = tuned()
   const drops = partsOf(SONG, 'drop')
-  const last = drops.length > 1 ? drops.at(-1) : undefined
-  return {
-    jump: `<animateTransform attributeName="transform" type="translate" values="0 0;-0.5 -1.5;0 0;0.5 -1.5" dur="${sec(2 * beat)}" begin="${lit.on}" end="${lit.off}" calcMode="discrete" repeatCount="indefinite"/>`,
-    wiggle:
-      last === undefined
-        ? ''
-        : `<animateTransform attributeName="transform" type="rotate" values="-8 4 8;8 4 8" dur="${sec(2 * beat)}" begin="${sec(last.start)}" end="${sec(last.end)}" calcMode="discrete" repeatCount="indefinite"/>`,
-  }
+  const last = drops.at(-1)
+  if (!SONG.dance || !last || drops.length < 2) return ''
+  return move('rotate', '-8 4 8;8 4 8', 2 * PULSE, sec(last.start), ` end="${sec(last.end)}" calcMode="discrete" repeatCount="indefinite"`)
 }
-
-// How the band headbangs in a song that asks for it (`headbang`): in the
-// drops every Claude bows on the beat, squashed down to its feet so its head
-// comes down to its legs, and straightens up between the beats.
-function headbang() {
-  const { SONG, PULSE: beat } = tuned()
-  if (!SONG.headbang) return ''
-  const lit = dropLights(SONG)
-  return `<animateTransform attributeName="transform" type="scale" values="1 0.7;1 1" dur="${sec(beat)}" begin="${lit.on}" end="${lit.off}" calcMode="discrete" repeatCount="indefinite"/>`
-}
-
-// How the band nods in a song that asks for it (`nod`): in the drops every
-// Claude tips to one side from where its head meets its legs, on the beat,
-// and stands straight again between the beats.
-function nod() {
-  const { SONG, PULSE: beat } = tuned()
-  if (!SONG.nod) return ''
-  const lit = dropLights(SONG)
-  return `<animateTransform attributeName="transform" type="rotate" values="14 4 6;0 4 6" dur="${sec(beat)}" begin="${lit.on}" end="${lit.off}" calcMode="discrete" repeatCount="indefinite"/>`
-}
+// `nod`: tipped to one side from where the head meets the legs, on the beat, and
+// straight again between the beats.
+const nodding = () => (tuned().SONG.nod ? posing('rotate', '14 4 6;0 4 6', 1) : '')
+// `headbang`: squashed down to the feet, on the beat, so the head comes down to
+// the legs, and straight again between the beats.
+const headbanging = () => (tuned().SONG.headbang ? posing('scale', '1 0.7;1 1', 1) : '')
 
 // Four legs, or some of them, in one piece.
 const legsAt = (...at: number[]) => `<path d="${at.map(x => `M${x} 6h1v2h-1z`).join('')}" fill="${ORANGE}"/>`
+
+// What moves in a group of its own, or as it is when nothing moves it.
+const moving = (motion: string, content: string) => (motion ? `<g>${motion}${content}</g>` : content)
 
 // One Claude in cells of `u` pixels: an 8×6 body, four legs below it, and
 // arms on rows 2–3 unless the member brings its own; `front` is drawn over
@@ -343,19 +336,16 @@ function member({ seat, feet, u, blink, arms, face = '', back = '', front = '', 
     ? worn
     : `<g transform="translate(0 1.5)"><path d="M1-.5h1v1h-1zM6-.5h1v1h-1z"${asleep ? ' transform="scale(1 .25)"' : ''}>` +
       `${move('scale', '1 1;1 1;1 .25;1 1', 4.3, moments(blink), ' keyTimes="0;.93;.96;1" repeatCount="indefinite"')}</path></g>`
-  const motion = hop ? shift('0 0;0 -0.5', hop.dur, hop.begin, hop.end) : ''
-  const held = swing ? `<g>${dropping('rotate', [0, 9, 0, -9, 0].map(a => `${a} ${swing}`).join(';'), 2 * SONG.beat)}${front}</g>` : front
-  const body = `<g>${motion}
-${back}${box(0, 0, 8, 6, ORANGE)}${arms ?? box(-2, 2, 2, 2, ORANGE) + box(8, 2, 2, 2, ORANGE)}${legs}<g>${look(seat)}${eyes}${face}</g>${held}${glasses ? '' : worn}
-</g>`
-  const { jump, wiggle } = dance()
-  const tip = nod()
-  const bang = headbang()
-  const bowed = bang ? `<g transform="translate(0 8)"><g>${bang}<g transform="translate(0 -8)">${body}</g></g></g>` : body
-  const nodding = tip ? `<g>${tip}${bowed}</g>` : bowed
-  const danced = `<g>${steps(seat)}${jump ? `<g>${jump}<g>${wiggle}${nodding}</g></g>` : nodding}</g>`
+  const held = swing ? moving(dropping('rotate', [0, 9, 0, -9, 0].map(a => `${a} ${swing}`).join(';'), 2 * SONG.beat), front) : front
+  const body =
+    back + box(0, 0, 8, 6, ORANGE) + (arms ?? box(-2, 2, 2, 2, ORANGE) + box(8, 2, 2, 2, ORANGE)) + legs +
+    `<g>${look(seat)}${eyes}${face}</g>${held}${glasses ? '' : worn}`
+  const hopping = moving(hop ? shift('0 0;0 -0.5', hop.dur, hop.begin, hop.end) : '', body)
+  const dancing = moving(steps(seat), moving(jumping(), moving(wiggling(), moving(nodding(), hopping))))
+  // From its feet up.
+  const standing = `<g${asleep ? ` transform="scale(${asleep})"` : ''}>${moves}${bends()}${turns(seat, tap)}<g transform="translate(-4 -8)">${dancing}</g></g>`
   return `<ellipse cx="${cx}" cy="${feet}" rx="${6 * u}" ry="${u * 0.5}" fill="#000" opacity="0.3"/>
-<g transform="translate(${cx} ${feet}) scale(${u})" shape-rendering="crispEdges"><g${asleep ? ` transform="scale(${asleep})"` : ''}>${moves}${bends()}${turns(seat, tap)}<g transform="translate(-4 -8)">${danced}</g></g></g>`
+<g transform="translate(${cx} ${feet}) scale(${u})" shape-rendering="crispEdges">${moving(headbanging(), standing)}</g>`
 }
 
 // How far the singer's mouth opens over the whole clip, 0 to 1.
@@ -385,7 +375,7 @@ const TAPS = 5
 const TAP_WINDOW = 2.5
 
 function singer() {
-  const { SONG, SCENERY, BASS_AT, BOW, PULSE: beat } = tuned()
+  const { SONG, SCENERY, BASS_AT, GOODBYE, PULSE: beat } = tuned()
   const u = 10
   const feet = 214
   const top = feet - 8 * u
@@ -402,12 +392,17 @@ function singer() {
     `${box(2.5, 3, 0.5, 0.5, '#1a0f14')}${box(3, 3.5, 2, 0.5, '#1a0f14')}${box(5, 3, 0.5, 0.5, '#1a0f14')}</g>`
   // Up and down in turn, and in the drops all the way up, over the head; after
   // the bows the free one waves goodbye.
-  const drop = inDrops()
-  const high = `dur="${sec(2 * SONG.beat)}" begin="${drop.begin}" end="${drop.end}" calcMode="discrete" repeatCount="indefinite"/>`
-  const arm = (x: number, isFirst: boolean) =>
-    `<rect x="${x}" y="2" width="2" height="2" fill="${ORANGE}">${toggle('y', isFirst ? '2;1' : '1;2', 2 * beat, BASS_AT, outroAt + 1)}` +
-    `<animate attributeName="y" values="${isFirst ? '2;-2' : '-2;2'}" ${high}<animate attributeName="height" values="${isFirst ? '2;4' : '4;2'}" ${high}` +
-    `${isFirst ? toggle('y', '-1.4;.2', 0.5, BOW + 4.3, SONG.duration) : ''}</rect>`
+  const { begin, end } = inDrops()
+  const arm = (x: number, isFree: boolean) => {
+    const inTurn = (low: number, high: number) => (isFree ? `${low};${high}` : `${high};${low}`)
+    const inDrop = (attribute: string, values: string) =>
+      `<animate attributeName="${attribute}" values="${values}" dur="${lap(2 * SONG.beat)}" begin="${begin}" end="${end}" calcMode="discrete" repeatCount="indefinite"/>`
+    const wave = isFree ? toggle('y', '-2;-.5', 0.5, GOODBYE, SONG.duration) + toggle('height', '4;2.5', 0.5, GOODBYE, SONG.duration) : ''
+    return (
+      `<rect x="${x}" y="2" width="2" height="2" fill="${ORANGE}">${toggle('y', inTurn(2, 1), 2 * beat, BASS_AT, outroAt + 1)}` +
+      `${inDrop('y', inTurn(2, -2))}${inDrop('height', inTurn(2, 4))}${wave}</rect>`
+    )
+  }
   // Drawn in the singer's cells, its stem in the right-hand arm, moving with it.
   const p = 0.4
   const pixels = Object.entries(SCENERY.gadget.colors)
@@ -420,7 +415,7 @@ function singer() {
     })
     .join('')
   const flower =
-    `<g>${shift('0 -1;0 0', 2 * beat, BASS_AT, outroAt + 1)}<animateTransform attributeName="transform" type="translate" values="0 -4;0 0" ${high}<g transform="translate(9 2.4)"><g transform="scale(0)">` +
+    `<g>${shift('0 -1;0 0', 2 * beat, BASS_AT, outroAt + 1)}${dropping('translate', '0 -4;0 0', 2 * SONG.beat, ' calcMode="discrete"')}<g transform="translate(9 2.4)"><g transform="scale(0)">` +
     `<animateTransform attributeName="transform" type="scale" values="0;1.2;1" dur="0.5s" begin="tap${TAPS}.click" fill="freeze"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1;1.15;0" dur="0.4s" begin="hold.dblclick" fill="freeze"/>` +
     `<g transform="translate(-9 -2.4)">${pixels}</g></g></g></g>`
@@ -429,15 +424,6 @@ function singer() {
     `<line x1="${micX}" y1="${top + 3.8 * u}" x2="${micX - 4}" y2="${feet}" stroke="#4a4a57" stroke-width="3"/>` +
     `<ellipse cx="${micX - 4}" cy="${feet}" rx="9" ry="2.5" fill="#2b2b33"/>` +
     `<rect x="${micX - 3}" y="${top + 2.7 * u}" width="7" height="12" rx="3" fill="#2b2b33"/><rect x="${micX - 2}" y="${top + 2.7 * u + 1}" width="5" height="5" rx="2" fill="#8d8d9a"/>`
-  let notes = ''
-  const starts = SONG.lines.flatMap(line => [line.start, line.start + (line.end - line.start) / 2])
-  ;['♪', '♫', '♪'].forEach((glyph, i) => {
-    const begin = starts.map(t => sec(t + i * 0.8)).join(';')
-    const drift = i === 1 ? -26 : 26 + i * 10
-    // From just above the head, so the face stays clear.
-    const x = SINGER_X - 4
-    notes += `<text font-family="${FONT}" font-size="${16 - i * 2}" fill="${GOLD}" opacity="0">${glyph}<animateTransform attributeName="transform" type="translate" values="${x} ${top - 4};${x + drift / 2} ${top - 28};${x + drift} ${top - 52}" dur="2.4s" begin="${begin}"/><animate attributeName="opacity" values="0;1;0" dur="2.4s" begin="${begin}"/></text>`
-  })
   return (
     member({
       seat: 1,
@@ -450,8 +436,28 @@ function singer() {
       hop: { dur: beat, begin: BASS_AT, end: outroAt + 1 },
     }) +
     stand +
-    notes
+    singing(top)
   )
+}
+
+// Three notes rising from just above the singer's head, so the face stays clear,
+// as each line starts and halfway through it, once the last three have gone.
+function singing(top: number) {
+  const flight = 2
+  const starts: number[] = []
+  for (const { start, end } of tuned().SONG.lines) {
+    for (const t of [start, (start + end) / 2]) if (t >= (starts.at(-1) ?? -flight) + flight) starts.push(t)
+  }
+  const x = SINGER_X - 4
+  return ([['♪', 26], ['♫', -26], ['♪', 46]] as const)
+    .map(([glyph, drift], i) => {
+      const begin = moments(...starts.map(t => t + i * 0.8))
+      return (
+        `<text font-family="${FONT}" font-size="${16 - i * 2}" fill="${GOLD}" opacity="0">${glyph}${move('translate', `${x} ${top - 4};${x + drift / 2} ${top - 28};${x + drift} ${top - 52}`, flight, begin)}` +
+        `<animate attributeName="opacity" values="0;1;0" dur="${sec(flight)}" begin="${begin}"/></text>`
+      )
+    })
+    .join('')
 }
 
 // Taps on the singer, counted without script: each one shows the next target,
@@ -542,8 +548,14 @@ function bassPlayer(instrument: string, fingers: string, swing: string) {
   return `<g${WALK ? ' transform="translate(-360 0)"' : ''}>${WALK ? move('translate', '-360 0;0 0', WALK, sec(arrives - WALK), ' fill="freeze"') : ''}${path}${placed}</g>`
 }
 
+// One hand strumming, the other on the neck.
+function strumming() {
+  const { BASS_AT, BAND_END, PULSE } = tuned()
+  return `<g>${shift('0 0;0 0.4', PULSE / 2, BASS_AT, BAND_END)}${box(-1.5, 3.6, 2, 1.5, ORANGE)}</g>` + box(8, 2, 2, 2, ORANGE)
+}
+
 function bassist() {
-  const { AMBIENCE, BASS_AT, BAND_END, PULSE: beat } = tuned()
+  const { AMBIENCE } = tuned()
   if (AMBIENCE.instruments === 'antica') return kitharist()
   if (AMBIENCE.instruments === 'romana') return cornicen()
   const bass =
@@ -558,19 +570,21 @@ function bassist() {
     `<polygon points="11,0.7 12.6,-0.2 13,0.6 11.6,1.6" fill="#7c4dbd"/>` +
     box(11.7, -0.5, 0.4, 0.4, '#d9d0e6') +
     box(12.4, -0.8, 0.4, 0.4, '#d9d0e6')
-  const hands =
-    `<g>${shift('0 0;0 0.4', beat / 2, BASS_AT, BAND_END)}${box(-1.5, 3.6, 2, 1.5, ORANGE)}</g>` + box(8, 2, 2, 2, ORANGE)
-  return bassPlayer(bass, hands, '2 5')
+  return bassPlayer(bass, strumming(), '2 5')
 }
 
 // What wakes the drummer up: his part coming, or a tap.
 const woken = () => moments(tuned().WAKE, 'tapDrums.click')
 
 // The drummer, whatever he beats: asleep on his drums, breathing slowly, until
-// he is woken up; then on his feet with a jump, his eyes open.
-function drumPlayer(arms: string) {
-  const { WAKE } = tuned()
-  const player = { seat: 2, feet: 128, u: 7, arms }
+// he is woken up; then on his feet with a jump, his eyes open. His arms go up
+// and down in turn on the beat, and in the drops all the way up, each with what
+// it holds.
+function drumPlayer(left = '', right = '') {
+  const { SONG, DRUMS_AT, PULSE, WAKE } = tuned()
+  const arm = (x: number, held: string, inTurn: (up: number) => string) =>
+    `<g>${shift(inTurn(-0.8), PULSE, DRUMS_AT, SONG.outroAt)}${dropping('translate', inTurn(-2.4), SONG.beat, ' calcMode="discrete"')}${box(x, 2, 2, 2, ORANGE)}${held}</g>`
+  const player = { seat: 2, feet: 128, u: 7, arms: arm(-2, left, up => `0 ${up};0 .6`) + arm(8, right, up => `0 .6;0 ${up}`) }
   if (!WAKE) return member({ ...player, blink: 2.1 })
   const low = '.96 .74'
   return member({
@@ -598,33 +612,47 @@ function snoring() {
 const tossed = (late: number) => moments(...tuned().CRASHES.map(t => t + late / 2), ...[late, late + 1].map(t => `tapDrums.click+${t}s`))
 const UP = ' calcMode="spline" keyTimes="0;.5;1" keySplines=".2 .7 .5 1;.5 0 .8 .3"'
 
+// What the drums stand on, in the ambience's colours when it gives them.
+function riser(own: NonNullable<Ambience['riser']>) {
+  const { fill, edge } = tuned().AMBIENCE.riser ?? own
+  return box(DRUMS_X - 72, 128, 144, 22, fill) + box(DRUMS_X - 72, 128, 144, 2, edge)
+}
+
+// The push the drums give on every beat, to the big one's skin and to the
+// amplifier's cone.
+function pushed(size: number) {
+  const { SONG, DRUMS_AT, PULSE } = tuned()
+  return `<animateTransform attributeName="transform" type="scale" values="${size};1;1;${size};1;1" keyTimes="0;0.15;0.5;0.5;0.65;1" dur="${lap(2 * PULSE)}" begin="${sec(DRUMS_AT)}" end="${sec(SONG.outroAt)}" repeatCount="indefinite"/>`
+}
+
 function drummer() {
-  const { SONG, AMBIENCE, DRUMS_AT, CRASHES, PULSE: beat } = tuned()
+  const { AMBIENCE, CRASHES } = tuned()
   if (AMBIENCE.instruments === 'antica' || AMBIENCE.instruments === 'romana') return tympanist()
-  const { outroAt } = SONG
-  const stickArm = (x: number, stick: string, values: string, high: string, late: number) =>
-    `<g>${shift(values, beat, DRUMS_AT, outroAt)}${dropping('translate', high, SONG.beat, ' calcMode="discrete"')}${box(x, 2, 2, 2, ORANGE)}` +
-    `<line ${stick} stroke="#efd9a7" stroke-width="0.35"><set attributeName="opacity" to="0" begin="${tossed(late)}" dur=".95s"/></line></g>`
-  const arms =
-    stickArm(-2, 'x1="-1.5" y1="2.2" x2="-3.6" y2="0.4"', '0 -0.8;0 0.6', '0 -2.4;0 .6', 0.5) +
-    stickArm(8, 'x1="9.5" y1="2.2" x2="11.6" y2="0.4"', '0 0.6;0 -0.8', '0 .6;0 -2.4', 0)
-  // The stick in the air, out of sight above the stage until it is thrown.
+  // A stick in his hand, gone while it is in the air.
+  const held = (ends: string, late: number) =>
+    `<line ${ends} stroke="#efd9a7" stroke-width="0.35"><set attributeName="opacity" to="0" begin="${tossed(late)}" dur=".95s"/></line>`
+  // And the one in the air, out of sight above the stage until it is thrown.
+  // Both lean to the right as they go, clear of the sign: the left one passes
+  // behind his head.
   const stick = (from: number, top: number, late: number) =>
     `<g transform="translate(0 -99)">${move('translate', `${from} 82;${top} 20;${from} 82`, 0.95, tossed(late), UP)}<g>${move('rotate', '-40;680', 0.95, tossed(late))}` +
     `<rect x="-13" y="-2" width="26" height="4" rx="2" fill="#efd9a7"/></g></g>`
   const x = DRUMS_X
-  const { fill, edge } = tuned().AMBIENCE.riser ?? { fill: '#2e1f45', edge: '#5b3d86' }
-  const riser = `<rect x="${x - 72}" y="128" width="144" height="22" fill="${fill}"/><rect x="${x - 72}" y="128" width="144" height="2" fill="${edge}"/>`
   const crash = (cx: number, cy: number, rx: number) =>
     `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="128" stroke="#8c8c99" stroke-width="1.5"/>` +
-    `<g transform="translate(${cx} ${cy})"><ellipse rx="${rx}" ry="${rx / 5}" fill="#f0c75e"><animateTransform attributeName="transform" type="rotate" values="0;-14;8;0" dur="0.7s" begin="${CRASHES.map(sec).join(';')}"/></ellipse></g>`
+    `<g transform="translate(${cx} ${cy})"><ellipse rx="${rx}" ry="${rx / 5}" fill="#f0c75e">${move('rotate', '0;-14;8;0', 0.7, moments(...CRASHES))}</ellipse></g>`
   const kit =
     crash(x - 42, 92, 10) +
     crash(x + 44, 86, 12) +
     `<ellipse cx="${x - 22}" cy="104" rx="8" ry="4.5" fill="#c2185b" stroke="#7a0b2e"/><ellipse cx="${x + 22}" cy="104" rx="8" ry="4.5" fill="#c2185b" stroke="#7a0b2e"/>` +
-    `<g transform="translate(${x} 116)"><g><animateTransform attributeName="transform" type="scale" values="1.1;1;1;1.1;1;1" keyTimes="0;0.15;0.5;0.5;0.65;1" dur="${sec(2 * beat)}" begin="${sec(DRUMS_AT)}" end="${sec(outroAt)}" repeatCount="indefinite"/>` +
+    `<g transform="translate(${x} 116)"><g>${pushed(1.1)}` +
     `<circle r="15" fill="#f1e6f7" stroke="#c2185b" stroke-width="3"/><use href="#heart" transform="translate(0 -6) scale(0.75)" fill="#ff6f91"/></g></g>`
-  return riser + drumPlayer(arms) + kit + stick(745, 734, 0) + stick(655, 698, 0.5) + snoring()
+  return (
+    riser({ fill: '#2e1f45', edge: '#5b3d86' }) +
+    stick(655, 737, 0.5) +
+    drumPlayer(held('x1="-1.5" y1="2.2" x2="-3.6" y2="0.4"', 0.5), held('x1="9.5" y1="2.2" x2="11.6" y2="0.4"', 0)) +
+    kit + stick(745, 765, 0) + snoring()
+  )
 }
 
 function keyboardist() {
@@ -677,30 +705,29 @@ function puffing(thing: string, colour: string) {
 }
 
 function amp() {
-  const { SONG, AMBIENCE, DRUMS_AT, PULSE: beat } = tuned()
+  const { AMBIENCE } = tuned()
   if (AMBIENCE.instruments === 'antica' || AMBIENCE.instruments === 'romana') return amphora()
-  const { outroAt } = SONG
   return puffing(
     `<rect x="${AMP_X}" y="176" width="46" height="38" rx="3" fill="#1e1a26" stroke="#3a3348"/>` +
       `<rect x="${AMP_X + 4}" y="179" width="38" height="4" fill="#3a3348"/>` +
-      `<g transform="translate(${AMP_X + 23} 199)"><g><animateTransform attributeName="transform" type="scale" values="1.15;1;1;1.15;1;1" keyTimes="0;0.15;0.5;0.5;0.65;1" dur="${sec(2 * beat)}" begin="${sec(DRUMS_AT)}" end="${sec(outroAt)}" repeatCount="indefinite"/>` +
-      `<circle r="11" fill="#2d2838" stroke="#4a4258" stroke-width="2"/><circle r="4" fill="#4a4258"/></g></g>`,
+      `<g transform="translate(${AMP_X + 23} 199)"><g>${pushed(1.15)}<circle r="11" fill="#2d2838" stroke="#4a4258" stroke-width="2"/><circle r="4" fill="#4a4258"/></g></g>`,
     '#b9aecb',
   )
 }
 
 // ---------- the end ----------
 
-// Roses thrown from the house as the band bows, landing at the singer's feet.
+// Roses thrown from the house as the band bows, two from each side, each into a
+// gap of its own around the singer's legs. Drawn behind him and the prop.
 function roses() {
-  const { BOW } = tuned()
-  return [[430, 508], [690, 572], [360, 540], [760, 610]]
-    .map(([from = 0, to = 0], i) => {
+  const { BOWS } = tuned()
+  return ([[400, 490], [690, 586], [360, 540], [720, 614]] as const)
+    .map(([from, to], i) => {
       const x = (k: number) => short(from + (to - from) * k, 0)
       const y = 214 - (i % 2) * 5
       return (
         `<use href="#thrown" transform="translate(0 260)">` +
-        `${move('translate', `${x(0)} 240;${x(0.25)} 150;${x(0.5)} 118;${x(0.75)} 146;${x(0.95)} ${y};${x(0.98)} ${y - 6};${to} ${y}`, 1.3, sec(BOW + 0.9 + i * 0.35), ' fill="freeze"')}</use>`
+        `${move('translate', `${x(0)} 240;${x(0.25)} 150;${x(0.5)} 118;${x(0.75)} 146;${x(0.95)} ${y};${x(0.98)} ${y - 6};${to} ${y}`, 1.3, sec(BOWS[0] + 0.9 + i * 0.35), ' fill="freeze"')}</use>`
       )
     })
     .join('')
@@ -715,30 +742,20 @@ const STRING = '#efe6d2'
 
 // The kithara, the lyre with a box: held on the left, strummed as the bass is.
 function kitharist() {
-  const { BASS_AT, BAND_END, PULSE: beat } = tuned()
   const strings = [-3.6, -2.6, -1.6, -0.6].map(x => box(x, -0.3, 0.12, 4.5, STRING)).join('')
   const kithara =
     box(-4.8, -0.5, 0.5, 4.6, BRONZE) + box(0.3, -0.5, 0.5, 4.6, BRONZE) + box(-5.1, -0.9, 6.2, 0.5, BRONZE) +
     strings + box(-4.8, 4, 5.6, 2.6, WOOD) + box(-4.3, 4.4, 4.6, 1.6, DARK_WOOD)
-  const hands =
-    `<g>${shift('0 0;0 0.4', beat / 2, BASS_AT, BAND_END)}${box(-1.5, 3.6, 2, 1.5, ORANGE)}</g>` + box(8, 2, 2, 2, ORANGE)
-  return bassPlayer(kithara, hands, '-1 3')
+  return bassPlayer(kithara, strumming(), '-1 3')
 }
 
-// The tympanon, the frame drum, beaten by hand on a stone platform (in the
-// ambience's colours, when it gives them), with two small jingling drums
-// where the cymbals were.
+// The tympanon, the frame drum, beaten by hand on a stone platform, with two
+// small jingling drums where the cymbals were.
 function tympanist() {
-  const { SONG, AMBIENCE, DRUMS_AT, PULSE: beat } = tuned()
-  const { outroAt } = SONG
-  const handArm = (x: number, values: string, high: string) =>
-    `<g>${shift(values, beat, DRUMS_AT, outroAt)}${dropping('translate', high, SONG.beat, ' calcMode="discrete"')}${box(x, 2, 2, 2, ORANGE)}</g>`
-  const arms = handArm(-2, '0 -0.8;0 0.6', '0 -2.4;0 .6') + handArm(8, '0 0.6;0 -0.8', '0 .6;0 -2.4')
   const x = DRUMS_X
-  const { fill, edge } = AMBIENCE.riser ?? { fill: '#3a3040', edge: '#6b5a70' }
-  const platform = `<rect x="${x - 72}" y="128" width="144" height="22" fill="${fill}"/><rect x="${x - 72}" y="128" width="144" height="2" fill="${edge}"/>`
   // They go up in the air where the sticks do, turning, and fall back on their
-  // stands; the left one leans in as it goes, clear of the neon sign.
+  // stands; the left one leans in as it goes, clear of the neon sign, and
+  // passes behind his head.
   const jingles = (cx: number, cy: number, r: number, late: number, lean: number) =>
     `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="128" stroke="#6b5a70" stroke-width="1.5"/>` +
     `<g transform="translate(${cx} ${cy})"><g>${move('translate', `0;${lean} -62;0`, 0.95, tossed(late), UP)}<g>${move('rotate', '0;720', 0.95, tossed(late))}` +
@@ -746,12 +763,15 @@ function tympanist() {
     [0, 1, 2, 3].map(i => `<circle cx="${n1(Math.cos(i * 1.57 + 0.78) * r)}" cy="${n1(Math.sin(i * 1.57 + 0.78) * r)}" r="1.8" fill="${BRONZE}"/>`).join('') +
     `</g></g></g>`
   const drum =
-    jingles(x - 42, 92, 8, 0.5, 40) +
-    jingles(x + 44, 86, 9, 0, 0) +
-    `<g transform="translate(${x} 116)"><g><animateTransform attributeName="transform" type="scale" values="1.1;1;1;1.1;1;1" keyTimes="0;0.15;0.5;0.5;0.65;1" dur="${sec(2 * beat)}" begin="${sec(DRUMS_AT)}" end="${sec(outroAt)}" repeatCount="indefinite"/>` +
+    `<g transform="translate(${x} 116)"><g>${pushed(1.1)}` +
     `<circle r="16" fill="#efe0c0" stroke="${WOOD}" stroke-width="3.5"/><circle r="10" fill="none" stroke="#c98a5a" stroke-width="1"/>` +
     `<use href="#heart" transform="translate(0 -6) scale(0.75)" fill="#d8693a"/></g></g>`
-  return platform + drumPlayer(arms) + drum + snoring()
+  return (
+    riser({ fill: '#3a3040', edge: '#6b5a70' }) +
+    jingles(x - 42, 92, 8, 0.5, 40) +
+    jingles(x + 44, 86, 9, 0, 0) +
+    drumPlayer() + drum + snoring()
+  )
 }
 
 // The aulos, the double pipe: one reed in the mouth, two pipes spreading down,
@@ -792,7 +812,7 @@ function amphora() {
 // It sounds in the intro, in the drops and in the outro (see tools/synth.mjs),
 // and its bell swells then, on the beat.
 function cornicen() {
-  const { SONG, BAND_END, PULSE: beat } = tuned()
+  const { SONG, BAND_END, PULSE } = tuned()
   const spans: [number, number][] = [[0, sectionsOf(SONG)[0]?.end ?? 0]]
   for (const [start, end] of [...dropLights(SONG).spans, [SONG.outroAt, BAND_END] as [number, number]]) {
     const last = spans.at(-1)
@@ -800,9 +820,7 @@ function cornicen() {
     if (last && start <= last[1] + 0.01) last[1] = Math.max(last[1], end)
     else spans.push([start, end])
   }
-  const blow =
-    `<animateTransform attributeName="transform" type="scale" values="1.3;1" dur="${sec(beat)}" ` +
-    `begin="${spans.map(([start]) => sec(start)).join(';')}" end="${spans.map(([, end]) => sec(end)).join(';')}" calcMode="discrete" repeatCount="indefinite"/>`
+  const blow = move('scale', '1.3;1', PULSE, moments(...spans.map(([start]) => start)), ` end="${moments(...spans.map(([, end]) => end))}" calcMode="discrete" repeatCount="indefinite"`)
   const horn =
     `<circle cx="3.6" cy="2.6" r="5.4" fill="none" stroke="${BRONZE}" stroke-width="0.8"/>` +
     `<g transform="translate(7.1 -1.5)"><g>${blow}<polygon points="-0.3,-0.5 2.6,-2.1 3.4,0.9 0.3,0.5" fill="${BRONZE}"/><polygon points="2.6,-2.1 3.4,0.9 3,1 2.2,-2" fill="#8a6a2a"/></g></g>`
@@ -835,12 +853,11 @@ export function badge() {
   const u = 3.5
   const eye = (x: number) =>
     `<rect x="${x}" y="1" width="1" height="1" fill="#000"><animate attributeName="height" values="1;1;0.25;1" keyTimes="0;0.93;0.96;1" dur="4.3s" repeatCount="indefinite"/></rect>`
-  const legs = [0, 2, 5, 7].map(x => box(x, 6, 1, 2, ORANGE)).join('')
   const heart = [[1, 0], [3, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [1, 2], [2, 2], [3, 2], [2, 3]]
     .map(([x, y]) => box(x ?? 0, y ?? 0, 1, 1, '#ff4d78'))
     .join('')
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 32" width="64" height="32">
-<g transform="translate(9 2) scale(${u})" shape-rendering="crispEdges">${box(0, 0, 8, 6, ORANGE)}${box(-2, 2, 2, 2, ORANGE)}${box(8, 2, 2, 2, ORANGE)}${legs}${eye(1)}${eye(6)}</g>
+<g transform="translate(9 2) scale(${u})" shape-rendering="crispEdges">${box(0, 0, 8, 6, ORANGE)}${box(-2, 2, 2, 2, ORANGE)}${box(8, 2, 2, 2, ORANGE)}${legsAt(0, 2, 5, 7)}${eye(1)}${eye(6)}</g>
 <g transform="translate(52 12)"><g shape-rendering="crispEdges"><animateTransform attributeName="transform" type="scale" values="2;2.4;2" dur="1.2s" repeatCount="indefinite"/><g transform="translate(-2.5 -2)">${heart}</g></g></g>
 </svg>`
 }
@@ -868,25 +885,30 @@ export function band(runId: number, song: Song) {
     WALK: BASS_AT >= 2 ? Math.min(3.2, BASS_AT - 0.5) : 0,
     WAKE: DRUMS_AT >= 2 ? DRUMS_AT - 0.7 : 0,
     SOLO: partsOf(song, 'verse').find(verse => !song.lines.some(line => line.start > verse.start - 0.01 && line.start < verse.end - 0.01)),
-    BOW: BAND_END + 0.2,
+    BOWS: [BAND_END + 0.2, BAND_END + 2.3],
+    GOODBYE: BAND_END + 4.5,
   }
-  const chaos = AMBIENCE.chaos?.(song, chaosAt(song))
+  // Behind the band or in front of it, but never in the way of a tap on it.
+  const untouched = (...drawn: (string | undefined)[]) => `<g pointer-events="none">${drawn.join('')}</g>`
   try {
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}"><!-- run ${runId} --><!-- song ${song.id} -->
+    const chaos = AMBIENCE.chaos?.(song, chaosAt(song))
+    // The camera grows and shrinks the words on the stage without end: drawn to
+    // their exact shape, a browser does not have to lay them out anew each time.
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" text-rendering="geometricPrecision"><!-- run ${runId} --><!-- song ${song.id} -->
 ${DEFS}${AMBIENCE.defs ?? ''}${SCENERY.defs ?? ''}
 <g clip-path="url(#stage)">
 ${shot(SONG, 'far', `${room()}
-${SCENERY.backdrop ? `<g pointer-events="none">${SCENERY.backdrop(SONG)}</g>` : ''}${chaos?.back ? `<g pointer-events="none">${chaos.back}</g>` : ''}
-${neon()}${chaos ? chaosSign(SONG, chaos) : ''}`)}
+${untouched(SCENERY.backdrop?.(SONG), chaos?.back)}
+${neon(chaos)}`)}
 ${shot(SONG, 'mid', `${lights()}
 ${drummer()}
 ${bassist()}
 ${keyboardist()}
 ${amp()}
+${roses()}
 <g transform="translate(${ROSE_X} 216) scale(0.36) translate(-300 -545)">${SCENERY.prop(SONG)}</g>
-${singer()}
-${roses()}`)}
-${shot(SONG, 'near', `${AMBIENCE.front ? `<g pointer-events="none">${AMBIENCE.front(SONG)}</g>` : ''}${SCENERY.overlay ? `<g pointer-events="none">${SCENERY.overlay(SONG)}</g>` : ''}${chaos?.front ? `<g pointer-events="none">${chaos.front}</g>` : ''}<g pointer-events="none">${extras(SONG, runId)}</g>`)}
+${singer()}`)}
+${shot(SONG, 'near', untouched(AMBIENCE.front?.(SONG), SCENERY.overlay?.(SONG), chaos?.front, extras(SONG, runId)))}
 ${button(SONG)}
 ${shot(SONG, 'mid', taps())}
 </g>

@@ -9,12 +9,26 @@ export const HEIGHT = 224
 
 export const FONT = "-apple-system, 'Helvetica Neue', Helvetica, sans-serif"
 export const NEON = "'Avenir Next Condensed', Futura, 'Helvetica Neue', sans-serif"
+export const MONO = "Menlo, 'SF Mono', monospace"
 export const GOLD = '#ffd166'
 export const ORANGE = '#cf7b5c'
 export const SKIN = '#e9a17f'
 
 export const sec = (t: number) => `${Math.max(0, t).toFixed(2)}s`
+// How long a turn lasts of what goes round without end: on a beat of 0.3947 s
+// hundredths would be a quarter of a second out after a drop, half a beat.
+export const lap = (t: number) => {
+  const short = t.toFixed(2)
+
+  return `${Math.abs(t - Number(short)) < 0.0001 ? short : t.toFixed(4)}s`
+}
 export const n1 = (x: number) => x.toFixed(1)
+
+// Some moments, as a begin or end list; `after` is added to each.
+export const list = (times: readonly number[], after = 0) => times.map(t => sec(t + after)).join(';')
+
+// The beat the band plays, which what moves with it goes by.
+export const beatOf = (song: Song) => song.pulse ?? song.beat
 
 export function random(seed: number) {
   let a = seed
@@ -29,14 +43,27 @@ export function random(seed: number) {
 export const box = (x: number, y: number, w: number, h: number, fill: string, extra = '') =>
   `<rect x="${n1(x)}" y="${n1(y)}" width="${n1(w)}" height="${n1(h)}" fill="${fill}"${extra}/>`
 
+// Boxes of one colour, in one piece.
+export const blocks = (fill: string, ...boxes: readonly (readonly [number, number, number, number])[]) =>
+  `<path fill="${fill}" d="${boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')}"/>`
+
+// A movement of a whole group, `dur` seconds long, from a second of the song or
+// from each moment of a begin list. When it is over the group is back where it
+// was, unless its attributes say it stays, or starts anew without end.
+export type Motion = 'translate' | 'rotate' | 'scale' | 'skewX'
+export const STAY = ' fill="freeze"'
+export const EVER = ' repeatCount="indefinite"'
+export const move = (type: Motion, values: string, dur: number, begin: number | string, attrs = '') =>
+  `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${attrs.includes(EVER) ? lap(dur) : sec(dur)}" begin="${typeof begin === 'number' ? sec(begin) : begin}"${attrs}/>`
+
 export const grow = (begin: number, dur: number) =>
   `<animateTransform attributeName="transform" type="scale" from="0" to="1" begin="${sec(begin)}" dur="${sec(dur)}" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.8 0.3 1"/>`
 
 // A step back and forth every `dur`, between `begin` and `end`, as pixel art moves.
 export const toggle = (attribute: string, values: string, dur: number, begin: number, end: number) =>
-  `<animate attributeName="${attribute}" values="${values}" dur="${sec(dur)}" begin="${sec(begin)}" end="${sec(end)}" calcMode="discrete" repeatCount="indefinite"/>`
+  `<animate attributeName="${attribute}" values="${values}" dur="${lap(dur)}" begin="${sec(begin)}" end="${sec(end)}" calcMode="discrete" repeatCount="indefinite"/>`
 export const shift = (values: string, dur: number, begin: number, end: number) =>
-  `<animateTransform attributeName="transform" type="translate" values="${values}" dur="${sec(dur)}" begin="${sec(begin)}" end="${sec(end)}" calcMode="discrete" repeatCount="indefinite"/>`
+  `<animateTransform attributeName="transform" type="translate" values="${values}" dur="${lap(dur)}" begin="${sec(begin)}" end="${sec(end)}" calcMode="discrete" repeatCount="indefinite"/>`
 
 export const petal = (l: number, w: number) =>
   `M0 0 C ${n1(-w)} ${n1(-l * 0.2)} ${n1(-w * 1.1)} ${n1(-l * 0.85)} 0 ${n1(-l)} C ${n1(w * 1.1)} ${n1(-l * 0.85)} ${n1(w)} ${n1(-l * 0.2)} 0 0 Z`
@@ -124,7 +151,7 @@ export function wordAt(song: Song, word: string, nth = 0) {
 // cells (8 wide, 8 high, row 0 the top of its head); `arms` instead of its arms.
 export function extra({ x, feet, u, walk, front = '', arms }: { x: number; feet: number; u: number; walk?: { step: number; begin: string; end?: string }; front?: string; arms?: string }) {
   const legs = (at: readonly number[], values: string) =>
-    `<g>${walk ? `<animateTransform attributeName="transform" type="translate" values="${values}" dur="${sec(2 * walk.step)}" begin="${walk.begin}"${walk.end ? ` end="${walk.end}"` : ''} calcMode="discrete" repeatCount="indefinite"/>` : ''}${at.map(lx => box(lx, 6, 1, 2, ORANGE)).join('')}</g>`
+    `<g>${walk ? `<animateTransform attributeName="transform" type="translate" values="${values}" dur="${lap(2 * walk.step)}" begin="${walk.begin}"${walk.end ? ` end="${walk.end}"` : ''} calcMode="discrete" repeatCount="indefinite"/>` : ''}${at.map(lx => box(lx, 6, 1, 2, ORANGE)).join('')}</g>`
   return (
     `<g transform="translate(${n1(x - 4 * u)} ${n1(feet - 8 * u)}) scale(${u})" shape-rendering="crispEdges">` +
     box(0, 0, 8, 6, ORANGE) + (arms ?? box(-1.5, 2, 1.5, 1.5, ORANGE) + box(8, 2, 1.5, 1.5, ORANGE)) +

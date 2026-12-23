@@ -19,7 +19,7 @@ export type Plane = 'far' | 'mid' | 'near'
 const depthOf = (song: Song, plane: Plane) => (plane === 'mid' ? 1 : plane === 'far' ? 0.1 : ambienceOf(song) === 'serata' ? 0.35 : 1.2)
 // What every move closes in on, which stays put: the singer's face, and in front
 // the floor before him, or whoever stands there would lose their feet.
-const pivotOf = (plane: Plane) => ({ x: 540, y: plane === 'near' ? 200 : 160 })
+export const pivotOf = (plane: Plane) => ({ x: 540, y: plane === 'near' ? 200 : 160 })
 // How much closer the band comes, at most: as the song opens and on the bassist,
 // and on the singer or in a drift.
 const CLOSE = 0.15
@@ -72,45 +72,23 @@ function poses(song: Song): Pose[] {
 // Where each pose puts a plane: its scale, and how far aside it is moved, which
 // is less than what the scale takes out of the stage at that side. The room only
 // comes closer: sideways it would move too little to be seen.
-const framesOf = (song: Song, plane: Plane) =>
+export const framesOf = (song: Song, plane: Plane) =>
   poses(song).map(({ at, closer, aside }) => {
     const more = closer * depthOf(song, plane)
     return { at, scale: 1 + more, shift: plane === 'far' ? 0 : aside * more }
   })
 type Frame = ReturnType<typeof framesOf>[number]
 
-// The framing at a second: a plane's point p is seen at scale × p + (x, y).
-export function framing(song: Song, plane: Plane, second: number) {
-  const frames = framesOf(song, plane)
-  const next = frames.findIndex(({ at }) => at > second)
-  const [a, b] = [frames[next - 1], frames[next]]
-  let [scale, shift] = [1, 0]
-  if (a && b) {
-    const u = (second - a.at) / (b.at - a.at)
-    const done = u * u * (3 - 2 * u)
-    scale = a.scale + (b.scale - a.scale) * done
-    shift = a.shift + (b.shift - a.shift) * done
-  }
-  const knock = knocksOf(song).findLast(at => at <= second)
-  if (knock !== undefined && plane !== 'near') {
-    const u = Math.min(1, (second - knock) / song.beat) * (KNOCK.length - 1)
-    const [from = 1, to = 1] = KNOCK.slice(Math.floor(u))
-    scale *= from + (to - from) * (u % 1)
-  }
-  const { x, y } = pivotOf(plane)
-  return { scale, x: x * (1 - scale) + shift, y: y * (1 - scale) }
-}
+// A number in as few characters as it takes: the stage has a size to keep within.
+export const short = (x: number, digits = 2) => String(+x.toFixed(digits)).replace(/^(-?)0\./, '$1.')
 
-// A number in as few characters as it takes: the camera is drawn four times.
-const short = (x: number) => String(+x.toFixed(4)).replace(/^0\./, '.')
-
-// From frame to frame, slow at both ends of each move: the curve is 3u² − 2u³, as in framing().
+// From frame to frame, slow at both ends of each move.
 function eased(frames: readonly Frame[], value: (frame: Frame) => string) {
   const from = frames[0]?.at ?? 0
   const dur = (frames.at(-1)?.at ?? 0) - from
   return (
-    `${from ? `begin="${short(from)}s" ` : ''}dur="${short(dur)}s" calcMode="spline" values="${frames.map(value).join(';')}" ` +
-    `keyTimes="${frames.map(({ at }) => short((at - from) / dur)).join(';')}" keySplines="${frames.slice(1).map(() => '.33 0 .67 1').join(';')}"/>`
+    `${from ? `begin="${sec(from)}" ` : ''}dur="${sec(dur)}" calcMode="spline" values="${frames.map(value).join(';')}" ` +
+    `keyTimes="${frames.map(({ at }) => short((at - from) / dur, 4)).join(';')}" keySplines="${frames.slice(1).map(() => '.33 0 .67 1').join(';')}"/>`
   )
 }
 
@@ -123,7 +101,7 @@ export function shot(song: Song, plane: Plane, content: string) {
   const scale = '<animateTransform attributeName="transform" type="scale" '
   return (
     `<g transform="translate(${x} ${y})"><g>` +
-    scale + eased(frames, frame => short(frame.scale)) +
+    scale + eased(frames, frame => short(frame.scale, 4)) +
     (plane === 'near' ? '' : scale + `additive="sum" begin="casino.click;${knocksOf(song).map(sec).join(';')}" dur="${sec(song.beat)}" values="${KNOCK.join(';')}"/>`) +
     (sideways.length ? `<animateMotion ${eased(sideways, frame => `${short(frame.shift)},0`)}` : '') +
     `<g transform="translate(${-x} ${-y})">${content}</g></g></g>`

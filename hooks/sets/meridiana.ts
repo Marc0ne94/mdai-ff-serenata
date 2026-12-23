@@ -1,6 +1,7 @@
-import { day, holes, onSwag, sunway, through } from '../ambiences/roma'
+import { CRATER, day, holes, onSwag, sunway, tablet, through } from '../ambiences/roma'
+import { climaxAt } from '../chaos'
 import type { Scenery } from '../draw'
-import { box, dropLights, GOLD, n1, ORANGE, random, sec, wordAt } from '../draw'
+import { blocks, box, dropLights, GOLD, inTurn, lap, n1, ORANGE, random, sec, wordAt } from '../draw'
 import type { Song } from '../song'
 import { partsOf } from '../song'
 
@@ -14,9 +15,12 @@ import { partsOf } from '../song'
 // bowl); it glows in the drops. And a cup of wine for the singer's hand.
 // Over the whole stage goes the day to be picked: the light of the room from
 // dawn to night, the sun's rays in the drops, grapes that ripen along the
-// garlands; the band raises its cups on «filtra il vino», an hourglass with
-// wings perches on the sundial in the break and flees on «fuggito», and petals
-// come down on the last «Carpe diem!».
+// garlands, petals that come down on the night. On the gulf the words come
+// true, in a way: an astrologer does the numbers of Babylon and gets them
+// wrong, the painted Claudes seize the day on a dolphin and the last winter on
+// skis. In the room the band raises its cups on «filtra il vino», and an
+// hourglass with wings perches on the sundial in the break and flees on
+// «fuggito».
 
 const DEFS = `<defs>
 <clipPath id="meridianaWindow"><rect x="610" y="20" width="88" height="78"/></clipPath>
@@ -30,6 +34,7 @@ const DEFS = `<defs>
 <g id="meridianaGrapes" stroke-linecap="round"><path d="M0 2C-5 -2 -7 -5 -14 -3C-13 1 -16 4 -13 9C-9 7 -7 10 -4 11C-2 8 0 6 0 2ZM0 2C5 -2 7 -5 14 -3C13 1 16 4 13 9C9 7 7 10 4 11C2 8 0 6 0 2Z" fill="#6fa545"/>
 <path d="M-7.5 11h.1M-2.5 10h.1M2.5 10h.1M7.5 11h.1M-5 15.5h.1M0 15h.1M5 15.5h.1M-2.5 20h.1M2.5 20h.1M0 24.5h.1" stroke="#7a2f86" stroke-width="6.4"/>
 <path d="M-8.5 10h.1M-3.5 9h.1M1.5 9h.1M6.5 10h.1M-6 14.5h.1M-1 14h.1M4 14.5h.1M-3.5 19h.1M1.5 19h.1" stroke="#c98ad2" stroke-width="2"/></g>
+<clipPath id="meridianaGulf"><path d="${holes()}"/></clipPath>
 <path id="meridianaPetal" d="M0 0C4 -8 14 -8 16 0C14 7 5 8 0 0Z" fill="#f0567a"/>
 </defs>`
 
@@ -78,7 +83,7 @@ function sea(song: Song) {
     const y = HORIZON + 8 + i * 9
     waves +=
       `<path d="M 0 0 q 3 -2.4 6 0 q 3 2.4 6 0 q 3 -2.4 6 0 q 3 2.4 6 0" fill="none" stroke="#e8eef2" stroke-width="${n1(0.9 + i * 0.3)}" opacity="0.75">` +
-      `<animateTransform attributeName="transform" type="translate" values="${604 - i * 8} ${y};${648 + i * 4} ${y}" dur="${sec(song.bar)}" begin="${sec((i * song.bar) / 3)}" repeatCount="indefinite"/></path>`
+      `<animateTransform attributeName="transform" type="translate" values="${604 - i * 8} ${y};${648 + i * 4} ${y}" dur="${lap(song.bar)}" begin="${sec((i * song.bar) / 3)}" repeatCount="indefinite"/></path>`
   }
   // The rocks, pumice, on the right, and one out in the water.
   const rocks =
@@ -86,17 +91,12 @@ function sea(song: Song) {
     `<path d="M 668 78 L 675 70 L 681 74 L 679 84 Z" fill="#7a726a"/><path d="M 686 60 L 694 56 L 692 70 Z" fill="#7a726a"/>` +
     `<path d="M 636 98 L 640 91 L 647 93 L 650 98 Z" fill="#4e4842"/>`
   // The spray where the sea breaks on them, every other beat.
-  let spray = ''
-  const dur = sec(2 * song.beat)
-  for (let i = 0; i < 7; i++) {
-    const dx = -8 + r() * 14
-    const dy = -(8 + r() * 16)
-    spray +=
-      `<circle cx="666" cy="84" r="${n1(0.8 + r() * 0.9)}" fill="#fff" opacity="0">` +
-      `<animate attributeName="cx" values="666;${n1(666 + dx)}" dur="${dur}" repeatCount="indefinite"/>` +
-      `<animate attributeName="cy" values="84;${n1(84 + dy)};${n1(84 + dy * 0.6)}" dur="${dur}" repeatCount="indefinite"/>` +
-      `<animate attributeName="opacity" values="0;0.95;0" keyTimes="0;0.25;1" dur="${dur}" repeatCount="indefinite"/></circle>`
-  }
+  let drops = ''
+  for (let i = 0; i < 6; i++) drops += `M${i * 3.6 - 12} ${n1(-8 - r() * 14)}h.1`
+  const burst = `dur="${lap(2 * song.beat)}" repeatCount="indefinite"/>`
+  const spray =
+    `<g transform="translate(666 84)"><path d="${drops}" stroke="#fff" stroke-width="2.8" stroke-linecap="round" opacity="0"><animate attributeName="opacity" values="0;0.95;0" keyTimes="0;0.25;1" ${burst}` +
+    `<animateTransform attributeName="transform" type="scale" values="0.1;0.8;1" ${burst}</path></g>`
   return (
     `<rect x="606" y="16" width="96" height="86" fill="#bfb5a2"/>` +
     `<g clip-path="url(#meridianaWindow)">` +
@@ -146,25 +146,25 @@ function sundial(song: Song) {
   }
   const glow =
     `<circle cx="300" cy="372" r="130" fill="url(#meridianaGlow)" opacity="0">${inDrops(song, 0.55, 0)}` +
-    `<animate attributeName="opacity" values="0.45;0.8;0.45" dur="${sec(2 * song.beat)}" begin="${lit.on}" end="${lit.off}" repeatCount="indefinite"/></circle>`
+    `<animate attributeName="opacity" values="0.45;0.8;0.45" dur="${lap(2 * song.beat)}" begin="${lit.on}" end="${lit.off}" repeatCount="indefinite"/></circle>`
   const pedestal =
     `<ellipse cx="300" cy="545" rx="92" ry="6" fill="#000" opacity="0.3"/>` +
     `<rect x="246" y="527" width="108" height="18" fill="#cfc6b6"/>` +
     `<rect x="266" y="432" width="68" height="95" fill="url(#meridianaMarble)"/>` +
     [283, 300, 317].map(x => `<rect x="${x - 1}" y="436" width="2" height="87" fill="#9a9184" opacity="0.6"/>`).join('') +
-    `<rect x="254" y="420" width="92" height="12" fill="#dcd4c4"/>`
+    `<rect x="254" y="428" width="92" height="8" fill="#dcd4c4"/>`
   const dial =
-    `<rect x="218" y="318" width="164" height="102" rx="4" fill="url(#meridianaMarble)"/><rect x="212" y="310" width="176" height="10" rx="2" fill="#e6dece"/>` +
+    `<rect x="218" y="318" width="164" height="110" rx="4" fill="url(#meridianaMarble)"/><rect x="212" y="310" width="176" height="10" rx="2" fill="#e6dece"/>` +
     `<path d="M 232 330 A 68 68 0 0 0 368 330 Z" fill="#bdb4a4"/>${hours}` +
     `<g transform="translate(300 330)"><g transform="rotate(${FIRST_HOUR})">${turn}<line x1="0" y1="0" x2="60" y2="0" stroke="#4a3c33" stroke-width="5" stroke-linecap="round" opacity="0.85"/></g></g>` +
     `<rect x="295" y="318" width="10" height="14" fill="#c9a24a"/><circle cx="300" cy="330" r="5" fill="#8a6a2a"/>` +
-    `<text x="300" y="414" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="13" letter-spacing="2.5" fill="#857b6d">DUM LOQUIMUR</text>`
+    `<text x="300" y="423" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="25" textLength="156" lengthAdjust="spacingAndGlyphs" fill="#5f564b">DUM LOQUIMUR</text>`
   // Sparkles over the dial as each drop starts.
   const r = random(223)
   let sparkles = ''
-  for (let i = 0; i < 6; i++) {
-    const begin = lit.spans.map(([start]) => sec(start + 0.3 + (i % 3) * 0.5)).join(';')
-    sparkles += `<g transform="translate(${n1(300 + (r() - 0.5) * 150)} ${n1(300 + (r() - 0.5) * 70)})"><use href="#sparkle" fill="#fff3b0" transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1.8;0" dur="0.9s" begin="${begin}"/></use></g>`
+  for (let i = 0; i < 3; i++) {
+    const begin = lit.spans.map(([start]) => sec(start + 0.3 + i * 0.5)).join(';')
+    sparkles += `<g transform="translate(${230 + i * 70} ${n1(300 + (r() - 0.5) * 70)})"><use href="#sparkle" fill="#fff3b0" transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;5;0" dur="0.9s" begin="${begin}"/></use></g>`
   }
   return `${glow}${pedestal}${dial}${sparkles}`
 }
@@ -217,41 +217,56 @@ function vine(song: Song) {
   }).join('')
 }
 
-// The toast on «filtra il vino»: an arm comes out of every Claude and swings
-// up with a cup in its hand, all together, and goes back down. Where each one's
-// shoulder is, well inside it as they sway, and how big its cells are; a minus
-// turns the arm to its other side.
-const SHOULDERS = ['249 142) scale(-7 7', '588 160) scale(10', '732 96) scale(7', '899 142) scale(7']
+// ---------- with the band ----------
+
+// The stage's own frame inside the prop's, which is in the band's plane: what
+// touches the band or the sundial stays on it wherever the camera goes, and
+// passes behind the singer.
+const besideThem = (content: string) => `<g transform="translate(300 545) scale(2.7778) translate(-430 -216)">${content}</g>`
+
+// The toast on «filtra il vino»: an arm comes out of every Claude and swings up
+// with a cup in its hand, all together, leans in on «vino», where the wine
+// jumps, and goes back down. Where each one's shoulder is, how big its cells
+// are, which side the arm is on, and whether it sways as the band does in the
+// verses: the organist's is the hand he keeps on the keys.
+const SHOULDERS = [[247, 141, 7, -1, true], [590, 164, 10, 1, true], [735, 93, 7, 1, true], [900, 141, 7, 1, false]] as const
 
 function toast(song: Song) {
+  const from = wordAt(song, 'filtra')
   const wine = wordAt(song, 'vino')
-  if (wine === undefined) return ''
-  const time = `begin="${sec(wine - 0.7)}" dur="${sec(5 * song.beat)}"/>`
+  const verse = partsOf(song, 'verse').find(({ start, end }) => wine !== undefined && start <= wine && wine < end)
+  if (from === undefined || wine === undefined || !verse) return ''
+  const time = `begin="${sec(from)}" dur="${sec(wine + 1.5 - from)}"/>`
+  const jump = `begin="${sec(wine + 0.15)}" dur="0.8s"/>`
+  const sway = `<animateTransform attributeName="transform" type="translate" values="0;.9;0;-.9;0" dur="${sec(song.bar)}" begin="${sec(verse.start)}" repeatCount="${Math.round((verse.end - verse.start) / song.bar)}"/>`
   return (
-    `<defs><g id="meridianaToast"><g><animateTransform attributeName="transform" type="rotate" values="85;-6;0;0;-14;0;0;85" keyTimes="0;0.13;0.2;0.32;0.4;0.48;0.88;1" ${time}` +
-    `<g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1;1;0" keyTimes="0;0.12;0.9;1" ${time}` +
-    `${box(-1, -4.5, 2, 5.1, ORANGE)}<path d="M-2.2 -9.9H2.2V-8.1H1.6V-7.4H0.9V-6.8H0.4V-5.3H1.5V-4.5H-1.5V-5.3H-0.4V-6.8H-0.9V-7.4H-1.6V-8.1H-2.2Z" fill="#e0b85a"/>${box(-1.6, -9.9, 3.2, 1.2, '#a01f40')}` +
-    `<g transform="translate(2 -8.9)"><use href="#sparkle" fill="#fff3b0" transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;0.32;0" dur="0.9s" begin="${sec(wine + 0.3)}"/></use></g></g></g></g></defs>` +
-    SHOULDERS.map(where => `<use href="#meridianaToast" transform="translate(${where})"/>`).join('')
+    `<defs><g id="meridianaToast"><g><animateTransform attributeName="transform" type="rotate" values="85;-6;0;0;-14;0;0;85" keyTimes="0;0.17;0.22;0.4;0.5;0.58;0.86;1" ${time}` +
+    `<g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1;1;0" keyTimes="0;0.14;0.9;1" ${time}` +
+    `${box(-1, -3.6, 2, 4.2, ORANGE)}${blocks('#e8bf5a', [-2.6, -9.1, 5.2, 3], [-2.1, -6.1, 4.2, 0.8], [-1.2, -5.3, 2.4, 0.6], [-0.5, -4.7, 1, 0.8], [-1.6, -4, 3.2, 0.7])}` +
+    `${blocks('#fff0b8', [-2.6, -9.4, 5.2, 0.5])}${blocks('#b0822a', [-2.6, -7.5, 5.2, 0.6])}${blocks('#a01f40', [-2, -8.9, 4, 0.7])}` +
+    `<g opacity="0"><animate attributeName="opacity" values="0;1;1;0" ${jump}<animateTransform attributeName="transform" type="translate" values="0 1;0 -0.6;0 1" ${jump}` +
+    `${blocks('#a01f40', [-3.5, -9.9, 0.9, 0.9], [-1.5, -10.8, 0.9, 0.9], [0.8, -10.6, 1, 1], [2.7, -10, 0.9, 0.9])}</g></g></g></g></defs>` +
+    SHOULDERS.map(([x, y, u, side, isSwaying]) => `<g transform="translate(${x} ${y}) scale(${u})"><g>${isSwaying ? sway : ''}<use href="#meridianaToast" transform="scale(${side} 1)"/></g></g>`).join('')
   )
 }
 
 // Time itself, an hourglass with wings: it comes in slowly while they talk,
 // perches on the sundial, its wings spread, and on «fuggito» it is off, under
-// the sign and away.
+// the sign, over the drummer's head and away.
 function hourglass(song: Song) {
   const gone = wordAt(song, 'fuggito')
   const start = partsOf(song, 'break').at(-1)?.start
   if (gone === undefined || start === undefined || gone < start) return ''
   const dur = gone + 1.3 - start
   const key = (t: number) => (t / dur).toFixed(3)
+  const off = gone - start
   // It flaps on its way to the sundial, and again as it leaves.
   const loop = `begin="${sec(start)};${sec(gone)}" repeatDur="2.2s"/>`
   return (
-    `<g transform="translate(-90 90)"><animateTransform attributeName="transform" type="translate" values="-90 84;190 56;330 64;430 100;430 100;424 105;640 100;1190 20" ` +
-    `keyTimes="0;${key(1.2)};${key(1.8)};${key(2.4)};${key(gone - start - 0.25)};${key(gone - start)};${key(gone - start + 0.35)};1" begin="${sec(start)}" dur="${sec(dur)}"/>` +
+    `<g transform="translate(-90 90)"><animateTransform attributeName="transform" type="translate" values="-90 84;190 72;330 76;430 100;430 100;424 105;620 94;710 58;1190 48" ` +
+    `keyTimes="0;${[1.2, 1.8, 2.4, off - 0.25, off, off + 0.3, off + 0.47].map(key).join(';')};1" begin="${sec(start)}" dur="${sec(dur)}"/>` +
     `<g><animateTransform attributeName="transform" type="rotate" values="0;8;-6;0" dur="1.1s" ${loop}` +
-    `<defs><g id="meridianaWing" transform="rotate(30)"><animateTransform attributeName="transform" type="rotate" values="-26;30;-26" dur="0.4s" ${loop}` +
+    `<defs><g id="meridianaWing" transform="rotate(30)"><animateTransform attributeName="transform" type="rotate" values="-4;34;-4" dur="0.5s" ${loop}` +
     `<path d="M0 6C2 -16 22 -34 54 -36C50 -29 47 -26 41 -23C43 -20 40 -16 34 -15C35 -11 31 -8 25 -7C19 0 10 8 0 14Z" fill="#fbf6ea" stroke="#c9bfae"/></g></defs>` +
     `<use href="#meridianaWing" x="14" y="-6"/><use href="#meridianaWing" transform="translate(-14 -6) scale(-1 1)"/>` +
     `<path d="M-12 -24H12C12 -9 3 -5 3 0C3 5 12 9 12 24H-12C-12 9 -3 5 -3 0C-3 -5 -12 -9 -12 -24Z" fill="#d6ecf4" stroke="#8fb0bf"/><path d="M-7 -11H7Q2 -5 1.2 0V14Q8 15 10.5 23H-10.5Q-8 15 -1.2 14V0Q-2 -5 -7 -11Z" fill="${GOLD}"/>` +
@@ -259,17 +274,66 @@ function hourglass(song: Song) {
   )
 }
 
-// Rose petals from the last «Carpe diem!» on, swaying down into the night: a
-// handful of them, the same over each third of the stage and once more between.
+// Rose petals after the ash, swaying down into the night: a handful of them,
+// the same over each third of the stage and once more between.
 function petals(song: Song) {
-  const begin = song.lines.at(-1)?.syls.filter(syl => syl.text.startsWith('Car')).at(-1)?.start ?? song.outroAt
   const r = random(229)
   let some = ''
   for (let i = 0; i < 7; i++) {
     some +=
-      `<g transform="translate(${Math.round(20 + i * 51 + r() * 24)} -16)"><use href="#meridianaPetal"><animateMotion path="M0 0c30 26 30 40 0 66s-30 40 0 66s30 40 0 66s-26 60 -26 124" begin="${sec(begin + ((i * 3) % 7) * 0.55)}" dur="${sec(4.6 + r() * 1.6)}" rotate="auto"/></use></g>`
+      `<g transform="translate(${Math.round(20 + i * 51 + r() * 24)} -16)"><use href="#meridianaPetal"><animateMotion path="M0 0c30 26 30 40 0 66s-30 40 0 66s30 40 0 66s-26 60 -26 124" begin="${sec(song.outroAt - 1 + ((i * 3) % 7) * 0.55)}" dur="${sec(4.6 + r() * 1.6)}" rotate="auto"/></use></g>`
   }
   return `<g id="meridianaPetals">${some}</g><use href="#meridianaPetals" x="366" y="-24"/><use href="#meridianaPetals" x="724" y="-10"/><use href="#meridianaPetals" x="545" y="-60"/>`
+}
+
+// «I numeri di Babilonia»: an astrologer comes up behind the sill, his numbers
+// run, and he foretells no eruptions; at his back Vesuvius begs to differ, and
+// he ducks. After the eruption he puts his number right (see ambiences/roma.ts).
+function astrologer(song: Song) {
+  const numbers = wordAt(song, 'numeri')
+  const told = wordAt(song, 'babilonia')
+  if (numbers === undefined || told === undefined) return ''
+  const from = numbers - 1.3
+  const dur = told + 2.9 - from
+  const attrs = 'y="17"'
+  const counts = inTurn([{ at: from, text: '42', attrs }, { at: numbers + 0.4, text: '7', attrs }, { at: told, text: '0', attrs }])
+  return (
+    `<g transform="translate(${CRATER.join(' ')})"><use href="#romaJet" transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;0.55;0.35;0.6;0" dur="1.4s" begin="${sec(told + 1.6)}"/></use></g>` +
+    `<g clip-path="url(#meridianaGulf)"><g transform="translate(349 230)"><animateTransform attributeName="transform" type="translate" values="349 230;349 120;349 127;349 127;349 122;349 230" keyTimes="0;0.07;0.1;0.92;0.94;1" begin="${sec(from)}" dur="${sec(dur)}"/>` +
+    `<use href="#romaPainted" transform="scale(1.5)"/><use href="#romaHat" transform="translate(-24 -48) scale(6)"/><g transform="translate(70 -32)">${tablet(counts)}</g></g></g>`
+  )
+}
+
+// «Cogli il giorno»: one of the painted Claudes leaps out of the sea on a
+// dolphin, bar after bar until the refrain ends, or the mountain goes off.
+function dolphin(song: Song) {
+  const leaps = song.lines.flatMap((_, n) => {
+    const at = wordAt(song, 'cogli', n)
+    const end = partsOf(song, 'drop').find(drop => at !== undefined && drop.start <= at && at < drop.end)?.end
+    if (at === undefined || end === undefined) return []
+    return [0, 1, 2].map(k => at + k * song.bar).filter(t => t + 2 < Math.min(end, climaxAt(song)))
+  })
+  const time = `begin="${leaps.map(sec).join(';')}" dur="1.9s"/>`
+  return leaps.length
+    ? `<g clip-path="url(#meridianaGulf)"><g visibility="hidden"><set attributeName="visibility" to="visible" ${time}<animateMotion path="M334 146C352 40 436 40 458 146" rotate="auto" ${time}` +
+        `<use href="#romaPainted" transform="translate(-1 -7) scale(0.75)"/><path d="M-10 -8C-12 -15 -17 -20 -23 -20C-20 -15 -20 -10 -20 -5ZM-28 1C-18 -10 -4 -13 8 -11C15 -10 19 -7 21 -4H31Q34 -1 29 1H21C14 7 2 9 -8 7C-16 5 -22 4 -26 3L-36 9L-32 1L-36 -7Z" fill="#7fb0d6"/>` +
+        `<path d="M21 1C14 7 2 9 -8 7C-14 6 -18 5 -22 4C-8 5 8 5 21 1ZM5 5L-4 15L-5 6Z" fill="#dceaf4"/><path d="M13 -6h3.4v3.4h-3.4z"/></g></g>`
+    : ''
+}
+
+// «L'ultimo inverno»: it snows on the gulf and Vesuvius gets a white cap, and
+// down it, from the top, comes one of the painted Claudes on skis.
+function winter(song: Song) {
+  const at = wordAt(song, 'inverno')
+  if (at === undefined) return ''
+  const time = `begin="${sec(at - 1.4)}" dur="5.6s"/>`
+  return (
+    `<g clip-path="url(#meridianaGulf)" opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.85;1" ${time}` +
+    `<path d="M382 47L388 49L396 48L402 46C408 54 414 61 422 67L413 66L408 74L400 66L393 78L386 67L378 73L372 64L360 68L351 66C363 60 374 54 382 47ZM298 69C310 64 318 61 328 65L346 68L336 76L328 70L320 79L312 71L302 76Z" fill="#fff"/>` +
+    `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(at + 0.1)}" dur="3s"/><animateMotion path="M384 47C374 54 363 60 351 66C344 70 338 69 328 65C310 52 286 56 262 81C240 90 200 100 130 104" rotate="auto-reverse" calcMode="spline" keyPoints="0;1" keyTimes="0;1" keySplines=".5 .1 .8 .7" begin="${sec(at + 0.1)}" dur="3s"/>` +
+    `<path d="M-21 -5L-15 1H16" fill="none" stroke="#d8452f" stroke-width="2.6"/><use href="#romaPainted" transform="scale(0.75)"/></g>` +
+    `<rect x="140" y="-170" width="810" height="290" fill="url(#romaFlakes)"><animateTransform attributeName="transform" type="translate" values="0 0;-10 170" ${time}</rect></g>`
+  )
 }
 
 // ---------- a cup of wine for the singer's hand ----------
@@ -297,8 +361,8 @@ export const MERIDIANA: Scenery = {
   neon: ['CARPE DIEM', 'OGGI ♥'],
   defs: DEFS,
   wall: sea,
-  prop: sundial,
-  backdrop: song => light(song) + rays(song) + vine(song),
-  overlay: song => toast(song) + hourglass(song) + petals(song),
+  prop: song => sundial(song) + besideThem(toast(song) + hourglass(song)),
+  backdrop: song => light(song) + rays(song) + vine(song) + astrologer(song) + dolphin(song) + winter(song),
+  overlay: petals,
   gadget: { pixels: CUP, colors: CUP_COLORS },
 }

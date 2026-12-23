@@ -1,6 +1,7 @@
-import { cheer, claude } from '../ambiences/antico'
+import { cheer, claude, fade } from '../ambiences/antico'
+import { chaosAt } from '../chaos'
 import type { Scenery } from '../draw'
-import { n1, NEON, ORANGE, random, sec, WIDTH, wordAt } from '../draw'
+import { EVER, lap, move, n1, NEON, ORANGE, random, sec, STAY, WIDTH, wordAt } from '../draw'
 import type { Song } from '../song'
 
 // The scenery of the voyage home: the Aegean at sunset in the window, where a
@@ -75,11 +76,6 @@ function sea(song: Song) {
 // ---------- the sea on the stage ----------
 
 const cut = (d: string, fill: string, attrs = '') => `<path d="${d}" fill="${fill}"${attrs}/>`
-const STAY = ' fill="freeze"'
-const EVER = ' repeatCount="indefinite"'
-const move = (type: string, values: string, dur: number, begin: number, attrs: string) =>
-  `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${sec(dur)}" begin="${sec(begin)}"${attrs}/>`
-const fade = (values: string, dur: number, begin: number, attrs = STAY) => `<animate attributeName="opacity" values="${values}" dur="${sec(dur)}" begin="${sec(begin)}"${attrs}/>`
 
 // A row of waves across the whole stage, cut out as in a theatre, their tops at
 // `y`: each `60 * s` long, it slides by one every `dur` seconds, bobbing.
@@ -98,9 +94,11 @@ const rise = (depth: number, begin: number, dur: number, content: string, end?: 
   return `<g transform="translate(${down})">${swim}${content}</g>`
 }
 
-// When the sea starts to pour out of the window, with the first line; when the ship
-// is home, in the last; and when the sailor leaps ashore, as the singing is over.
+// When the sea starts to pour out of the window, with the first line; when the
+// sirens are done, in the Muse's line, as the ship is past them; when the ship is
+// home, in the last; and when the sailor leaps ashore, as the singing is over.
 const pourAt = (song: Song) => (song.lines[0]?.start ?? 0) - 0.4
+const sirensGoneAt = (song: Song) => (song.lines[3]?.start ?? song.bloomAt) + 4
 const homeAt = (song: Song) => (song.lines[5]?.start ?? song.outroAt - 6) + 1.5
 const ashoreAt = (song: Song) => song.outroAt + 0.5
 
@@ -117,7 +115,8 @@ function fall(song: Song) {
 }
 
 // The night over the wall, from the word «stelle»: stars that twinkle in two
-// groups, and a constellation drawn line by line, a Claude.
+// groups, and a constellation drawn line by line, a Claude, which goes out while
+// Zeus is there and his board hangs over it.
 function stars(song: Song) {
   const at = wordAt(song, 'stelle')
   if (at === undefined) return ''
@@ -136,14 +135,15 @@ function stars(song: Song) {
   return (
     `<g opacity="0">${fade('0;1', 1.6, at)}<rect y="15" width="${WIDTH}" height="135" fill="#0a1240" opacity="0.2"/>` +
     `${dots(groups[0] ?? '', 4, '#ffe9b8')}>${fade('1;0.4;1', 2.6, at, EVER)}</path><g>${fade('0.5;1;0.5', 3.4, at, EVER)}${dots(groups[1] ?? '', 3, '#dfe9ff')}/>${cut(sparks, '#fff')}</g>` +
-    `<g transform="translate(382 34) scale(7)"><path d="M0 0h8v2h2v2h-2v4h-1v-2h-1v2h-1v-2h-2v2h-1v-2h-1v2h-1v-4h-2v-2h2z" fill="none" stroke="#cfe0ff" stroke-width="0.2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" values="1;0" dur="3s" begin="${sec(at + 0.4)}"${STAY}/></path>` +
+    `<g transform="translate(382 34) scale(7)">${fade('1;0;0;1', 10, chaosAt(song)(0), ' keyTimes="0;0.06;0.92;1"')}<path d="M0 0h8v2h2v2h-2v4h-1v-2h-1v2h-1v-2h-2v2h-1v-2h-1v2h-1v-4h-2v-2h2z" fill="none" stroke="#cfe0ff" stroke-width="0.2" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" values="1;0" dur="3s" begin="${sec(at + 0.4)}"${STAY}/></path>` +
     `${dots('M0 0h0M8 0h0M10 2h0M10 4h0M8 8h0M7 8h0M6 8h0M5 8h0M3 8h0M2 8h0M1 8h0M0 8h0M-2 4h0M-2 2h0', 0.6, '#fff')}/>${dots('M1.5 1.6h0M6.5 1.6h0', 1.1, '#fff')}/></g></g>`
   )
 }
 
-// Ulysses' ship: the one in the window, grown up, a Claude at the wheel. It comes
-// in from the left with the Muse's line, passes behind the band, and is home in
-// the last line of the song, where it takes its sail in.
+// Ulysses' ship: the one in the window, grown up, a Claude at the wheel, with
+// headphones on until the sirens are past. It comes in from the left with the
+// Muse's line, passes behind the band, and is home in the last line of the song,
+// where it takes its sail in.
 function ship(song: Song) {
   const from = (song.lines[3]?.start ?? song.bloomAt) - 0.6
   const home = homeAt(song)
@@ -157,16 +157,18 @@ function ship(song: Song) {
     `<use href="#heart" transform="translate(4 27) scale(1.35)" fill="#b8323c"/></g></g>` +
     // The Claude at the wheel, a sailor's cap on.
     `<g><set attributeName="visibility" to="hidden" begin="${sec(ashoreAt(song))}"/><g id="tempioSailor">` +
-    claude(24, -13, 4.5, cut('M-1.4 2h1.4v1.6h-1.4zM8 3h2.4v1.6h-2.4z', ORANGE) + cut('M0-1.6h8v1.6h-8z', '#f4ecdc') + cut('M-0.4-0.4h10v0.7h-10z', '#1d2b4a')) + `</g></g>` +
+    claude(24, -13, 4.5, cut('M-1.4 2h1.4v1.6h-1.4zM8 3h2.4v1.6h-2.4z', ORANGE) + cut('M0-1.6h8v1.6h-8z', '#f4ecdc') + cut('M-0.4-0.4h10v0.7h-10z', '#1d2b4a') +
+      `<g><set attributeName="visibility" to="hidden" begin="${sec(sirensGoneAt(song) + 1)}"/><path d="M-0.8 2V-0.6Q-0.8 -2.8 1.4 -2.8H6.6Q8.8 -2.8 8.8 -0.6V2" fill="none" stroke="#1a1f2e" stroke-width="0.9"/>${cut('M-2 0.6h2.2v3h-2.2zM7.8 0.6h2.2v3h-2.2z', '#ff4d78')}</g>`) + `</g></g>` +
     `<path d="M50 -24V-12" stroke="${wood}" stroke-width="4"/><g transform="translate(50 -30)"><path d="M-7 0a7 7 0 1 0 14 0a7 7 0 1 0-14 0M-11 0H11M0-11V11M-7-7L7 7M-7 7L7-7" fill="none" stroke="${gold}" stroke-width="2">${move('rotate', '0;60;-20;0', slow, from, `${EVER} end="${sec(home)}"`)}</path></g>` +
     cut('M-66-42C-72-44-74-34-66-32C-62-20-56-14-44-14H44C56-14 62-22 64-36L71-38C72-16 62 6 46 8H-40C-58 6-68-14-66-42Z', '#7a4a26') +
     `<path d="M-54 -7C-50 -5-46 -5-42 -5H46C54 -5 60 -10 63 -16" stroke="${gold}" stroke-width="3" fill="none"/><circle cx="54" cy="-1" r="4.4" fill="#fff"/><circle cx="55.4" cy="-1" r="2.2"/></g></g>`
   )
 }
 
-// Itaca: it comes up at its name, small and green, its name on a board, and a
-// Claude who jumps and waves; when the ship is home, hearts; and at the close the
-// sailor leaps off his ship and stands beside whoever waited.
+// Itaca: it comes up at its name, small and green, with a Claude who jumps and
+// waves; when it is called again its name pops up on a board; when the ship is home,
+// hearts; and at the close the sailor leaps off his ship and stands beside whoever
+// waited.
 function itaca(song: Song) {
   const at = wordAt(song, 'itaca')
   if (at === undefined) return ''
@@ -183,7 +185,8 @@ function itaca(song: Song) {
       130, at - 0.3, 1.4,
       cut('M954 216C966 184 988 176 1006 160C1020 150 1062 150 1072 160C1084 170 1096 184 1100 216Z', '#5d7f45') + cut('M948 216C958 198 976 190 990 192C1020 200 1050 192 1100 200V216Z', '#d9b98a') +
         `<g>${move('translate', '0 0;0 -5', beat, at, `${EVER} end="${sec(outroAt)}" calcMode="discrete"`)}${claude(1041, 154, 4.5, cheer(2 * beat, sec(at), sec(song.duration)))}</g>` +
-        `<path d="M1041 190V170" stroke="#4a2c14" stroke-width="4"/><rect x="1015" y="163" width="52" height="17" rx="2" fill="#a8743a" stroke="#4a2c14" stroke-width="1.5"/><text x="1041.7" y="176" text-anchor="middle" font-family="${NEON}" font-weight="700" font-size="13" letter-spacing="1.5" fill="#fff3d0">ITACA</text>`,
+        `<g transform="translate(1048 191)"><g transform="scale(0)">${move('scale', '0;1.12;0.95;1', 0.5, wordAt(song, 'itaca', 1) ?? at + 1.6, STAY)}<path d="M0 0V-20" stroke="#4a2c14" stroke-width="4"/>` +
+        `<rect x="-25" y="-29" width="50" height="18" rx="2" fill="#a8743a" stroke="#4a2c14" stroke-width="1.5"/><text x="0.7" y="-15.4" text-anchor="middle" font-family="${NEON}" font-weight="700" font-size="14" letter-spacing="1.5" fill="#fff3d0">ITACA</text></g></g>`,
     ) + hearts
   )
 }
@@ -198,23 +201,24 @@ const voyage = (song: Song) =>
 
 // An island of rock at each side, from the word «isole», and on it, from the word
 // «sirene», a siren who sings and waves her arms: a Claude with a fish's tail. Far
-// enough in for the camera, which is close on the singer then.
+// enough in for the camera, which is close on the singer then; the one on the right
+// is smaller, to sit with her whole tail between the red button and the edge.
 function sirens(song: Song) {
   const isles = wordAt(song, 'isole')
   const at = wordAt(song, 'sirene')
   if (isles === undefined || at === undefined) return ''
-  const gone = (song.lines[3]?.start ?? at + 4) + 4
+  const gone = sirensGoneAt(song)
   const { beat } = song
   const siren =
     `<g transform="translate(0 146) scale(5.4)" shape-rendering="crispEdges">${cut('M0 0h8v6h-8z', ORANGE)}` +
     cut('M-1.2 6V-0.6H0V-1.4H8V-0.6H9.2V6H7.8V0.7H0.2V6Z', '#ffd166') + `<g transform="translate(-0.4 0) scale(1.1 1)">${cheer(2 * beat, sec(at), sec(gone + 1))}</g>` + cut('M6.4-1.8h1.8v1.8h-1.8z', '#ff6f91') + `<use href="#anticoEyes" y="0.4"/>` +
-    `<rect x="3.2" y="3" width="1.6" height="1.4" fill="#1a0f14"><animate attributeName="height" values="1.4;0.6" dur="${sec(beat)}" begin="${sec(at)}" end="${sec(gone + 1)}" calcMode="discrete"${EVER}/></rect>` +
+    `<rect x="3.2" y="3" width="1.6" height="1.4" fill="#1a0f14"><animate attributeName="height" values="1.4;0.6" dur="${lap(beat)}" begin="${sec(at)}" end="${sec(gone + 1)}" calcMode="discrete"${EVER}/></rect>` +
     cut('M0 6h8v1h1v1h2v1h2v-1h1v-2h2v3h-1v1h-2v1h-9v-1h-2v-1h-1v-1h-1z', '#2f9d97') +
     cut('M1 7h1v1h-1zM4 7h1v1h-1zM7 7h1v1h-1zM3 8h1v1h-1zM6 8h1v1h-1zM4 9h1v1h-1zM7 9h1v1h-1zM10 9h1v1h-1zM13 3h1v1h1v1h1v-1h1v-1h1v2h-1v1h-3v-1h-1z', '#7fdccb') + `</g>`
-  const note = `<text font-size="19" fill="#ffd166" opacity="0">♫<animateMotion path="M40 134q16-20 2-44" dur="${sec(2 * beat)}" begin="${sec(at + beat)}"${EVER} end="${sec(gone)}"/>${fade('0;1;0', 2 * beat, at + beat, `${EVER} end="${sec(gone)}"`)}</text>`
+  const note = `<text font-size="19" fill="#ffd166" opacity="0">♫<animateMotion path="M40 134q16-20 2-44" dur="${lap(2 * beat)}" begin="${sec(at + beat)}"${EVER} end="${sec(gone)}"/>${fade('0;1;0', 2 * beat, at + beat, `${EVER} end="${sec(gone)}"`)}</text>`
   return (
     `<g transform="translate(92 0)"><g id="tempioSiren">${rise(50, isles, 1.2, cut('M-34 230C-30 206-18 204-10 196C4 188 30 186 48 194C64 198 78 208 90 230Z', '#6a5e78'), gone + 1.4)}${rise(110, at - 0.3, 1, siren + note, gone + 1)}</g></g>` +
-    `<use href="#tempioSiren" transform="translate(988 0) scale(-1 1)"/>`
+    `<use href="#tempioSiren" transform="translate(934 26) scale(0.88)"/>`
   )
 }
 
@@ -263,7 +267,7 @@ function brazier(song: Song) {
   const glow =
     `<circle cx="300" cy="${bowlY - 50}" r="130" fill="url(#tempioGlow)" opacity="0.25">` +
     `<animate attributeName="opacity" to="0.5" begin="${sec(song.bloomAt)}" dur="1.5s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="0.5;0.8;0.5" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
+    `<animate attributeName="opacity" values="0.5;0.8;0.5" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
   const legs =
     `<ellipse cx="300" cy="545" rx="95" ry="6" fill="#000" opacity="0.3"/>` +
     `<line x1="252" y1="${bowlY + 16}" x2="226" y2="545" stroke="url(#tempioBronze)" stroke-width="9" stroke-linecap="round"/>` +

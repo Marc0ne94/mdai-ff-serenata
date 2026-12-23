@@ -1,6 +1,6 @@
 import { chaosAt, climaxAt } from '../chaos'
-import type { Ambience, At } from '../draw'
-import { box, dropLights, extra, HEIGHT, n1, ORANGE, random, sec, WIDTH } from '../draw'
+import type { Ambience, At, Motion } from '../draw'
+import { box, dropLights, EVER, extra, HEIGHT, move, n1, NEON, ORANGE, random, sec, STAY, WIDTH } from '../draw'
 import type { Song } from '../song'
 
 // The ancient ambience, for the Odissea album: a stone temple at night, with
@@ -32,6 +32,14 @@ const COLUMNS = [150, 470, 620, 930]
 const TORCHES = [330, 800]
 const STATUES = [225, 870]
 
+// How a group moves, and how much of a thing shows, from a second of the song or
+// from a begin list: `attrs` says what follows, that it stays as it ends (when
+// left out) or starts over, in steps as pixel art moves; none, and it goes back.
+export const STEPS = ` calcMode="discrete"${EVER}`
+const timed = (values: string, dur: number, begin: number | string, attrs: string) =>
+  `values="${values}" dur="${sec(dur)}" begin="${typeof begin === 'number' ? sec(begin) : begin}"${attrs}/>`
+export const fade = (values: string, dur: number, begin: number | string, attrs = STAY) => `<animate attributeName="opacity" ${timed(values, dur, begin, attrs)}`
+
 // A picture in cells of one, each row a string and each letter a colour: one
 // path a colour, a run of the same letter one rectangle of it.
 function pixels(rows: readonly string[], colors: Readonly<Record<string, string>>) {
@@ -54,17 +62,19 @@ export const claude = (x: number, feet: number, u: number, over: string, fill = 
 // Its arms, one up and one down, changing over every `dur` / 2: from `begin` to
 // `end`, both begin lists.
 export const cheer = (dur: number, begin: string, end: string, fill = ORANGE) =>
-  `<g transform="translate(4 0)"><use href="#anticoArms" fill="${fill}"><animateTransform attributeName="transform" type="scale" values="1 1;-1 1" dur="${sec(dur)}" begin="${begin}" end="${end}" calcMode="discrete" repeatCount="indefinite"/></use></g>`
+  `<g transform="translate(4 0)"><use href="#anticoArms" fill="${fill}">${move('scale', '1 1;-1 1', dur, begin, `${STEPS} end="${end}"`)}</use></g>`
 
 // What the chaos does and when, in seconds from its start: Zeus throws a bolt
 // every two beats, on the beat when the chaos comes by itself, and each flies
-// for one. The first to strike sets the columns wobbling, the last knocks one down.
+// for one. The first to strike sets the columns wobbling, the last knocks one
+// over, which takes a fifth of the time that is left to be down, and gets up again.
 function storm(song: Song) {
   const { beat } = song
   let t = beat - ((climaxAt(song) - song.finaleAt) % beat)
   while (t < 1.4) t += beat
   const throws = [0, 2, 4, 6].map(k => t + k * beat)
-  return { throws, hit: t + beat, fall: t + 7 * beat }
+  const fall = t + 7 * beat
+  return { throws, hit: t + beat, fall, down: fall + 0.2 * (9.9 - fall) }
 }
 
 // The columns: each its base, three drums one on the other and its capital, so
@@ -79,14 +89,15 @@ function columns(song: Song) {
   const sway = (lag: number) => {
     const values: number[] = []
     for (let i = 0; i <= n; i++) values.push(Math.round(130 * Math.min(1, (6 * i) / n) * (1 - i / n) * Math.sin(2 * Math.PI * (i / 6 - lag))) / 10)
-    return `<animateTransform attributeName="transform" type="skewX" values="${values.join(';')}" dur="${sec(dur)}" begin="${at(hit)}"/>`
+    return move('skewX', values.join(';'), dur, at(hit), '')
   }
   const drum = (lag: number, above: string) => `<g>${sway(lag)}<use href="#anticoDrum"/><g transform="translate(0 ${n1(-DRUM)})">${above}</g></g>`
   const capital = `<path d="M -16 -8 L 16 -8 L 13 0 L -13 0 Z" fill="#7b7180"/><rect x="-19" y="-14" width="38" height="6" fill="#8a8090"/>`
   const pillar = `<g id="anticoPillar"><rect x="-17" y="-6" width="34" height="6" fill="#7b7180"/><g transform="translate(0 -6)">${drum(0, drum(0.17, drum(0.34, capital)))}</g></g>`
-  const topple =
-    `<animateTransform attributeName="transform" type="rotate" values="0 -19 0;-90 -19 0;-82 -19 0;-90 -19 0;-90 -19 0;5 -19 0;0 -19 0" keyTimes="0;0.2;0.27;0.34;0.6;0.88;1" ` +
-    `calcMode="spline" keySplines="0.6 0 1 1;0 0 0.6 1;0.4 0 1 1;0 0 1 1;0.4 0 0.3 1;0.4 0 0.6 1" dur="${sec(9.9 - fall)}" begin="${at(fall)}"/>`
+  const topple = move(
+    'rotate', '0 -19 0;-90 -19 0;-82 -19 0;-90 -19 0;-90 -19 0;5 -19 0;0 -19 0', 9.9 - fall, at(fall),
+    ' keyTimes="0;0.2;0.27;0.34;0.6;0.88;1" calcMode="spline" keySplines="0.6 0 1 1;0 0 0.6 1;0.4 0 1 1;0 0 1 1;0.4 0 0.3 1;0.4 0 0.6 1"',
+  )
   return COLUMNS.map((x, i) => `<g transform="translate(${x} 150)">${i ? `<use href="#anticoPillar"/>` : `<g>${topple}${pillar}</g>`}</g>`).join('')
 }
 
@@ -95,15 +106,11 @@ function columns(song: Song) {
 function torch(x: number, r: () => number, song: Song) {
   const y = 62
   const { on, off } = dropLights(song)
-  const flicker = (dur: number, values: string) =>
-    `<animateTransform attributeName="transform" type="scale" values="${values}" dur="${n1(dur)}s" repeatCount="indefinite"/>`
-  const flare = (from: string, to: string, begin: string) =>
-    `<animateTransform attributeName="transform" type="scale" from="${from}" to="${to}" dur="0.8s" begin="${begin}" fill="freeze"/>`
   return (
-    `<circle cx="${x}" cy="${y - 8}" r="38" fill="url(#anticoTorch)"><animate attributeName="opacity" values="0.8;1;0.7;0.9" dur="${n1(1.4 + r() * 0.6)}s" repeatCount="indefinite"/>` +
+    `<circle cx="${x}" cy="${y - 8}" r="38" fill="url(#anticoTorch)">${fade('0.8;1;0.7;0.9', 1.4 + r() * 0.6, 0, EVER)}` +
     `<animate attributeName="r" from="38" to="58" dur="0.8s" begin="${on}" fill="freeze"/><animate attributeName="r" from="58" to="38" dur="0.8s" begin="${off}" fill="freeze"/></circle>` +
     `<rect x="${x - 1.5}" y="${y + 4}" width="3" height="16" fill="#4a3424"/><path d="M ${x - 8} ${y} L ${x + 8} ${y} L ${x + 5} ${y + 6} L ${x - 5} ${y + 6} Z" fill="#8a5a2b"/>` +
-    `<g transform="translate(${x} ${y})"><g>${flare('1 1', '1.7 2.1', on)}${flare('1.7 2.1', '1 1', off)}<g>${flicker(0.5 + r() * 0.3, '1 1;1.1 0.88;0.92 1.12;1 1')}` +
+    `<g transform="translate(${x} ${y})"><g>${move('scale', '1 1;1.7 2.1', 0.8, on, STAY)}${move('scale', '1.7 2.1;1 1', 0.8, off, STAY)}<g>${move('scale', '1 1;1.1 0.88;0.92 1.12;1 1', 0.5 + r() * 0.3, 0, EVER)}` +
     `<path d="M 0 0 C -7 -4 -4 -12 0 -20 C 4 -12 7 -4 0 0 Z" fill="#ff7b39"/><path d="M 0 0 C -4 -3 -2 -8 0 -13 C 2 -8 4 -3 0 0 Z" fill="#ffd166"/></g></g></g>`
   )
 }
@@ -114,9 +121,9 @@ const STONE = '#8f8597'
 function statue(song: Song) {
   const { on, off } = dropLights(song)
   const lids =
-    `<path d="M0.8 0.8h1.6v1h-1.6zM5.6 0.8h1.6v1h-1.6z" fill="${STONE}"><animate attributeName="opacity" values="1;0;1;1" keyTimes="0;0.7;0.86;1" dur="9s" calcMode="discrete" repeatCount="indefinite"/>` +
+    `<path d="M0.8 0.8h1.6v1h-1.6zM5.6 0.8h1.6v1h-1.6z" fill="${STONE}">${fade('1;0;1;1', 9, 0, `${STEPS} keyTimes="0;0.7;0.86;1"`)}` +
     `<set attributeName="opacity" to="0" begin="${on}" end="${off}"/></path>`
-  const hop = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -4" dur="${sec(song.beat)}" begin="${on}" end="${off}" calcMode="discrete" repeatCount="indefinite"/>`
+  const hop = move('translate', '0 0;0 -4', song.beat, on, `${STEPS} end="${off}"`)
   return (
     `<g id="anticoStatue"><path d="M -29 0 V -42 A 29 24 0 0 1 29 -42 V 0 Z" fill="#0d0912" stroke="#6e6474" stroke-width="2.5"/>` +
     `<path d="M-23 -7h46v7h-46z" fill="#6e6474"/><path d="M-25 -8h50v2h-50z" fill="#9a8f9e"/><g>${hop}` +
@@ -127,10 +134,11 @@ function statue(song: Song) {
 // A bat that crosses the hall under the frieze, in the intro and again at the close.
 function bat(song: Song) {
   const begins = [1.2, song.outroAt + 1.5]
+  const begin = begins.map(sec).join(';')
   const wing = (side: 1 | -1) => `<path d="M ${side * 3} 0 L ${side * 8} -8 L ${side * 15} -9 L ${side * 24} -3 L ${side * 18} -2 L ${side * 15} 3 L ${side * 10} 0 L ${side * 6} 5 Z"/>`
   return (
-    `<g transform="translate(-60 -60)"><g><animateMotion path="M 0 130 Q 120 70 270 122 T 560 132 T 840 110 T 1200 90" dur="6s" begin="${begins.map(sec).join(';')}"/>` +
-    `<g fill="#7d6f92"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 0.2;1 -0.7;1 0.2" dur="0.5s" begin="${begins.map(sec).join(';')}" end="${begins.map(t => sec(t + 6)).join(';')}" calcMode="discrete" repeatCount="indefinite"/>${wing(1)}${wing(-1)}</g>` +
+    `<g transform="translate(-60 -60)"><g><animateMotion path="M 0 130 Q 120 70 270 122 T 560 132 T 840 110 T 1200 90" dur="6s" begin="${begin}"/>` +
+    `<g fill="#7d6f92"><g>${move('scale', '1 1;1 0.2;1 -0.7;1 0.2', 0.5, begin, `${STEPS} end="${begins.map(t => sec(t + 6)).join(';')}"`)}${wing(1)}${wing(-1)}</g>` +
     `<path d="M -4 -4 L -4 -10 L -1 -6 L 1 -6 L 4 -10 L 4 -4 L 3 7 L -3 7 Z" fill="#94859f"/></g>${box(-2.8, -3.5, 1.8, 1.8, '#ffd166')}${box(1, -3.5, 1.8, 1.8, '#ffd166')}</g></g>`
   )
 }
@@ -178,11 +186,12 @@ const TARGETS = [[470, 90], [930, 84], [620, 100], [150, 74]] as const
 // bolts, small and slow, at the columns, the last with his other hand, and goes up again.
 function zeus(song: Song, at: At) {
   const { beat } = song
-  const { throws } = storm(song)
+  const { throws, down } = storm(song)
   const puffs = (list: readonly (readonly [number, number, number])[], fill: string) =>
     `<g fill="${fill}">${list.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')}</g>`
+  // The cloud is high enough on the right to hide the torch behind it.
   const behind =
-    puffs([[-84, 72, 20], [-52, 56, 26], [52, 58, 27], [86, 74, 19]], '#75809c') +
+    puffs([[-84, 72, 20], [-52, 56, 26], [48, 45, 31], [86, 70, 20]], '#75809c') +
     puffs([[-34, 62, 24], [34, 64, 24], [-68, 76, 20], [70, 78, 18]], '#98a3bf')
   const before =
     `<rect x="-88" y="78" width="176" height="17" rx="8" fill="#98a3bf"/>` +
@@ -192,7 +201,7 @@ function zeus(song: Song, at: At) {
   const arm = (side: 1 | -1, list: readonly number[]) => {
     const begin = list.map(t => at(t - 0.72 * beat)).join(';')
     return (
-      `<g transform="translate(4 0) scale(${side} 1)"><g><animateTransform attributeName="transform" type="translate" values="0 0;0 -3;0 -3;0 1;0 0" keyTimes="0;0.25;0.6;0.75;1" dur="${sec(1.2 * beat)}" begin="${begin}"/><path d="M4 2h3v2h-3z" fill="${ORANGE}"/>` +
+      `<g transform="translate(4 0) scale(${side} 1)"><g>${move('translate', '0 0;0 -3;0 -3;0 1;0 0', 1.2 * beat, begin, ' keyTimes="0;0.25;0.6;0.75;1"')}<path d="M4 2h3v2h-3z" fill="${ORANGE}"/>` +
       `<use href="#anticoBolt" transform="translate(7 2) scale(0.17)" opacity="0"><set attributeName="opacity" to="1" dur="${sec(0.72 * beat)}" begin="${begin}"/></use></g></g>`
     )
   }
@@ -210,25 +219,31 @@ function zeus(song: Song, at: At) {
     const last = i === 3
     const hand = ZEUS_X + (last ? -54 : 54)
     return (
-      `<g transform="translate(0 -99)"><animateTransform attributeName="transform" type="translate" values="${hand} 19;${hand} 64;${x} ${y}" keyTimes="0;0.2;1" dur="${sec(beat)}" begin="${at(t)}"/>` +
+      `<g transform="translate(0 -99)">${move('translate', `${hand} 19;${hand} 64;${x} ${y}`, beat, at(t), ' keyTimes="0;0.2;1"')}` +
       `<use href="#anticoBolt" transform="scale(${last ? 1.7 : 1.2}) rotate(${Math.round((Math.atan2(y - 64, x - hand) * 180) / Math.PI - 90)})"/></g>` +
-      `<g transform="translate(${x} ${y})"><use href="#sparkle" fill="#fff3b0" transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;${last ? 6 : 4.5};0" dur="0.7s" begin="${at(t + beat)}"/></use></g>`
+      `<g transform="translate(${x} ${y})"><use href="#sparkle" fill="#fff3b0" transform="scale(0)">${move('scale', `0;${last ? 6 : 4.5};0`, 0.7, at(t + beat), '')}</use></g>`
     )
   }).join('')
+  // What he says when the last column is down.
+  const oops =
+    `<g transform="translate(-40 46)"><g transform="scale(0)">${move('scale', '0;1.2;1;1', 9.5 - down, at(down + 0.2), ' keyTimes="0;0.1;0.16;1"')}` +
+    `<path d="M0 0l-14 -5h-42v-28h52v26z" fill="#fff"/><text x="-30" y="-12" text-anchor="middle" font-family="${NEON}" font-weight="800" font-size="20" fill="#1a0f14">Ops!</text></g></g>`
+  const drift = move(
+    'translate', '-460 0;0 0;0 5;0 0;0 5;0 0;0 -130', 9.9, at(0),
+    ' keyTimes="0;0.13;0.32;0.5;0.68;0.88;1" calcMode="spline" keySplines="0.2 0.7 0.3 1;0.4 0 0.6 1;0.4 0 0.6 1;0.4 0 0.6 1;0.4 0 0.6 1;0.6 0 0.9 0.6"',
+  )
   return (
-    `<g transform="translate(${ZEUS_X} 0)"><g transform="translate(-460 0)">` +
-    `<animateTransform attributeName="transform" type="translate" values="-460 0;0 0;0 5;0 0;0 5;0 0;0 -130" keyTimes="0;0.13;0.32;0.5;0.68;0.88;1" calcMode="spline" keySplines="0.2 0.7 0.3 1;0.4 0 0.6 1;0.4 0 0.6 1;0.4 0 0.6 1;0.4 0 0.6 1;0.6 0 0.9 0.6" dur="9.9s" begin="${at(0)}"/>` +
-    `${behind}<g transform="translate(-28 26) scale(7)" shape-rendering="crispEdges">${body}</g>${before}</g></g>${bolts}`
+    `<g transform="translate(${ZEUS_X} 0)"><g transform="translate(-460 0)">${drift}` +
+    `${behind}<g transform="translate(-28 26) scale(7)" shape-rendering="crispEdges">${body}</g>${before}${oops}</g></g>${bolts}`
   )
 }
 
 // The dust the column raises when it hits the floor.
 function dust(song: Song, at: At) {
-  const begin = at(storm(song).fall + 0.45)
+  const begin = at(storm(song).down)
   const puffs = [[-62, 0, 9], [-46, -7, 10], [-24, 0, 13], [-6, -8, 9], [14, 0, 14], [34, -6, 10], [54, 0, 11], [70, -3, 7]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('')
   return (
-    `<g transform="translate(64 148)"><g fill="#a69aad" opacity="0"><animate attributeName="opacity" values="0.6;0.4;0" dur="1.1s" begin="${begin}"/>` +
-    `<animateTransform attributeName="transform" type="scale" values="0.4 0.3;1.1 0.9;1.3 1.1" dur="1.1s" begin="${begin}"/>${puffs}</g></g>`
+    `<g transform="translate(64 148)"><g fill="#a69aad" opacity="0">${fade('0.6;0.4;0', 1.1, begin, '')}${move('scale', '0.4 0.3;1.1 0.9;1.3 1.1', 1.1, begin, '')}${puffs}</g></g>`
   )
 }
 
@@ -265,14 +280,14 @@ function horse(song: Song, at: At) {
   const jumps = [0, 1, 2, 3].map(k => first + (Math.ceil((2.7 - first) / beat) + k) * beat)
   // It rolls in, stops, and leaves after its crew, faster and faster; the wheels
   // turn as far as it goes.
-  const roll = (type: string, value: (x: number) => string | number) =>
-    `<animateTransform attributeName="transform" type="${type}" values="${[-90, HALT, HALT, 400, 1180].map(value).join(';')}" keyTimes="0;0.18;0.55;0.73;1" calcMode="spline" keySplines="0.2 0.6 0.4 1;0 0 1 1;0.33 0 0.67 0.33;0 0 1 1" dur="8.85s" begin="${at(1)}"/>`
+  const roll = (type: Motion, value: (x: number) => string | number) =>
+    move(type, [-90, HALT, HALT, 400, 1180].map(value).join(';'), 8.85, at(1), ' keyTimes="0;0.18;0.55;0.73;1" calcMode="spline" keySplines="0.2 0.6 0.4 1;0 0 1 1;0.33 0 0.67 0.33;0 0 1 1"')
   const wheel = `<g id="anticoWheel"><g>${roll('rotate', x => Math.round(((x + 90) / 9) * 57.3))}<circle r="9" fill="#6b4320" stroke="#3a2412" stroke-width="2"/><path d="M -8 0 H 8 M 0 -8 V 8" stroke="#c08a4a" stroke-width="2.4"/></g></g>`
   const door =
-    `<g transform="translate(4 15)"><g><animateTransform attributeName="transform" type="scale" values="1 1;1 -0.8;1 -0.8;1 1" keyTimes="0;0.08;0.92;1" dur="3.9s" begin="${at(2.4)}"/>` +
+    `<g transform="translate(4 15)"><g>${move('scale', '1 1;1 -0.8;1 -0.8;1 1', 3.9, at(2.4), ' keyTimes="0;0.08;0.92;1"')}` +
     `<path d="M0 0h6v-4h-6z" fill="#a8743a"/><path d="M0 -1h6M0 -3h6" stroke="#7a4f24" stroke-width="0.3"/></g></g>`
   // It ducks where it passes the singer, whose face stays clear.
-  const duck = `<animateTransform attributeName="transform" type="scale" values="1 1;1.15 0.42;1.15 0.42;0.94 1.12;1 1" keyTimes="0;0.25;0.7;0.9;1" dur="1.2s" begin="${at(7.2)}"/>`
+  const duck = move('scale', '1 1;1.15 0.42;1.15 0.42;0.94 1.12;1 1', 1.2, at(7.2), ' keyTimes="0;0.25;0.7;0.9;1"')
   const steed =
     `<g transform="translate(-100 222)">${roll('translate', x => `${x} 222`)}` +
     `<g transform="translate(0 -9)"><g>${duck}<g transform="translate(-44 -104.5) scale(5.5)" shape-rendering="crispEdges">${pixels(HORSE, HORSE_COLORS)}${door}</g></g></g>` +
@@ -282,8 +297,7 @@ function horse(song: Song, at: At) {
   // last is out as the chaos ends. Each waits out of sight, over the stage.
   const run = 9.95 - (jumps[3] ?? 5)
   const leap = [0, 1, 2, 3, 4].map(i => `${HALT - 5 + i * 29} ${Math.round(186 + (32.3 * i - 120.2) * i)}`)
-  const cross =
-    `values="${leap.join(';')};1120 222" keyTimes="${leap.map((_, i) => ((i * beat) / 4 / run).toFixed(3)).join(';')};1" dur="${sec(run)}"`
+  const cross = (t: number) => move('translate', `${leap.join(';')};1120 222`, run, at(t), ` keyTimes="${leap.map((_, i) => ((i * beat) / 4 / run).toFixed(3)).join(';')};1"`)
   const crew = extra({
     x: 0, feet: 0, u: 3.6, walk: { step: 0.1, begin: at(2), end: at(9.95) },
     front: `<path d="M -0.5 0.8 V -0.8 H 8.5 V 0.8 Z M 0 0.8 V 3 H 0.8 V 0.8 Z M 7.2 0.8 V 3 H 8 V 0.8 Z" fill="#d4a24c"/><path d="M 1 -0.8 V -2.4 H 7 V -0.8 Z" fill="#e0384a"/>`,
@@ -291,7 +305,7 @@ function horse(song: Song, at: At) {
   return (
     `<defs><g id="anticoCrew">${crew}</g></defs>` +
     steed +
-    jumps.map(t => `<use href="#anticoCrew" transform="translate(0 -60)"><animateTransform attributeName="transform" type="translate" ${cross} begin="${at(t)}"/></use>`).join('')
+    jumps.map(t => `<use href="#anticoCrew" transform="translate(0 -60)">${cross(t)}</use>`).join('')
   )
 }
 

@@ -1,6 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
+import { framesOf, pivotOf } from '../hooks/camera'
 import { CHAOS, climaxAt } from '../hooks/chaos'
 import { sec } from '../hooks/draw'
 import { register } from '../hooks/register'
@@ -404,7 +405,7 @@ const redButton: Rule = ({ song, pieces }) => {
   return [
     ...(buttons.length === 1 && buttons.every(takesPresses) ? [] : [`${buttons.length} red buttons that take a press`]),
     ...moves.filter(({ attrs }) => !comesByItself(attrs.begin) || !comesByItself(attrs.end)).map(move => `not by itself as after a press: ${named(move)}`),
-    ...started.filter(one => stays(one) || endsAt(one) > CHAOS + 2).map(({ move }) => `goes on after the chaos: ${named(move)}`),
+    ...started.filter(one => stays(one) || endsAt(one) > CHAOS + 0.01).map(({ move }) => `goes on after the chaos: ${named(move)}`),
   ]
 }
 
@@ -417,15 +418,9 @@ const redButton: Rule = ({ song, pieces }) => {
 const LARGE = 60
 const WIDE = STAGE.width / 4
 const QUICK = 1 / 3
-// Two things are let off: the side beams, which change on the beat, 200 a minute
-// in the fastest song, and the lightning of «Dipende da me», which blinks twice
-// inside the frame of its window.
-function leastOf({ song }: Stage, { attrs }: Piece) {
-  if (/beam/i.test(attrs.fill ?? '')) return 0.3
-  if (song.id === 'dipende-da-me' && attrs.width === '88' && attrs.height === '78') return 0.12
-
-  return QUICK
-}
+// The side beams are let off: they change on the beat, 200 a minute in the
+// fastest song.
+const leastOf = ({ attrs }: Piece) => (/beam/i.test(attrs.fill ?? '') ? 0.3 : QUICK)
 
 // The points a path passes through or bends towards.
 function track(d = '') {
@@ -529,7 +524,7 @@ function flashesOf(stage: Stage, chain: Chain, moves: readonly Piece[]) {
   const looks = [...times].sort((a, b) => a - b).map(t => lookAt(chain, t))
   const [wide, high] = (['wide', 'high'] as const).map(side => Math.max(0, ...looks.filter(({ shows }) => shows > 0.1).map(look => look[side])))
   if (!(wide! > LARGE && high! > LARGE)) return []
-  const due = leastOf(stage, chain.at(-1)!) - 0.005
+  const due = leastOf(chain.at(-1)!) - 0.005
 
   return (['shows', 'light'] as const).flatMap(what => {
     const turns = turnsOf(looks, what)
@@ -578,6 +573,20 @@ test('nothing large on a stage flashes', SLOW, () => {
 
 test('the red button is on every stage, and what it starts comes by itself too, and ends', SLOW, () => {
   expect(broken(redButton)).toEqual([])
+})
+
+test('the camera never looks past an edge of the stage', () => {
+  // From one frame to the next everything goes the same way: it is enough to look at the frames.
+  const past = SONGS.flatMap(song =>
+    (['far', 'mid', 'near'] as const).flatMap(plane => {
+      const { x, y } = pivotOf(plane)
+
+      return framesOf(song, plane)
+        .filter(({ scale, shift }) => x * (1 - scale) + shift > 0 || (STAGE.width - x) * (scale - 1) + shift < 0 || y * (1 - scale) > 0 || (STAGE.height - y) * (scale - 1) < 0)
+        .map(({ at }) => `${song.id}: the ${plane} plane at ${at.toFixed(1)} s`)
+    }),
+  )
+  expect(past).toEqual([])
 })
 
 test('each rule catches what it is there for, and lets the rest be', () => {

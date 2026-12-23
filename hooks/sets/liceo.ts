@@ -1,23 +1,22 @@
-import { chaosAt } from '../chaos'
+import { chaosAt, climaxAt } from '../chaos'
 import type { Scenery } from '../draw'
-import { box, n1, ORANGE, random, sec, shift, wordAt } from '../draw'
-import type { Song } from '../song'
+import { blocks, box, lap, n1, ORANGE, random, sec, shift, wordAt } from '../draw'
+import type { Line, Song } from '../song'
+import { moves } from './delfi'
 
 // The scenery of Aristotle's Lyceum, where they talked philosophy walking: in
 // the window an olive grove in the afternoon, two small Claudes walking
 // together along its path; two bearded ones in cloaks, talking as they walk,
 // cross the front of the stage as the song opens and its back as it closes. At
 // the left the song's own story: a Claude alone under his rain cloud, whom no
-// good in the world cheers up, until a friend comes; in the closing bars they
-// hug and a heart rises. At «un altro me stesso» every musician gets a twin of
-// light who plays beside him; at the bloom olive branches climb the columns, and
-// in the chaos they pull up out of harm's way. Beside the singer two cups on a
-// stone table that toast at the bloom and the finale; and a little Claude, a
-// friend, another self, for the singer's hand.
-
-// Boxes of one colour as one shape: x, y, width and height of each.
-const blocks = (fill: string, ...boxes: readonly (readonly [number, number, number, number])[]) =>
-  `<path fill="${fill}" d="${boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')}"/>`
+// good in the world cheers up, until a friend comes; when Zeus comes over them
+// with a cloud of his own, the friend has an umbrella for two; in the closing
+// bars they hug and a heart rises. At «un altro me stesso» every musician gets a
+// twin of light who plays beside him, as long as no bolt strikes too near; at the
+// bloom olive branches climb the columns, and in the chaos they pull up out of
+// harm's way. Beside the singer two cups of wine on a stone table that toast at
+// the bloom, the finale and the end; and a little Claude, a friend, another self,
+// for the singer's hand.
 
 // What a walker says, in a bubble over his head: the marks are in pixels, as he is.
 const bubble = (id: string, ...mark: Parameters<typeof blocks>[1][]) =>
@@ -46,7 +45,7 @@ const PATH_Y = 88
 // A small Claude in pixels, walking: its cells of 2, its legs taking steps.
 function walker(x: number, beat: number) {
   const legs = (values: string, ...at: readonly number[]) =>
-    `<g><animateTransform attributeName="transform" type="translate" values="${values}" dur="${sec(beat)}" calcMode="discrete" repeatCount="indefinite"/>${blocks(ORANGE, ...at.map(lx => [lx, 5, 1.5, 3] as const))}</g>`
+    `<g><animateTransform attributeName="transform" type="translate" values="${values}" dur="${lap(beat)}" calcMode="discrete" repeatCount="indefinite"/>${blocks(ORANGE, ...at.map(lx => [lx, 5, 1.5, 3] as const))}</g>`
   return (
     `<g transform="translate(${x} ${PATH_Y - 10})">${blocks(ORANGE, [0, 0, 8, 5], [-1.5, 2, 1.5, 1.5], [8, 2, 1.5, 1.5])}${blocks('#000', [2, 1.2, 1, 1], [5, 1.2, 1, 1])}` +
     `${legs('0 0;0 -0.8', 0.5, 6)}${legs('0 -0.8;0 0', 2.5, 4.5)}</g>`
@@ -60,9 +59,9 @@ function grove(song: Song) {
   for (const [x, y] of [[620, 70], [662, 66], [690, 70]] as const) {
     olives += box(x - 1, y, 2, 14, '#6b4a2a') + `<ellipse cx="${x}" cy="${y - 2}" rx="${n1(7 + r() * 2)}" ry="5" fill="#7a8f50"/><ellipse cx="${x + 3}" cy="${y - 4}" rx="4" ry="3" fill="#90a868"/>`
   }
-  // The two friends walk across the grove from the first line to the close.
+  // The two friends walk across the grove from the start to the close.
   const walk =
-    `<g><animateTransform attributeName="transform" type="translate" from="-30 0" to="70 0" begin="${sec(song.lines[0]?.start ?? 0)}" dur="${sec(song.outroAt - (song.lines[0]?.start ?? 0))}" fill="freeze"/>` +
+    `<g><animateTransform attributeName="transform" type="translate" from="-30 0" to="70 0" dur="${sec(song.outroAt)}" fill="freeze"/>` +
     walker(616, song.beat) + walker(630, song.beat) +
     // From the bloom they walk hand in hand.
     `<rect x="624" y="${PATH_Y - 8}" width="7" height="1.5" fill="#cf7b5c" opacity="0"><set attributeName="opacity" to="1" begin="${sec(song.bloomAt)}" fill="freeze"/></rect>` +
@@ -82,14 +81,8 @@ function grove(song: Song) {
 // Someone drawn in cells of `u`, his feet at `feet`, who at each moment of
 // `stops` is where it says across the stage, going evenly in between; off the
 // stage at the left until the first.
-function walking(feet: number, u: number, stops: readonly (readonly [number, number])[], drawing: string) {
-  const from = stops[0]?.[0] ?? 0
-  const span = (stops.at(-1)?.[0] ?? from) - from
-  return (
-    `<g transform="translate(-200 0)"><animateTransform attributeName="transform" type="translate" values="${stops.map(([, x]) => `${x} ${feet - 8 * u}`).join(';')}" ` +
-    `keyTimes="${stops.map(([t]) => +((t - from) / span).toFixed(4)).join(';')}" begin="${sec(from)}" dur="${sec(span)}" fill="freeze"/><g transform="scale(${u})">${drawing}</g></g>`
-  )
-}
+const walking = (feet: number, u: number, stops: readonly (readonly [number, number])[], drawing: string) =>
+  `<g transform="translate(-200 0)">${moves('translate', stops.map(([t, x]) => [t, `${x} ${feet - 8 * u}`]), ' fill="freeze"')}<g transform="scale(${u})">${drawing}</g></g>`
 
 // Two in cloaks beside each other, the same one twice, the second as in a
 // mirror: so they look at each other. Each with his hem.
@@ -100,7 +93,7 @@ const SHADOW = '<ellipse cx="4" cy="8" rx="5.4" ry="0.5" fill="#000" opacity="0.
 // The legs of one in a cloak, stepping between two begin and end lists, and his body over them.
 function stepping(step: number, begin: string, end: string) {
   const legs = (d: string, values: string) =>
-    `<path d="${d}" fill="${ORANGE}"><animateTransform attributeName="transform" type="translate" values="${values}" dur="${sec(2 * step)}" begin="${begin}" end="${end}" calcMode="discrete" repeatCount="indefinite"/></path>`
+    `<path d="${d}" fill="${ORANGE}"><animateTransform attributeName="transform" type="translate" values="${values}" dur="${lap(2 * step)}" begin="${begin}" end="${end}" calcMode="discrete" repeatCount="indefinite"/></path>`
   return legs('M0 6h1v2h-1zM5 6h1v2h-1z', '0 0;0 -0.8') + legs('M2 6h1v2h-1zM7 6h1v2h-1z', '0 -0.8;0 0') + `<use href="#liceoBody"/>`
 }
 
@@ -157,11 +150,14 @@ function friends(song: Song) {
   const met = wordAt(song, "l'amico è")
   if (met === undefined) return ''
   const close = outroAt + 0.9
+  // While the cloud of Zeus is over them.
+  const [dark, clear] = [climaxAt(song) + 1.2, climaxAt(song) + 9.2]
   const hugged = (visibility: string) => `<set attributeName="visibility" to="${visibility}" begin="${sec(close)}" fill="freeze"/>`
-  // Either of them: he walks, jumps for joy on the beats after they meet and all
-  // through the finale; at the end he leans on the other, closes his eyes and squeezes.
+  // Either of them: he walks, jumps for joy on the beats after they meet and as the
+  // finale strikes, shakes while Zeus is there; at the end he leans on the other,
+  // closes his eyes and squeezes.
   const either =
-    `<g id="liceoFriend">${SHADOW}<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -2.4;0 0" dur="${sec(beat)}" begin="${sec(met + 2 * beat)};${sec(finaleAt)}" end="${sec(met + 7 * beat)};${sec(outroAt)}" repeatCount="indefinite"/>` +
+    `<g id="liceoFriend">${SHADOW}<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -2.4;0 0" dur="${lap(beat)}" begin="${sec(met + 2 * beat)};${sec(finaleAt)}" end="${sec(met + 7 * beat)};${sec(dark)}" repeatCount="indefinite"/>${shift('0.3 0;-0.3 0', 0.2, dark, clear)}` +
     `<animateTransform attributeName="transform" type="rotate" values="0 4 8;4 4 8;5 4 8;3 4 8;5 4 8;3 4 8;4 4 8" dur="${sec(12 * beat)}" begin="${sec(close)}" fill="freeze"/>` +
     stepping(beat / 2, [from, met - 0.6, bloomAt].map(sec).join(';'), [from + 5, met + 1.2, finaleAt].map(sec).join(';')) +
     `<use href="#liceoEyes" x="0.7">${hugged('hidden')}</use><path d="M0.6 1.9L1.5 1L2.4 1.9M5.6 1.9L6.5 1L7.4 1.9" stroke="#000" stroke-width="0.6" fill="none" visibility="hidden">${hugged('visible')}</path><use href="#liceoCloak"/></g></g>`
@@ -178,20 +174,27 @@ function friends(song: Song) {
     214, 5, [[met - 0.6, -60], [met + 1.2, 123], [bloomAt, 123], [finaleAt, HUG - 42]],
     onTheLeft('Friend') + `<path d="M7.6 3h4v1.8h-4z" fill="${ORANGE}" visibility="hidden">${hugged('visible')}</path>` + says('Asks', bloomAt + 1.2),
   )
+  // The friend's umbrella, big enough for two: up, open, and shut when it is over.
+  const opens = [[dark, '0 1'], [dark + 0.2, '0.1 1'], [dark + 0.35, '0.1 1'], [dark + 0.5, '1.15 0.9'], [dark + 0.65, '1 1'], [clear - 0.4, '1 1'], [clear - 0.2, '0.1 1'], [clear, '0.1 0']] as const
+  const umbrella =
+    `<g transform="translate(${HUG} 172)"><g transform="scale(0)">${moves('scale', opens)}` +
+    `<path d="M0 -40V34" stroke="#e8d5a0" stroke-width="3"/><path d="M-60 0A60 36 0 0 1 60 0q-12 -9 -24 0q-12 -9 -24 0q-12 -9 -24 0q-12 -9 -24 0q-12 -9 -24 0z" fill="#e0405e"/>` +
+    `<path d="M-36 0Q-32 -27 0 -36Q-12 -24 -12 0q-12 -9 -24 0zM36 0Q32 -27 0 -36Q12 -24 12 0q12 -9 24 0z" fill="#fff6e6"/></g></g>`
   // The heart that rises from them, great and beating, and stays.
   const heart =
     `<g><animateTransform attributeName="transform" type="translate" values="${HUG} 160;${HUG + 58} 58" dur="2.4s" begin="${sec(close + 0.5)}" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.3 0 0.3 1"/>` +
     `<g transform="scale(0)"><animateTransform attributeName="transform" type="scale" from="0" to="3.4" dur="2.4s" begin="${sec(close + 0.5)}" fill="freeze"/>` +
-    `<animateTransform attributeName="transform" type="scale" values="3.4;3.9;3.4" dur="${sec(2 * beat)}" begin="${sec(close + 2.9)}" end="${sec(song.duration)}" repeatCount="indefinite"/><use href="#heart" fill="#ff4d78"/></g></g>`
-  return `<defs>${either}</defs>` + goods(song) + alone + friend + heart
+    `<animateTransform attributeName="transform" type="scale" values="3.4;3.9;3.4" dur="${lap(2 * beat)}" begin="${sec(close + 2.9)}" end="${sec(song.duration)}" repeatCount="indefinite"/><use href="#heart" fill="#ff4d78"/></g></g>`
+  return `<defs>${either}</defs>` + goods(song) + alone + friend + umbrella + heart
 }
 
 // ---------- another self ----------
 
 // Everybody's twin, seen as in a mirror: at «un altro me stesso», in its line
-// and in the finale, they step out of the musicians, hop on the beat beside
-// them, and go back in when it is over. `x` is where a twin plays (the
-// drummer's on the floor), `feet` and `u` are the musician's.
+// and in the refrain, they step out of the musicians, hop on the beat beside them,
+// and go back in when it is over: the second time in a hurry, as a bolt of Zeus
+// hits the column behind them. `x` is where a twin plays (the drummer's on the
+// floor), `feet` and `u` are the musician's.
 const TWINS = [
   { x: 356, feet: 168, u: 7, playing: `<path d="M-4.6 4v-4.7h5.2v4.7M-3.4 -0.6v4.6M-2 -0.6v4.6M-0.6 -0.6v4.6" stroke="#ffe9c0" stroke-width="0.4" fill="none"/>${blocks('#d9a562', [-4.8, 4, 5.6, 2.6])}` },
   { x: 804, feet: 168, u: 7, playing: `<circle cx="4" cy="6.2" r="2.3" fill="#fff4dc" stroke="#d9a562" stroke-width="0.5"/>` },
@@ -200,9 +203,7 @@ const TWINS = [
 const STEP = 80
 
 // The singer's sings the refrain with him: the same words twice.
-function twinsMouth(song: Song) {
-  const line = song.lines[4]
-  if (!line) return ''
+function twinsMouth(line: Line) {
   const span = (line.end - line.start) / 2
   const sung = line.syls.filter(({ start }) => start < line.start + span - 0.01).flatMap(syl => [[syl.start, 1.3 * syl.open], [syl.end - 0.06, 0]] as const)
   return (
@@ -212,15 +213,17 @@ function twinsMouth(song: Song) {
 }
 
 function twins(song: Song) {
-  const [first, again] = [wordAt(song, 'altro me', 0), wordAt(song, 'altro me', 1)]
-  if (first === undefined || again === undefined) return ''
-  const times = [first, first + 0.7, song.bloomAt - 0.6, song.bloomAt, again, again + 0.7, song.outroAt, song.outroAt + 0.6]
-  const span = song.outroAt + 0.6 - first
+  const [first, again, refrain] = [wordAt(song, 'altro me', 0), wordAt(song, 'altro me', 1), song.lines[4]]
+  if (first === undefined || again === undefined || refrain === undefined) return ''
+  const struck = refrain.end
+  const times = [first, first + 0.7, song.bloomAt - 0.6, song.bloomAt, again, again + 0.7, struck + 0.3, struck + 0.6]
+  const span = struck + 0.6 - first
   const outAndBack = (out: number) =>
     `values="${[0, out, out, 0, 0, out, out, 0].join(';')}" keyTimes="${times.map(t => +((t - first) / span).toFixed(3)).join(';')}" dur="${sec(span)}" begin="${sec(first)}"/>`
-  const all = [...TWINS, { x: 656, feet: 220, u: 10, playing: twinsMouth(song) }]
+  const all = [...TWINS, { x: 656, feet: 220, u: 10, playing: twinsMouth(refrain) }]
   return (
-    `<g opacity="0"><animate attributeName="opacity" ${outAndBack(1)}<animateTransform attributeName="transform" type="translate" ${outAndBack(STEP)}<g>${shift('0 0;0 -4', song.beat, first, song.outroAt)}` +
+    `<g opacity="0"><animate attributeName="opacity" ${outAndBack(1)}<animateTransform attributeName="transform" type="translate" ${outAndBack(STEP)}<g>${shift('0 0;0 -4', song.beat, first, struck)}` +
+    `<animateTransform attributeName="transform" type="translate" values="0 0;0 -22;0 0" dur="0.3s" begin="${sec(struck)}"/>` +
     all.map(({ x, feet, u, playing }) => `<g transform="translate(${x - STEP + 4 * u} ${feet - 8 * u}) scale(${-u} ${u})"><use href="#liceoTwin"/>${playing}</g>`).join('') +
     `</g></g>`
   )
@@ -250,33 +253,34 @@ function branches(song: Song) {
 
 // ---------- the two cups beside the singer ----------
 
-// A kylix, the wide drinking cup, black with a red band, its handle at the right.
+// A kylix, the wide drinking cup, of red clay with a black band and full of wine,
+// its handle at the right, its foot 42 under its rim.
 const KYLIX =
-  `<path d="M -26 0 Q 0 22 26 0 Z" fill="#1f1a18"/><rect x="-26" y="-3" width="52" height="4" rx="2" fill="#1f1a18"/>` +
-  `<path d="M -18 6 Q 0 14 18 6" stroke="#c4603a" stroke-width="2.4" fill="none"/>` +
-  `<rect x="-3" y="12" width="6" height="12" fill="#1f1a18"/><rect x="-12" y="24" width="24" height="4" rx="2" fill="#1f1a18"/>` +
-  `<path d="M 26 2 q 9 2 6 9" stroke="#1f1a18" stroke-width="3" fill="none"/>`
+  `<path d="M39 3q14 3 9 14" stroke="#d9713f" stroke-width="5" fill="none"/><path d="M-39 0Q0 34 39 0zM-5 14h10v22h-10zM-18 36h36v6h-36z" fill="#d9713f"/>` +
+  `<path d="M-26 9Q0 21 26 9" stroke="#2a1712" stroke-width="4" fill="none"/><ellipse rx="38" ry="5" fill="#8e2048" stroke="#f0a070" stroke-width="3"/>`
 
 function cups(song: Song) {
   const table =
     `<ellipse cx="300" cy="545" rx="110" ry="6" fill="#000" opacity="0.3"/>` +
     `<rect x="190" y="470" width="220" height="14" rx="3" fill="#e2dccd"/>` +
     `<rect x="214" y="484" width="18" height="61" fill="#d4cdbd"/><rect x="368" y="484" width="18" height="61" fill="#d4cdbd"/>`
-  // They lean in and touch at the bloom and twice in the finale, then sit back.
-  const toast =
-    `<animateTransform attributeName="transform" type="rotate" values="0;-28;-28;0" keyTimes="0;0.3;0.6;1" dur="1.6s" begin="${[song.bloomAt, song.finaleAt, song.finaleAt + 6].map(sec).join(';')}"/>`
-  const cup = `<g id="liceoCup">${toast}${KYLIX}</g>`
+  // They lean in and touch at the bloom, as the finale strikes and once more when
+  // all is quiet again, then sit back.
+  const toasts = [song.bloomAt, song.finaleAt, song.outroAt + 6.2]
+  const lean = (type: string, there: string) =>
+    `<animateTransform attributeName="transform" type="${type}" values="0;${there};${there};0" keyTimes="0;0.3;0.6;1" dur="1.6s" begin="${toasts.map(sec).join(';')}"/>`
+  const cup = `<g id="liceoCup"><g>${lean('translate', '-11 -26')}<g>${lean('rotate', '-22')}${KYLIX}</g></g></g>`
   const r = random(131)
   let sparkles = ''
   for (let i = 0; i < 6; i++) {
-    const t = [song.bloomAt, song.finaleAt, song.finaleAt + 6][i % 3] ?? song.finaleAt
+    const t = toasts[i % 3] ?? song.finaleAt
     sparkles += `<g transform="translate(${n1(300 + (r() - 0.5) * 70)} ${n1(400 + (r() - 0.5) * 50)})"><use href="#sparkle" fill="#fff3b0" transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1.6;0" dur="0.9s" begin="${sec(t + 0.5)}"/></use></g>`
   }
   const glow =
     `<circle cx="300" cy="420" r="120" fill="url(#liceoGlow)" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.6" begin="${sec(song.finaleAt)}" dur="1.5s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="0.45;0.8;0.45" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
-  return `${glow}${table}<g transform="translate(338 442)">${cup}</g><use href="#liceoCup" transform="translate(262 442) scale(-1 1)"/>${sparkles}`
+    `<animate attributeName="opacity" values="0.6;0.85;0.6" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" repeatCount="8"/></circle>`
+  return `${glow}${table}<g transform="translate(347 428)">${cup}</g><use href="#liceoCup" transform="translate(253 428) scale(-1 1)"/>${sparkles}`
 }
 
 // ---------- a little friend for the singer's hand ----------

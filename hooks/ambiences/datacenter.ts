@@ -1,24 +1,22 @@
 import { chaosAt } from '../chaos'
 import type { Ambience, At } from '../draw'
-import { box, dropLights, extra, GOLD, HEIGHT, lineAt, n1, random, sec, shift, WIDTH, wordAt } from '../draw'
+import { beatOf, box, dropLights, extra, GOLD, HEIGHT, lap, lineAt, n1, random, sec, shift, WIDTH, wordAt } from '../draw'
 import type { Song } from '../song'
 import { partsOf } from '../song'
 
 // The data-center ambience, for the HANA album: a server room at night, racks
 // along the walls with their lights blinking, cable trays above, a raised floor
 // of tiles; blue and teal light, a teal sign; the Claudes in operator headsets,
-// playing the band's own instruments. The racks light up all together when the
-// words switch HANA on, and turn into an equalizer in the drops; in the verses
-// an operator goes by with a trolley; and when the night is over the racks in
-// the middle roll apart: the wall is a morning sky, and the sun comes up
+// playing the band's own instruments. The racks light up one after the other when
+// the words switch HANA on, and turn into an equalizer in the drops; in the first
+// verse an operator goes by with a trolley; and when the night is over the racks
+// in the middle roll apart: the wall is a morning sky, and the sun comes up
 // between them, behind the singer.
 
-const RACK_W = 56
 const TEAL = '#2ee6c0'
 
-// One piece for each of a rack's servers from one to another, a path long.
-const servers = (from: number, to: number, piece: (y: number) => string) =>
-  Array.from({ length: to - from }, (_, k) => piece(6 + 9 * (from + k))).join('')
+// The lit fronts of a rack's servers, from one to another.
+const fronts = (from: number, to: number) => Array.from({ length: to - from }, (_, k) => `M4 ${9.5 + 9 * (from + k)}H52`).join('')
 
 const DEFS = `<defs>
 <linearGradient id="datacenterWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0c1220"/><stop offset="1" stop-color="#16213a"/></linearGradient>
@@ -30,20 +28,31 @@ const DEFS = `<defs>
 <radialGradient id="datacenterSun"><stop offset="0.5" stop-color="#ffe9a8" stop-opacity="0.9"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
 <linearGradient id="datacenterAlarm"><stop offset="0" stop-color="#ff4d4d" stop-opacity="0.75"/><stop offset="1" stop-color="#ff4d4d" stop-opacity="0"/></linearGradient>
 <linearGradient id="datacenterCoolant" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3fd9c6"/><stop offset="1" stop-color="#0f7f92"/></linearGradient>
-<g id="datacenterFrame"><rect width="${RACK_W}" height="112" rx="2" fill="#111a2b" stroke="#2a3850" stroke-width="2"/><path d="${servers(0, 11, y => `M4 ${y}h48v7h-48z`)}" fill="#1c2638"/><path d="${servers(0, 11, y => `M6 ${y + 2}h20v1h-20z`)}" fill="#2c3a52"/></g>
-<g id="datacenterBars" stroke-width="7" stroke-dasharray="10.5 2"><path d="${servers(0, 2, y => `M4 ${y + 3.5}H52`)}" stroke="#ff6f91"/><path d="${servers(2, 5, y => `M4 ${y + 3.5}H52`)}" stroke="${GOLD}"/><path d="${servers(5, 11, y => `M4 ${y + 3.5}H52`)}" stroke="${TEAL}"/></g>
+<g id="datacenterFrame"><rect width="56" height="112" rx="2" fill="#111a2b" stroke="#2a3850" stroke-width="2"/><path d="M28 6V105" stroke="#1c2638" stroke-width="48" stroke-dasharray="7 2"/><path d="M16 8V105" stroke="#2c3a52" stroke-width="20" stroke-dasharray="1 8"/></g>
+<g id="datacenterBars" stroke-width="7" stroke-dasharray="10.5 2"><path d="${fronts(0, 2)}" stroke="#ff6f91"/><path d="${fronts(2, 5)}" stroke="${GOLD}"/><path d="${fronts(5, 11)}" stroke="${TEAL}"/></g>
 <path id="datacenterWave" d="M-140 0q35 -10 70 0${'t70 0'.repeat(19)}V100H-140Z"/>
 <path id="datacenterFoam" d="M-50 8C-60 -2 -44 -10 -38 -5C-34 -16 -18 -14 -14 -7C-8 -18 10 -17 13 -8C20 -16 36 -13 36 -5C46 -9 58 0 50 8Z" fill="#effffb"/>
 <g id="datacenterRing" fill="none" stroke-width="13"><path d="M-46 -2A46 13 0 0 0 46 -2" stroke="#fff" stroke-linecap="round"/><path d="M-46 -2A46 13 0 0 0 46 -2" stroke="#e5484d" stroke-dasharray="17 17"/></g>
 <g id="datacenterBubble"><circle r="9" fill="#9ff5e4" fill-opacity="0.2" stroke="#d9fff4" stroke-width="1.6"/><path d="M-5 -2A6 6 0 0 1 -1 -5.5" stroke="#fff" stroke-width="2" fill="none"/></g>
 </defs>`
 
+// Rows of pixels, `u` wide each, one path for each color, a run of them at a time.
+function pixels(rows: readonly string[], colors: Readonly<Record<string, string>>, u: number) {
+  return Object.entries(colors)
+    .map(([c, fill]) => {
+      const runs = rows.flatMap((row, y) => [...row.matchAll(new RegExp(`${c}+`, 'g'))].map(m => `M${m.index * u} ${y * u}h${m[0].length * u}v${u}h-${m[0].length * u}z`))
+      return `<path d="${runs.join('')}" fill="${fill}"/>`
+    })
+    .join('')
+}
+
+const HEART = ['.HH.HH.', 'HHHHHHH', 'HHHHHHH', '.HHHHH.', '..HHH..', '...H...']
+
 // Where the racks stand along the wall, clear of the window and the heart, and
 // how far each rolls aside for the sun.
 const RACKS = [130, 330, 470, 610, 760]
 const ASIDE = [0, 0, -74, 80, 0]
 
-const beatOf = (song: Song) => song.pulse ?? song.beat
 
 // When the night is over: at the line that sings of the dawn, or in the outro.
 const dawnAt = (song: Song) => lineAt(song, 'alba') ?? song.outroAt
@@ -73,7 +82,7 @@ function rack(song: Song, id: string, side: 1 | -1, at: At, r: () => number) {
   const groups = [TEAL, TEAL, TEAL, GOLD, '#4f8dff'].map(color => ({ color, lights: '' }))
   for (let k = 0; k < 33; k++) {
     const group = groups[r() < 0.7 ? Math.floor(r() * 3) : r() < 0.5 ? 3 : 4]
-    if (group) group.lights += `M${38 + (k % 3) * 5} ${8.5 + 9 * Math.floor(k / 3)}h2v2h-2z`
+    if (group) group.lights += `M${37 + (k % 3) * 5} ${8 + 9 * Math.floor(k / 3)}h3v3h-3z`
   }
   const lights = groups
     .map(g => `<path d="${g.lights}" fill="${g.color}"><animate attributeName="opacity" values="1;0.2;1" dur="${n1(0.7 + r() * 1.6)}s" repeatCount="indefinite"/></path>`)
@@ -85,16 +94,11 @@ function rack(song: Song, id: string, side: 1 | -1, at: At, r: () => number) {
     const low = (k: number) => Math.min(89, (tops[k % 4] ?? 0) + 36)
     covers +=
       `<rect x="${3.5 + i * 12.5}" y="6" width="12.5" height="98" fill="#111a2b" opacity="0.9">` +
-      `<animate attributeName="height" values="${low(3)};${tops.map((top, k) => `${top};${low(k)}`).join(';')}" keyTimes="0;.05;.25;.3;.5;.55;.75;.8;1" dur="${sec(4 * beat)}" begin="${on}" end="${off}" repeatCount="indefinite"/></rect>`
+      `<animate attributeName="height" values="${low(3)};${tops.map((top, k) => `${top};${low(k)}`).join(';')}" keyTimes="0;.05;.25;.3;.5;.55;.75;.8;1" dur="${lap(4 * beat)}" begin="${on}" end="${off}" repeatCount="indefinite"/></rect>`
   }
   const bars =
     `<g opacity="0"><animate attributeName="opacity" to="1" begin="${on}" dur="0.5s" fill="freeze"/><animate attributeName="opacity" to="0" begin="${off}" dur="0.6s" fill="freeze"/>` +
     `<use href="#datacenterBars"/>${covers}</g>`
-  const start = onAt(song)
-  const lit =
-    start === undefined
-      ? ''
-      : `<g opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.2;.55;1" begin="${sec(start)}" dur="2.4s"/>${box(3, 5, 50, 100, '#111a2b')}<use href="#datacenterBars"/></g>`
   const shown = (from: number, dur: number, content: string) =>
     `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${at(from)}" dur="${sec(dur)}"/>${content}</g>`
   let chest = ''
@@ -106,7 +110,19 @@ function rack(song: Song, id: string, side: 1 | -1, at: At, r: () => number) {
     box(3, 5, 50, 100, '#0b1220') + chest + box(9, 13, 15, 17, '#fff') + box(32, 13, 15, 17, '#fff') +
     `<g>${shift('0 0;5 0', 2 * beat, 0, song.duration)}${box(11, 18, 8, 9, '#000')}${box(34, 18, 8, 9, '#000')}</g>` + box(20, 36, 16, 7, '#ff6f91')
   const tick = box(3, 5, 50, 100, '#0b2a1c') + `<path d="M12 57l12 14l21 -33" stroke="#4ade80" stroke-width="9" fill="none"/>`
-  return `<g id="${id}">${dance(song, at, side, `<use href="#datacenterFrame"/>${lights}${lit}${bars}${shown(0, 7.8, face)}${shown(7.8, 2.1, tick)}`)}</g>`
+  return `<g id="${id}">${dance(song, at, side, `<use href="#datacenterFrame"/>${lights}${bars}${shown(0, 7.8, face)}${shown(7.8, 2.1, tick)}`)}</g>`
+}
+
+// The words that switch HANA on: the light runs along the racks from the left,
+// stays a moment and runs off. It is on the wall, so it is out while they dance.
+function wave(song: Song, at: At) {
+  const on = onAt(song)
+  if (on === undefined) return ''
+  return (
+    `<clipPath id="datacenterWaveClip"><rect y="38" width="${WIDTH}" height="112" transform="translate(${-WIDTH})"><animateTransform attributeName="transform" type="translate" values="${-WIDTH};0;0;${WIDTH}" keyTimes="0;.35;.65;1" begin="${sec(on)}" dur="3s"/></rect></clipPath>` +
+    `<g clip-path="url(#datacenterWaveClip)"><set attributeName="visibility" to="hidden" begin="${at(0)}" dur="9.9s"/><path d="${RACKS.map(x => `M${x + 3} 43h50v100h-50z`).join('')}" fill="#111a2b"/>` +
+    `${RACKS.map(x => `<use href="#datacenterBars" x="${x}" y="38"/>`).join('')}</g>`
+  )
 }
 
 // The morning: a sky over the whole wall, the city against it, and the sun
@@ -130,18 +146,19 @@ function morning(song: Song) {
 }
 
 // An operator going by along the wall, behind the band, with a trolley of
-// boxes: in the middle of the first verse, early in the others. Its feet are
-// where the wall meets the floor, so the riser hides them.
+// boxes, from the middle of the first verse. Its feet are where the wall meets
+// the floor, so the riser hides them.
 function operator(song: Song) {
-  const passes = partsOf(song, 'verse').map((v, i) => v.start + (v.end - v.start) / (i ? 4 : 2))
-  const begin = passes.map(sec).join(';')
+  const [verse] = partsOf(song, 'verse')
+  if (!verse) return ''
+  const from = (verse.start + verse.end) / 2
   const wheel = (x: number) => `<circle cx="${x}" cy="-4" r="4" fill="#dfe7f5"/><circle cx="${x}" cy="-4" r="1.5" fill="#1c2638"/>`
   const boxes = box(28, -20, 38, 12, '#4f8dff') + box(31, -32, 30, 12, '#2ec4a0') + box(36, -42, 18, 10, GOLD) + box(43, -20, 6, 12, '#fff') + box(43, -32, 6, 12, '#fff')
   return (
-    `<g transform="translate(-100 150)"><animateTransform attributeName="transform" type="translate" values="-100 150;1140 150" dur="11s" begin="${begin}"/>` +
+    `<g transform="translate(-100 150)"><animateTransform attributeName="transform" type="translate" values="-100 150;1140 150" dur="11s" begin="${sec(from)}"/>` +
     box(17, -25, 7, 2.5, '#8a97ad') + box(22, -25, 2.5, 20, '#8a97ad') + box(22, -8, 48, 3.5, '#8a97ad') + wheel(29) + wheel(63) +
-    `<g>${shift('0 0;0 -1.5', 0.5, passes[0] ?? 0, song.outroAt)}${boxes}</g>` +
-    extra({ x: 0, feet: 0, u: 4, walk: { step: 0.25, begin, end: passes.map(t => sec(t + 11)).join(';') }, front: box(-0.4, -0.6, 8.8, 0.9, GOLD) + box(1, -1.7, 6, 1.2, GOLD) }) +
+    `<g>${shift('0 0;0 -1.5', 0.5, from, from + 11)}${boxes}</g>` +
+    extra({ x: 0, feet: 0, u: 4, walk: { step: 0.25, begin: sec(from), end: sec(from + 11) }, front: box(-0.4, -0.6, 8.8, 0.9, GOLD) + box(1, -1.7, 6, 1.2, GOLD) }) +
     `</g>`
   )
 }
@@ -162,46 +179,24 @@ function room(song: Song, wall: (r: () => number) => string) {
       `<use href="#datacenterCables"/><use href="#datacenterRack${i % 2 ? 'B' : 'A'}"/></g></g>`
     )
   }).join('')
-  const pixelHeart = [
-    [1, 0], [2, 0], [4, 0], [5, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1],
-    [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3],
-    [2, 4], [3, 4], [4, 4], [3, 5],
-  ]
-    .map(([x, y]) => `M${52 + (x ?? 0) * 5} ${34 + (y ?? 0) * 5}h5v5h-5z`)
-    .join('')
-  // The raised floor: tiles, some of them perforated.
-  let tiles = ''
-  for (let x = 0; x < WIDTH; x += 60) tiles += `M${x} 150h.8v74h-.8z`
-  let holes = ''
-  for (let x = 30; x < WIDTH; x += 240) {
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) holes += `M${x + 12 + i * 9} ${160 + j * 8}h3v3h-3z`
-  }
   return (
     `<defs>${rack(song, 'datacenterRackA', 1, at, r)}${rack(song, 'datacenterRackB', -1, at, r)}${cables}</defs>` +
     `<rect width="${WIDTH}" height="150" fill="url(#datacenterWall)"/>${morning(song)}` +
     `<rect y="14" width="${WIDTH}" height="8" fill="#1a2438"/><rect y="21" width="${WIDTH}" height="1.5" fill="#2a3850"/>` +
-    racks +
+    racks + wave(song, at) +
     `\n<g transform="translate(${WIDTH - 720} 0)">${window}</g>\n` +
     `<text x="16" y="12" font-family="Menlo, 'SF Mono', monospace" font-weight="700" font-size="11" letter-spacing="1.5" fill="#bff7ea" filter="url(#neon)">M2V-MDO</text>` +
-    `<rect x="44" y="26" width="51" height="46" fill="#111a2b" stroke="#2a3850" stroke-width="3"/><path d="${pixelHeart}" fill="#d81b4f"/>` +
+    `<rect x="44" y="26" width="51" height="46" fill="#111a2b" stroke="#2a3850" stroke-width="3"/><g transform="translate(52 34)">${pixels(HEART, { H: '#d81b4f' }, 5)}</g>` +
     `<rect y="150" width="${WIDTH}" height="${HEIGHT - 150}" fill="url(#datacenterFloor)"/>` +
-    `<path d="${tiles}M0 186h${WIDTH}v.8h-${WIDTH}z" fill="#4f8dff" opacity="0.18"/><path d="${holes}" opacity="0.3"/><rect y="150" width="${WIDTH}" height="2" fill="${TEAL}" opacity="0.6"/>` +
+    // The raised floor: tiles, some of them perforated.
+    `<g stroke="#4f8dff" opacity="0.18"><path d="M0 187H${WIDTH}" stroke-width="74" stroke-dasharray=".8 59.2"/><path d="M0 186.4H${WIDTH}" stroke-width=".8"/></g>` +
+    `<path d="M42 161.5H${WIDTH}M42 169.5H${WIDTH}M42 177.5H${WIDTH}" stroke="#000" stroke-width="3" stroke-dasharray="3 6 3 6 3 6 3 210" opacity="0.3"/><rect y="150" width="${WIDTH}" height="2" fill="${TEAL}" opacity="0.6"/>` +
     `<rect y="150" width="${WIDTH}" height="74" fill="url(#datacenterShine)" opacity="0"><animate attributeName="opacity" to="1" begin="${sec(dawnAt(song))}" dur="5s" fill="freeze"/></rect>` +
     operator(song)
   )
 }
 
 // ---------- the chaos: a rack catches fire, and the coolant floods the room ----------
-
-// Rows of pixels, `u` wide each, one path for each color, a run of them at a time.
-function pixels(rows: readonly string[], colors: Readonly<Record<string, string>>, u: number) {
-  return Object.entries(colors)
-    .map(([c, fill]) => {
-      const runs = rows.flatMap((row, y) => [...row.matchAll(new RegExp(`${c}+`, 'g'))].map(m => `M${m.index * u} ${y * u}h${m[0].length * u}v${u}h-${m[0].length * u}z`))
-      return `<path d="${runs.join('')}" fill="${fill}"/>`
-    })
-    .join('')
-}
 
 const FLAMES = ['.....R.....', '..R..RR..R.', '..RR.ROR.R.', '.RROROORRR.', '.ROOROYORR.', '.ROYOYYOOR.', '..OYYYYYO..']
 const DUCK = ['....YYY..', '....YKYOO', 'Y...YYYO.', 'YYYYYYY..', 'YYYWWYY..', '.YYYYY...']
@@ -239,14 +234,14 @@ function chaos(song: Song, at: At) {
   const ring = (x: number, y: number, size: number, from: number) =>
     `<g transform="translate(${x} ${y})"><g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;${n1(size * 1.2)};${size};${size};0" keyTimes="0;.05;.08;.96;1" begin="${at(from)}" dur="6s"/>` +
     `<g><animateTransform attributeName="transform" type="rotate" values="-5;5;-5" begin="${at(from)}" dur="1.5s" repeatCount="4"/><use href="#datacenterRing"/></g></g></g>`
-  // The big wave that brings it, lower as it goes by the singer's face, and a
-  // rubber duck on its crest that stays behind to float.
+  // The big wave that brings it and a rubber duck on its crest, which stays behind
+  // to float; both go by the singer below his face.
   const crest =
     `<g transform="translate(-270 226)"><animateTransform attributeName="transform" type="translate" values="-270 226;240 226;350 254;450 254;560 226;1130 226" keyTimes="0;.36;.44;.51;.59;1" begin="${at(0.7)}" dur="2.4s"/>` +
     `<path d="M0 0C60 0 90 -30 120 -60C140 -80 178 -82 192 -60C198 -48 190 -40 182 -44C176 -54 160 -50 160 -36C160 -16 184 0 220 0Z" fill="url(#datacenterCoolant)"/>` +
     `<path d="M62 -14C90 -26 105 -46 120 -60C140 -80 178 -82 192 -60" stroke="#effffb" stroke-width="8" stroke-linecap="round" fill="none"/></g>`
   const duck =
-    `<g transform="translate(-160 170)"><animateTransform attributeName="transform" type="translate" values="-160 130;300 122;660 172;690 172;730 172;730 270" keyTimes="0;.1;.22;.5;.86;1" begin="${at(0.7)}" dur="8s"/>` +
+    `<g transform="translate(-160 170)"><animateTransform attributeName="transform" type="translate" values="-160 130;300 122;420 184;600 184;660 172;690 172;730 172;730 270" keyTimes="0;.1;.14;.19;.22;.5;.86;1" begin="${at(0.7)}" dur="8s"/>` +
     `<g><animateTransform attributeName="transform" type="rotate" values="-9 22 30;9 22 30;-9 22 30" begin="${at(0.7)}" dur="1.6s" repeatCount="5"/><g shape-rendering="crispEdges">${pixels(DUCK, { Y: '#ffd93d', O: '#ff8c42', K: '#1a1410', W: '#f2b705' }, 5)}</g></g></g>`
   let bubbles = ''
   ;[[70, 1.5], [170, 0.9], [330, 1.2], [455, 0.8], [625, 1.4], [800, 1], [925, 1.5], [1030, 0.9]].forEach(([x = 0, size = 1], i) => {
@@ -254,12 +249,12 @@ function chaos(song: Song, at: At) {
   })
   // The fireman: he comes in on a dinghy as the water rises, puts the fire out
   // over the keyboardist's head, holds up the good news and, on dry land again,
-  // trots off with the dinghy round his waist. He stays farther back than the
-  // red button, which stands in front of everything there.
+  // trots off with the dinghy round his waist. He stops behind the red button,
+  // where the camera has him whole even as it comes closest in a verse.
   const jet = (width: number, gap: number, dur: number) =>
-    `<path d="M-43 -35C-72 -150 -154 -186 -210 -142" stroke="#fff" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="0 ${gap}" fill="none"><animate attributeName="stroke-dashoffset" values="${gap};0" begin="${at(2.8)}" dur="${sec(dur)}" repeatCount="${Math.ceil(3.2 / dur)}"/></path>`
+    `<path d="M-43 -35C-66 -150 -138 -186 -188 -142" stroke="#fff" stroke-width="${width}" stroke-linecap="round" stroke-dasharray="0 ${gap}" fill="none"><animate attributeName="stroke-dashoffset" values="${gap};0" begin="${at(2.8)}" dur="${sec(dur)}" repeatCount="${Math.ceil(3.2 / dur)}"/></path>`
   const fireman =
-    `<g transform="translate(1160 230)"><animateTransform attributeName="transform" type="translate" values="1160 230;998 178;998 178;1160 178" keyTimes="0;.12;.9;1" begin="${at(1.7)}" dur="8.2s"/>` +
+    `<g transform="translate(1160 230)"><animateTransform attributeName="transform" type="translate" values="1160 230;976 178;976 178;1160 178" keyTimes="0;.12;.9;1" begin="${at(1.7)}" dur="8.2s"/>` +
     during(2.8, 3.2, jet(9, 7, 0.2) + jet(18, 34, 0.6), 0.95) +
     `<g><animateTransform attributeName="transform" type="rotate" values="-3;3;-3" begin="${at(1.7)}" dur="1.5s" repeatCount="4"/>` +
     extra({
@@ -267,7 +262,7 @@ function chaos(song: Song, at: At) {
       front: box(-0.5, -0.5, 9, 1, '#e5484d') + box(1, -1.8, 6, 1.4, '#e5484d') + box(3.2, -1.6, 1.6, 1.6, GOLD) + box(-3.4, 1.4, 2.4, 4.6, '#e5484d') + box(-3.4, 2.6, 2.4, 1, '#fff') + box(-3, 0.5, 1.6, 0.9, '#1a1410') + box(-5.4, 0.7, 2.6, 0.8, '#1a1410'),
     }) +
     `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -18;0 -18" keyTimes="0;.3;1" begin="${at(8.6)}" dur="1.4s"/><path d="M-54 -20Q-34 -9 -6 -9H46L38 9Q36 12 30 12H-28Q-42 8 -54 -20Z" fill="#4666e5"/><path d="M-42 -2H42" stroke="#fff" stroke-width="3"/></g></g>` +
-    `<g transform="translate(-36 -50)"><g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1.15;1;1;0" keyTimes="0;.12;.2;.9;1" begin="${at(7.4)}" dur="2.4s"/>${box(-2, -8, 4, 22, '#8a97ad')}<rect x="-52" y="-36" width="104" height="30" rx="4" fill="#12381f" stroke="#4ade80" stroke-width="2.5"/>` +
+    `<g transform="translate(-22 -50)"><g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1.15;1;1;0" keyTimes="0;.12;.2;.9;1" begin="${at(7.4)}" dur="2.4s"/>${box(-2, -8, 4, 22, '#8a97ad')}<rect x="-52" y="-36" width="104" height="30" rx="4" fill="#12381f" stroke="#4ade80" stroke-width="2.5"/>` +
     `<text y="-15" text-anchor="middle" font-family="Menlo, 'SF Mono', monospace" font-weight="700" font-size="18" fill="#b9ffd0">TUTTO OK</text></g></g></g>`
   return {
     sign: 'ALLARME!',

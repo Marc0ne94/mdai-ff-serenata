@@ -1,5 +1,5 @@
 import type { Scenery } from '../draw'
-import { dropLights, FONT, GOLD, lineAt, n1, ORANGE, random, sec, wordAt } from '../draw'
+import { dropLights, FONT, GOLD, lap, lineAt, MONO, move, n1, ORANGE, random, sec, STAY, wordAt } from '../draw'
 import type { Song } from '../song'
 import { partsOf } from '../song'
 
@@ -20,14 +20,14 @@ import { partsOf } from '../song'
 // pointer selects the players: «posso usare tutto il mio PC». Between the drops
 // the PC's fan sings and screams on the wall and blows the notes away, windows
 // open all over, and the other me says hello from the screen and plays the
-// solo. In the last drop a red bar fills up to 100% along the top.
+// solo. When the music stops the PC, used whole, gives up: a blue screen, a puff
+// of smoke, its cores flat.
 
 const DEFS = `<defs>
 <clipPath id="scrivaniaWall"><rect x="610" y="20" width="88" height="78"/></clipPath>
 <radialGradient id="scrivaniaGlow"><stop offset="0" stop-color="#5ab4ff" stop-opacity="0.55"/><stop offset="1" stop-color="#5ab4ff" stop-opacity="0"/></radialGradient>
 </defs>`
 
-const MONO = "Menlo, 'SF Mono', monospace"
 const RED = '#ff4f5e'
 
 // ---------- the PC's cores on the wall ----------
@@ -37,22 +37,24 @@ function cores(song: Song) {
   const r = random(173)
   const lit = dropLights(song)
   const shown = `<set attributeName="visibility" to="visible" begin="${lit.on}" end="${lit.off}"/>`
+  // The last drop is more than they can take: flat for good.
+  const dead = sec(song.outroAt + 1)
   let bars = ''
   for (let k = 0; k < CORES; k++) {
     // Restless and low, each its own way; drawn upside down, they grow from the line they stand on.
     const heights = Array.from({ length: 5 }, () => 6 + Math.round(r() * 18))
     bars +=
       `<rect x="${n1(614 + k * 10.5)}" width="8" height="${heights[0]}">` +
-      `<animate attributeName="height" values="${heights.join(';')}" dur="${n1(1.6 + r())}s" calcMode="discrete" repeatCount="indefinite"/></rect>`
+      `<animate attributeName="height" values="${heights.join(';')}" dur="${n1(1.6 + r())}s" end="${dead}" calcMode="discrete" repeatCount="indefinite"/></rect>`
   }
   // Full and red in the drops.
   const full = Array.from({ length: CORES }, (_, k) => `M${614 + k * 10.5} 36h8v56h-8z`).join('')
   return (
     `<rect x="606" y="16" width="96" height="86" fill="#2a2d36"/>` +
     `<g clip-path="url(#scrivaniaWall)"><rect x="610" y="20" width="88" height="78" fill="#0b1020"/>` +
-    `<text x="614" y="31" font-family="${MONO}" font-weight="700" font-size="8" fill="#7fd4ff">CPU</text>` +
-    `<text x="694" y="31" text-anchor="end" font-family="${MONO}" font-weight="700" font-size="8" fill="${RED}" visibility="hidden">100%${shown}</text>` +
-    `<g transform="translate(0 92)scale(1 -1)" fill="#4fd8a0">${bars}</g><path d="${full}" fill="${RED}" visibility="hidden">${shown}</path></g>`
+    `<g font-family="${MONO}" font-weight="700" font-size="12.5"><text x="614" y="32.5" fill="#7fd4ff">CPU</text>` +
+    `<text x="694" y="32.5" text-anchor="end" fill="${RED}" visibility="hidden">100%${shown}</text></g>` +
+    `<g transform="translate(0 92)scale(1 -1)" fill="#4fd8a0"><g>${move('scale', '1 1;1 .06', 0.5, dead, STAY)}${bars}</g></g><path d="${full}" fill="${RED}" visibility="hidden">${shown}</path></g>`
   )
 }
 
@@ -77,6 +79,9 @@ function shownAt(song: Song) {
   return [words[0] ?? song.finaleAt, words[1] ?? song.finaleAt + 2 * song.beat, Math.max(last, (words[1] ?? 0) + song.beat)]
 }
 
+// When the PC has been used whole, and gives up: with the last beat of the last drop.
+const crashAt = (song: Song) => song.outroAt + 0.1
+
 // The desk itself, drawn once: every smaller one is the same.
 function desk(song: Song) {
   const lit = dropLights(song)
@@ -85,7 +90,7 @@ function desk(song: Song) {
   const screen =
     `<rect x="200" y="290" width="200" height="120" rx="6" fill="#1b1e26"/>` +
     `<rect x="${SCREEN.x}" y="${SCREEN.y}" width="${SCREEN.w}" height="${SCREEN.h}" fill="#0b1020">` +
-    `<animate attributeName="fill" values="#24407a;#0b1020" dur="${sec(song.beat)}" begin="${lit.on}" end="${lit.off}" calcMode="discrete" repeatCount="indefinite"/></rect>` +
+    `<animate attributeName="fill" values="#24407a;#0b1020" dur="${lap(song.beat)}" begin="${lit.on}" end="${lit.off}" calcMode="discrete" repeatCount="indefinite"/></rect>` +
     `<rect x="292" y="410" width="16" height="26" fill="#2a2d36"/><rect x="262" y="434" width="76" height="6" rx="2" fill="#2a2d36"/>`
   // The desk: its top, its legs, a drawer, a lamp.
   const table =
@@ -98,7 +103,10 @@ function desk(song: Song) {
   const pc =
     `<rect x="340" y="465" width="60" height="80" rx="3" fill="#23262e"/><circle cx="370" cy="500" r="16" fill="#15171c" stroke="#3a3f4a" stroke-width="2"/>` +
     `<circle cx="352" cy="476" r="3" fill="#4fd8a0"><set attributeName="fill" to="${RED}" begin="${lit.on}" end="${lit.off}"/></circle>`
-  return `<defs><g id="scrivaniaDesk">${table}${pc}${screen}</g></defs>`
+  const smoke =
+    `<g transform="translate(372 470)"><g fill="#b9aecb" opacity="0"><animate attributeName="opacity" values="0;.9;.7;0" dur="2.6s" begin="${sec(crashAt(song))}"/>` +
+    `${move('translate', '0 0;16 -190', 2.6, sec(crashAt(song)), STAY)}${move('scale', '.5;2.2', 2.6, sec(crashAt(song)), ' additive="sum"')}<path d="M-34 0a18 18 0 0 1 20-24 20 20 0 0 1 36 0 18 18 0 0 1 14 26q-34 18-70-2z"/></g></g>`
+  return `<defs><g id="scrivaniaDesk">${table}${pc}${screen}${smoke}</g></defs>`
 }
 
 // A desk with the next one inside its screen.
@@ -128,8 +136,6 @@ function scene(song: Song) {
 const path = (fill: string, d: string, extra = '') => `<path fill="${fill}" d="${d}"${extra}/>`
 const set = (attribute: string, to: string | number, begin: number, end?: number) =>
   `<set attributeName="${attribute}" to="${to}" begin="${sec(begin)}"${end === undefined ? '' : ` end="${sec(end)}"`}/>`
-const move = (type: string, values: string, dur: number, begin: string, extra = ' fill="freeze"') =>
-  `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${sec(dur)}" begin="${begin}"${extra}/>`
 const loop = (end: string, step = '') => ` end="${end}"${step} repeatCount="indefinite"`
 const STEP = ' calcMode="discrete"'
 const fade = (to: 0 | 1, begin: number, dur = 0.5) => `<animate attributeName="opacity" to="${to}" begin="${sec(begin)}" dur="${sec(dur)}" fill="freeze"/>`
@@ -170,7 +176,7 @@ function bigScreen(song: Song) {
   if (!first || !last || on === undefined || room === undefined || what === undefined || peek === undefined || again === undefined) return ''
   // It opens from a line, as an old screen does, and closes the same way.
   const power =
-    move('scale', '0 .02;1 .02;1 1', 0.7, `${sec(on)};${sec(again)}`) + move('scale', '1 1;1 .02;0 .02', 0.6, `${sec(first.end)};${sec(song.outroAt + 1)}`)
+    move('scale', '0 .02;1 .02;1 1', 0.7, `${sec(on)};${sec(again)}`, STAY) + move('scale', '1 1;1 .02;0 .02', 0.6, `${sec(first.end)};${sec(crashAt(song) + 2.8)}`, STAY)
   // Each room has the next one on its wall; from the second on they come with the first refrain.
   const level = (k: number): string => {
     const next = k < LEVELS ? `<g transform="translate(150 24)scale(${K})">${level(k + 1)}</g>` : ''
@@ -182,23 +188,24 @@ function bigScreen(song: Song) {
   const steps = [0, 0.25, 0.5, 0.75, 1].map(t => (K ** -t).toFixed(3)).join(';')
   const turn = 2 * song.bar
   const fall = move('scale', steps, turn, [first.start, again, last.start].map(sec).join(';'), loop([first.end, again + turn, song.outroAt].map(sec).join(';')))
-  // Before the room, the night; then a question, and a giant who comes up to look
-  // for the answer: left, right, and through a lens at the second «guarda bene».
+  // Before the room, the night; then a question, beside the singer's head, and a
+  // giant who comes up to look for the answer: left, right, and through the lens
+  // in his hand at the second «guarda bene».
   const night =
     `<g>${fade(0, room)}<rect ${BIG} fill="#0b1238"/><circle cx="222" cy="66" r="24" fill="#fdf3c4"/><circle cx="234" cy="59" r="20" fill="#0b1238"/>` +
     `${path('#fff', 'M300 48h3v3h-3zM352 84h3v3h-3zM604 78h3v3h-3zM640 112h3v3h-3zM690 44h3v3h-3zM180 116h3v3h-3zM480 82h3v3h-3z')}</g>`
-  const ask = `<text x="372" y="102" font-size="70" fill="${GOLD}" opacity="0">?${fade(1, what, 0.3)}${fade(0, peek, 0.3)}</text>`
+  const ask = `<text x="614" y="114" font-size="74" fill="${GOLD}" stroke="#0b1238" stroke-width="7" paint-order="stroke" opacity="0">?${fade(1, what, 0.3)}${fade(0, peek, 0.3)}</text>`
   const lens =
-    `<g transform="translate(-60 -156)"><g transform="scale(0)">${move('scale', '0;1.2;1', 0.4, sec(wordAt(song, 'guarda', 1) ?? peek))}<path d="M20 20l34 36" stroke="#8a5a3a" stroke-width="13"/>` +
+    `<g transform="translate(60 -156)"><g transform="scale(0)">${move('scale', '0;1.2;1', 0.4, sec(wordAt(song, 'guarda', 1) ?? peek), STAY)}<path d="M20 20l34 36" stroke="#8a5a3a" stroke-width="13"/>` +
     `<circle r="32" fill="#e9a17f" stroke="#c9d2e6" stroke-width="7"/>${path('#000', 'M-19-19h38v38h-38z')}${path('#fff', 'M-12-12h12v12h-12z')}</g></g>`
   const giant =
-    `<g transform="translate(408 238)"><g transform="translate(0 220)">${move('translate', '0 220;0 0;-36 0;-36 0;24 0;0 0;0 0;0 0;0 220', first.start + 0.2 - peek, sec(peek))}` +
+    `<g transform="translate(430 246)"><g transform="translate(0 220)">${move('translate', '0 220;0 0;-36 0;-36 0;24 0;0 0;0 0;0 0;0 220', first.start + 0.2 - peek, sec(peek), STAY)}` +
     `<use href="#scrivaniaMe" transform="scale(24)"/>${lens}</g></g>`
   const [x, y] = AIM.map(n1)
   return (
     `<g transform="translate(452 87)"><g transform="scale(0)">${power}<g transform="translate(-452 -87)"><path d="M145 19h615v131h-615z" fill="#0b0d14"/><g clip-path="url(#scrivaniaBig)">` +
     `<g transform="translate(${x} ${y})"><g>${fall}<g transform="translate(-${x} -${y})translate(150 24)scale(${K})">${level(1)}</g></g></g>` +
-    `${giant}${otherMe(song)}<rect ${BIG} fill="#0b1440" opacity=".22"/>${night}${inTheRoom(song)}${ask}${hello(song)}</g></g></g></g>`
+    `${giant}${otherMe(song)}<rect ${BIG} fill="#0b1440" opacity=".22"/>${night}${inTheRoom(song)}${ask}${hello(song)}${crash(song)}</g></g></g></g>`
   )
 }
 
@@ -208,7 +215,7 @@ function inTheRoom(song: Song) {
   if (!line) return ''
   const thing = (word: string, x: number, drawn: string) => {
     const at = wordAt(song, word)
-    return at === undefined ? '' : `<g transform="translate(${x} 124)"><g transform="scale(0)">${move('scale', '0;1.25;1', 0.35, sec(at))}${drawn}</g></g>`
+    return at === undefined ? '' : `<g transform="translate(${x} 124)"><g transform="scale(0)">${move('scale', '0;1.25;1', 0.35, sec(at), STAY)}${drawn}</g></g>`
   }
   return (
     `<g opacity="0">${fade(1, line.start - 0.3)}${fade(0, line.end)}<rect ${BIG} fill="#0b1238" opacity=".8"/>` +
@@ -230,10 +237,10 @@ function otherMe(song: Song) {
   const arm = `<g transform="translate(3.6 -5)"><g transform="rotate(62)">${move('rotate', '-52;-4;-52', 2 * song.beat, sec(up), loop(sec(solo.start)))}${skin('M-1-1h4v-.6h2.2v3.2h-2.2V1h-4z')}</g></g>`
   const bang = move('scale', '1 .84;1 1', 2 * song.beat, sec(solo.start), loop(sec(solo.end), STEP))
   const guitar =
-    `<g transform="translate(.4 -2.9)" visibility="hidden">${set('visibility', 'visible', solo.start, solo.end + 0.6)}<g>${move('rotate', '-68;-54;-68', song.beat, sec(solo.start), loop(sec(solo.end + 0.6)))}` +
+    `<g transform="translate(.8 -1.9)" visibility="hidden">${set('visibility', 'visible', solo.start, solo.end + 0.6)}<g>${move('rotate', '-74;-60;-74', song.beat, sec(solo.start), loop(sec(solo.end + 0.6)))}` +
     `${path('#ffe3b0', 'M-.4-6.6h.8v7h-.8z')}${path('#ff2f62', 'M0-1L-2.6 4.6-1 5.2 0 2.6 1 5.2 2.6 4.6zM-.8-8h1.6v1.6h-1.6z')}</g></g>`
   return (
-    `<g transform="translate(312 142)"><g transform="translate(0 140)">${move('translate', '0 140;0 -8;0 0', 0.7, sec(up))}${move('translate', '0 0;0 140', 0.6, sec(solo.end))}` +
+    `<g transform="translate(320 142)"><g transform="translate(0 140)">${move('translate', '0 140;0 -8;0 0', 0.7, sec(up), STAY)}${move('translate', '0 0;0 140', 0.6, sec(solo.end), STAY)}` +
     `<g transform="scale(13)"><g>${bang}${arm}${skin('M-4-8h8v8h-1v-2h-1v2h-1v-2h-2v2h-1v-2h-1v2h-1v-4h-2v-2h2z')}<use href="#scrivaniaFace"/>${path('#1a0f14', 'M-1.5-5h3v1.4h-3z')}${guitar}</g></g></g></g>`
   )
 }
@@ -244,12 +251,16 @@ function hello(song: Song) {
   const solo = partsOf(song, 'verse').at(-1)
   if (ciao === undefined || !solo) return ''
   return (
-    `<g transform="translate(257 62)"><g transform="scale(0)">${move('scale', '0;1.15;1', 0.4, sec(ciao))}${move('scale', '1;0', 0.3, sec(solo.start - 0.2))}` +
+    `<g transform="translate(264 62)"><g transform="scale(0)">${move('scale', '0;1.15;1', 0.4, sec(ciao), STAY)}${move('scale', '1;0', 0.3, sec(solo.start - 0.2), STAY)}` +
     `${path('#fff', 'M0 6L-14-4V-20q0-8-8-8h-68q-8 0-8 8v28q0 8 8 8h68q8 0 8-7z')}<text x="-56" y="4" font-size="30" fill="#1c2456">ciao!</text></g></g>`
   )
 }
 
-// ---------- the fan, the windows, the bar ----------
+// Used whole, it gives up as PCs do, beside the band that bows.
+const crash = (song: Song) =>
+  `<g visibility="hidden">${set('visibility', 'visible', crashAt(song))}<rect ${BIG} fill="#1748b0"/><g fill="#fff"><text x="196" y="112" font-size="88">:(</text><text x="334" y="78" font-size="28">PC esaurito</text></g></g>`
+
+// ---------- the fan, the windows, the pointer ----------
 
 // The PC's fan as large as the wall, a Claude at its hub: he sings with it, then
 // screams. Its blades are dark on dark: spinning fast, they never flash.
@@ -258,7 +269,7 @@ function fan(song: Song) {
   if (at === undefined || screams === undefined || end === undefined) return ''
   const blades = [72, 144, 216, 288].map(a => `<use href="#scrivaniaBlade" transform="rotate(${a})"/>`).join('')
   return (
-    `<g transform="translate(186 86)"><g transform="scale(0)">${move('scale', '0;1.1;1', 0.5, sec(at))}${move('scale', '1;1.2;1.12', 0.3, sec(screams))}${move('scale', '1.12;0', 0.4, sec(end))}` +
+    `<g transform="translate(186 86)"><g transform="scale(0)">${move('scale', '0;1.1;1', 0.5, sec(at), STAY)}${move('scale', '1;1.2;1.12', 0.3, sec(screams), STAY)}${move('scale', '1.12;0', 0.4, sec(end), STAY)}` +
     `<g>${move('translate', '-2 1;2 -2;-1 -1;2 2', 0.16, sec(screams), loop(sec(end), STEP))}<rect x="-62" y="-62" width="124" height="124" rx="10" fill="#343b4d" stroke="#59647f" stroke-width="3"/><circle r="58" fill="#171c2b"/>` +
     `<g fill="#41547c">${move('rotate', '0;360', 1.8, sec(at), loop(sec(screams)))}${move('rotate', '0;360', 0.45, sec(screams), loop(sec(end + 0.4)))}<path id="scrivaniaBlade" d="M0-8C22-14 32-38 14-54 2-58-10-55-16-48 2-38-2-22-10-4z"/>${blades}</g>` +
     `<g fill="none" stroke="#7f8cab" stroke-width="3"><circle r="40"/><circle r="58"/></g>${path(ORANGE, 'M-24-18h48v36h-48z')}${path('#000', 'M-18-12h6v6h-6zM12-12h6v6h-6z')}` +
@@ -266,29 +277,31 @@ function fan(song: Song) {
   )
 }
 
-// The wind of the scream, across the whole stage: it takes the notes with it.
+// The wind of the scream, across the whole stage, under the sign and over the
+// singer's head: it takes the notes with it.
 function wind(song: Song) {
   const screams = wordAt(song, 'urla')
   if (screams === undefined) return ''
   const blow = (values: string, dur: number, content: string) => `<g transform="translate(-700)">${move('translate', values, dur, sec(screams), '')}${content}</g>`
   const note = (x: number, y: number, tilt: number, glyph: string) => `<text transform="translate(${x} ${y})rotate(${tilt})">${glyph}</text>`
   return (
-    blow('240 0;1700 -10', 1.5, '<path d="M0 62h150M-90 88h120M60 112h170M-140 140h130M20 176h140M-420 50h150M-520 96h170M-380 126h130M-460 160h150" stroke="#cfe8ff" stroke-width="3" stroke-linecap="round" opacity=".6"/>') +
-    blow('240 0;700 -26;1200 -10', 1.4, `<g font-size="36" fill="${GOLD}">${note(0, 96, 14, '♫')}${note(90, 60, -18, '♪')}${note(170, 128, 24, '♪')}${note(250, 82, -10, '♫')}</g>`)
+    blow('240 0;1700 -10', 1.5, '<path d="M0 62h150M-90 88h120M60 112h170M-140 140h130M20 176h140M-420 74h150M-520 96h170M-380 126h130M-460 160h150" stroke="#cfe8ff" stroke-width="3" stroke-linecap="round" opacity=".6"/>') +
+    blow('240 0;700 -12;1200 -30', 1.4, `<g font-size="36" fill="${GOLD}">${note(0, 118, 14, '♫')}${note(90, 98, -18, '♪')}${note(170, 126, 24, '♪')}${note(250, 104, -10, '♫')}</g>`)
   )
 }
 
-// A hundred windows, or as many as the wall holds: a stack every half beat, and one more to say it.
+// A hundred windows, or as many as the wall holds, stack upon stack; by «aperte»
+// there is one more, to say it.
 const STACKS = [[106, 22], [646, 70], [312, 58], [792, 34], [200, 70], [540, 66], [222, 3], [846, 72], [424, 64]] as const
 function windows(song: Song) {
-  const [at, close] = [wordAt(song, 'finestre'), lineAt(song, 'un altro schermo')]
-  if (at === undefined || close === undefined) return ''
+  const [at, full, close] = [lineAt(song, 'finestre'), wordAt(song, 'aperte'), lineAt(song, 'un altro schermo')]
+  if (at === undefined || full === undefined || close === undefined) return ''
   const shown = (t: number) => `visibility="hidden">${set('visibility', 'visible', t)}`
   return (
     `<defs><g id="scrivaniaWindow"><path d="M0 0h92v58H0z" fill="#c3d2ea" stroke="#16223f" stroke-width="2"/>${path('#2f6fd0', 'M1 1h90v13H1z')}${path(RED, 'M76 3h11v9H76z')}${path('#7d93b8', 'M8 22h56v5H8zM8 32h74v5H8zM8 42h40v5H8z')}</g>` +
     `<g id="scrivaniaStack"><use href="#scrivaniaWindow"/><use href="#scrivaniaWindow" x="11" y="8"/><use href="#scrivaniaWindow" x="22" y="16"/></g></defs>` +
-    `<g>${fade(0, close - 0.3)}${STACKS.map(([x, y], i) => `<use href="#scrivaniaStack" x="${x}" y="${y}" ${shown(at + (i * song.beat) / 2)}</use>`).join('')}` +
-    `<g ${shown(at + 5 * song.beat)}<path d="M655 8h230v62H655z" fill="#fff" stroke="#16223f" stroke-width="2"/>${path(RED, 'M656 9h228v14H656zM665 46a13 13 0 1 1 26 0a13 13 0 1 1-26 0')}` +
+    `<g>${fade(0, close, 0.4)}${STACKS.map(([x, y], i) => `<use href="#scrivaniaStack" x="${x}" y="${y}" ${shown(at + 0.2 + i * 0.15)}</use>`).join('')}` +
+    `<g ${shown(full)}<path d="M655 8h230v62H655z" fill="#fff" stroke="#16223f" stroke-width="2"/>${path(RED, 'M656 9h228v14H656zM665 46a13 13 0 1 1 26 0a13 13 0 1 1-26 0')}` +
     `<text x="678" y="53" font-size="20" fill="#fff">!</text><text x="768" y="52" font-size="18" fill="#16223f">Troppe finestre!</text></g></g>`
   )
 }
@@ -303,7 +316,7 @@ function pointer(song: Song) {
   const dur = to + 1.4 - start
   // Where it clicks, and what that selects: the bass, the drums, the keys, the
   // singer, on the arm, clear of the face; it waits there a moment.
-  const spots = ['404 150', '824 104', '988 144', '698 176']
+  const spots = ['404 150', '824 104', '944 140', '698 176']
   const frames = ['M236 100h112v76h-112z', 'M642 60h118v90h-118z', 'M826 102h90v76h-90z', 'M474 122h132v98h-132z']
   const stops: [number, string][] = [[start, '1200 260'], ...clicks.flatMap((t, i): [number, string][] => [[(t ?? 0) - 0.12, spots[i]!], [(t ?? 0) + (i === 3 ? 0.8 : 0.3), spots[i]!]]), [start + dur, '700 330']]
   const at = clicks.map(t => sec(t ?? 0)).join(';')
@@ -312,19 +325,6 @@ function pointer(song: Song) {
     `<g transform="translate(-100)"><g>${move('translate', stops.map(s => s[1]).join(';'), dur, sec(start), ` keyTimes="${stops.map(([t]) => +((t - start) / dur).toFixed(3)).join(';')}"`)}` +
     `<circle fill="none" stroke="${GOLD}" stroke-width="5" opacity="0"><animate attributeName="r" values="6;38" dur="0.4s" begin="${at}"/><animate attributeName="opacity" values="1;0" dur="0.4s" begin="${at}"/></circle>` +
     `<path d="M0 0v48l11-10 9 20 10-4-9-20h15z" fill="#fff" stroke="#0b0d14" stroke-width="3" stroke-linejoin="round"/></g></g>`
-  )
-}
-
-// The bar along the top: it fills through the last drop and is full at the last «PC».
-function load(song: Song) {
-  const from = partsOf(song, 'drop').at(-1)?.start
-  const line = song.lines.at(-1)
-  if (from === undefined || line === undefined) return ''
-  const full = line.start + 2 * song.beat
-  return (
-    `<g opacity="0">${fade(1, from)}${fade(0, song.outroAt + 0.6)}<rect x="108" y="2" width="854" height="19" rx="5" fill="#1b1016" stroke="#7a2a3a" stroke-width="2"/>` +
-    `<rect x="111" y="5" width="0" height="13" rx="3" fill="${RED}"><animate attributeName="width" from="46" to="848" begin="${sec(from)}" dur="${sec(full - from)}" fill="freeze"/></rect>` +
-    `<g font-size="17" fill="#fff"><text x="134" y="17.5">CPU</text><g transform="translate(535 17.5)"><g transform="scale(0)">${move('scale', '0;1.5;1', 0.5, sec(full))}<text>100%</text></g></g></g></g>`
   )
 }
 
@@ -354,7 +354,7 @@ export const SCRIVANIA: Scenery = {
   defs: DEFS,
   wall: cores,
   prop: scene,
-  backdrop: song => lettered(screenDefs(song) + bigScreen(song) + fan(song) + windows(song) + load(song)),
+  backdrop: song => lettered(screenDefs(song) + bigScreen(song) + fan(song) + windows(song)),
   overlay: song => lettered(pointer(song) + wind(song)),
   gadget: { pixels: FLYING_V, colors: FLYING_V_COLORS },
 }

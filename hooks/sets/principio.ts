@@ -1,5 +1,5 @@
 import type { Scenery } from '../draw'
-import { n1, NEON, random, sec, wordAt } from '../draw'
+import { lap, n1, NEON, random, sec, wordAt } from '../draw'
 import type { Song } from '../song'
 
 // The scenery of «In principio fu il MAV», the Serenata's sequel: in the window
@@ -64,7 +64,7 @@ function sky(song: Song) {
   const line =
     `<polyline points="${points.map(([x, y]) => `${n1(x)},${n1(y)}`).join(' ')}" fill="none" stroke="#ffb3cf" stroke-width="0.9" stroke-linejoin="round" stroke-dasharray="${n1(length)}" stroke-dashoffset="${n1(length)}">` +
     `<animate attributeName="stroke-dashoffset" from="${n1(length)}" to="0" begin="${sec(song.finaleAt)}" dur="3s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="1;0.5;1" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 3)}" end="${sec(song.outroAt + 3)}" repeatCount="indefinite"/></polyline>`
+    `<animate attributeName="opacity" values="1;0.5;1" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt + 3)}" end="${sec(song.outroAt + 3)}" repeatCount="indefinite"/></polyline>`
   const blush =
     `<rect x="610" y="20" width="88" height="78" fill="#ff8fb8" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.18" begin="${sec(song.finaleAt + 2)}" dur="3s" fill="freeze"/></rect>`
@@ -77,11 +77,11 @@ function sky(song: Song) {
 // ---------- the three candles beside the singer ----------
 
 const TABLE = 470
-// Each candle: where it stands, how tall, its name.
+// Each candle: where it stands, how tall.
 const CANDLES = [
-  { x: 240, height: 42, name: NAMES[0] },
-  { x: 300, height: 66, name: NAMES[1] },
-  { x: 360, height: 92, name: NAMES[2] },
+  { x: 240, height: 42 },
+  { x: 300, height: 66 },
+  { x: 360, height: 92 },
 ] as const
 const W = 22
 
@@ -93,13 +93,9 @@ function candles(song: Song) {
     `<rect x="190" y="${TABLE}" width="220" height="14" rx="3" fill="#5a2a3a"/>` +
     `<rect x="214" y="${TABLE + 14}" width="18" height="61" fill="#4a2030"/><rect x="368" y="${TABLE + 14}" width="18" height="61" fill="#4a2030"/>`
   let drawn = ''
-  CANDLES.forEach(({ x, height, name }, i) => {
+  CANDLES.forEach(({ x, height }, i) => {
     const top = TABLE - height
     const t = on[i] ?? 0
-    // Each candle's name on the table's edge, golden once its flame is lit.
-    const label =
-      `<text x="${x}" y="${TABLE + 11}" text-anchor="middle" font-family="Menlo, 'SF Mono', monospace" font-weight="700" font-size="10" letter-spacing="1" fill="#8a4a5a">${name}` +
-      `<set attributeName="fill" to="#ffd38a" begin="${sec(t)}" fill="freeze"/></text>`
     // The flame, unlit until its name is sung; then it catches and flickers.
     const flame =
       `<g transform="translate(${x} ${top - 2})"><g transform="scale(0)">` +
@@ -111,7 +107,7 @@ function candles(song: Song) {
       `<rect x="${x - W / 2 - 6}" y="${TABLE - 6}" width="${W + 12}" height="6" rx="2" fill="#c9a24a"/>` +
       `<rect x="${x - W / 2}" y="${top}" width="${W}" height="${height - 6}" rx="2" fill="#f6ecd9"/>` +
       `<path d="M ${x - W / 2} ${top + 4} q 4 0 4 8 q 0 6 3 6 q 3 0 3 -10 L ${x - W / 2 + 10} ${top} Z" fill="#fff8ec"/>` +
-      `<rect x="${x - 0.8}" y="${top - 5}" width="1.6" height="5" fill="#3a2a20"/>${flame}${label}`
+      `<rect x="${x - 0.8}" y="${top - 5}" width="1.6" height="5" fill="#3a2a20"/>${flame}`
   })
   // The Serenata's flower, in a little vase at the end of the table.
   const fx = 206
@@ -149,7 +145,7 @@ function candles(song: Song) {
   const glow =
     `<circle cx="300" cy="400" r="130" fill="url(#principioGlow)" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.6" begin="${sec(song.finaleAt)}" dur="1.5s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="0.45;0.8;0.45" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
+    `<animate attributeName="opacity" values="0.45;0.8;0.45" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(song.outroAt + 2)}" repeatCount="indefinite"/></circle>`
   return `${glow}${table}${drawn}${flower}${hearts}${rising}`
 }
 
@@ -157,10 +153,10 @@ function candles(song: Song) {
 
 // The left half of the great heart, around its middle, from the notch over the
 // lobe and down to the tip; the constellation bends at each of these stars.
-const MIDDLE = { x: 540, y: 129 }
+const MIDDLE = { x: 540, y: 134 }
 const HALF = [0, 40, 52, 75, 100, 125, 180].map(degrees => {
   const t = (degrees * Math.PI) / 180
-  return [-122 * Math.sin(t) ** 3, -5.3 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))] as const
+  return [-122 * Math.sin(t) ** 3, -4.95 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))] as const
 })
 const LOBE = 2
 const FLIGHT = 1.8
@@ -195,7 +191,7 @@ function constellation(song: Song) {
   // Its beats, a heart growing out of it as far as the ends of the wall: two on their way at any time.
   const beats = [0, 2]
     .map(k => {
-      const timing = `dur="${sec(4 * beat)}" begin="${sec(closed + 1.2 + k * beat)}" repeatCount="indefinite"/>`
+      const timing = `dur="${lap(4 * beat)}" begin="${sec(closed + 1.2 + k * beat)}" repeatCount="indefinite"/>`
       return `<use href="#principioBeat" opacity="0"><animateTransform attributeName="transform" type="scale" values="1;4.4" ${timing}<animate attributeName="opacity" values="1;.6;0" ${timing}</use>`
     })
     .join('')
@@ -221,7 +217,7 @@ function constellation(song: Song) {
     `<path id="principioBeat" d="M0 -26C-14 -56 -40 -68 -62 -66C-98 -64 -122 -40 -122 -8C-122 36 -50 66 0 90C50 66 122 36 122 -8C122 -40 98 -64 62 -66C40 -68 14 -56 0 -26Z" fill="#ff5c93" fill-opacity="0.12" stroke="#ff9dc0" stroke-width="1.8"/>` +
     `<g id="principioBig"><circle r="24" fill="url(#principioStar)" opacity="0.5"/><g><animateTransform attributeName="transform" type="scale" values="1;0.82;1" dur="2.6s" repeatCount="indefinite"/>` +
     `<use href="#sparkle" transform="rotate(45) scale(1.5)" fill="#ffb3cf"/><use href="#sparkle" transform="scale(2.5)" fill="#fff"/></g></g></defs>` +
-    `<g transform="translate(${MIDDLE.x} ${MIDDLE.y})"><g><animateTransform attributeName="transform" type="scale" values="1;1.08;1.01;1.05;1" keyTimes="0;0.12;0.3;0.42;1" dur="${sec(2 * beat)}" begin="${sec(closed + 1.2)}" repeatCount="indefinite"/>` +
+    `<g transform="translate(${MIDDLE.x} ${MIDDLE.y})"><g><animateTransform attributeName="transform" type="scale" values="1;1.08;1.01;1.05;1" keyTimes="0;0.12;0.3;0.42;1" dur="${lap(2 * beat)}" begin="${sec(closed + 1.2)}" repeatCount="indefinite"/>` +
     `${beats}${light}${half}${stars}</g></g>`
   )
 }
@@ -233,7 +229,7 @@ function twin(song: Song) {
   return (
     `<g transform="translate(69.5 49)"><g visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(t)}" fill="freeze"/>` +
     `<animateTransform attributeName="transform" type="translate" values="0 0;26 -14;52 0" dur="0.9s" begin="${sec(t)}" fill="freeze"/>` +
-    `<g><animateTransform attributeName="transform" type="scale" values="1;1.14;1" dur="${sec(2 * song.beat)}" begin="${sec(t + 1)}" repeatCount="indefinite"/>` +
+    `<g><animateTransform attributeName="transform" type="scale" values="1;1.14;1" dur="${lap(2 * song.beat)}" begin="${sec(t + 1)}" repeatCount="indefinite"/>` +
     `<path d="M-12.5 -15h10v5h5v-5h10v5h5v10h-5v5h-5v5h-5v5h-5v-5h-5v-5h-5v-5h-5v-10h5z" fill="#ff4f86"/></g></g></g>`
   )
 }

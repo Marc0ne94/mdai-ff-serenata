@@ -1,16 +1,20 @@
+import { climaxAt } from '../chaos'
 import type { Scenery } from '../draw'
-import { box, lineAt, n1, random, sec, wordAt } from '../draw'
+import { blocks, box, extra, FONT, lap, lineAt, n1, random, sec, wordAt } from '../draw'
 import type { Song } from '../song'
 
 // The scenery of Socrates at Delphi: in the window Mount Parnassus at dusk,
 // Apollo's temple on its slope and the oracle's vapours, which leave the window
 // and drift over the floor, and in the line of the answer take the shape of the
-// god and sing it; beside the singer a marble bust of Socrates, bald, snub-nosed
-// and bearded, whose eyes follow the show. A great question mark of light rises
-// for each «domando»; on the last note before the finale the sun's chariot comes
-// out of the window, and on its downbeat it dives behind the band, under the
-// neon sign: the vapours clear, the questions go out, a laurel falls on
-// Socrates. An oil lamp for the singer's hand.
+// god and sing it: a pilgrim under the window has just asked who is last in the
+// queue, and is back at the end. Beside the singer a marble bust of Socrates,
+// bald, snub-nosed and bearded, whose eyes follow the show; at «io so» a light
+// comes on over his head, and at «non credo» it fails. A great question mark of
+// light rises for each «domando», the first from him; on the last note before the
+// finale the sun's chariot comes out of the window, and on its downbeat it dives
+// behind the band, under the neon sign: the vapours clear, the questions go out, a
+// laurel falls on Socrates, who tips it as the band bows. An oil lamp for the
+// singer's hand.
 
 const DEFS = `<defs>
 <clipPath id="delfiWindow"><rect x="610" y="20" width="88" height="78"/></clipPath>
@@ -24,9 +28,13 @@ const DEFS = `<defs>
 <path id="delfiAsk" d="M -19 -20 C -19 -48 21 -48 20 -20 C 19 -2 0 -4 0 18" fill="none" stroke-linecap="round"/>
 </defs>`
 
-// Boxes of one colour as one shape: x, y, width and height of each.
-const blocks = (fill: string, ...boxes: readonly (readonly [number, number, number, number])[]) =>
-  `<path fill="${fill}" d="${boxes.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')}"/>`
+// A move through `stops`, each a second of the song and where it is by then,
+// going evenly from one to the next.
+export function moves(type: 'translate' | 'scale', stops: readonly (readonly [number, string])[], rest = '') {
+  const from = stops[0]?.[0] ?? 0
+  const span = (stops.at(-1)?.[0] ?? from) - from
+  return `<animateTransform attributeName="transform" type="${type}" values="${stops.map(([, value]) => value).join(';')}" keyTimes="${stops.map(([t]) => +((t - from) / span).toFixed(4)).join(';')}" dur="${sec(span)}" begin="${sec(from)}"${rest}/>`
+}
 
 // Rows of pixels of size `p` as one shape for each colour, a box for every run of it.
 function sprite(rows: readonly string[], colors: Readonly<Record<string, string>>, p: number, x0 = 0, y0 = 0) {
@@ -73,7 +81,7 @@ function parnassus(song: Song) {
       (a, i) =>
         `<polygon points="${TEMPLE.x - 2},${TEMPLE.y - 12} ${TEMPLE.x + 2},${TEMPLE.y - 12} ${TEMPLE.x + 7},${TEMPLE.y - 62} ${TEMPLE.x - 7},${TEMPLE.y - 62}" fill="url(#delfiRay)" transform="rotate(${a} ${TEMPLE.x} ${TEMPLE.y - 12})" opacity="0">` +
         `<animate attributeName="opacity" from="0" to="0.8" begin="${sec(song.finaleAt + i * 0.15)}" dur="1.2s" fill="freeze"/>` +
-        `<animate attributeName="opacity" values="0.8;0.4;0.8" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(song.outroAt + 3)}" repeatCount="indefinite"/></polygon>`,
+        `<animate attributeName="opacity" values="0.8;0.4;0.8" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(song.outroAt + 3)}" repeatCount="indefinite"/></polygon>`,
     )
     .join('')
   return (
@@ -102,7 +110,7 @@ function bank(song: Song, y: number, size: number, speed: number) {
     `<g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${sec(from)}" dur="2s" fill="freeze"/>` +
     `<g transform="translate(0 ${y})"><g transform="translate(1500 0)">` +
     `<animateTransform attributeName="transform" type="translate" from="1000 0" to="0 0" begin="${sec(from)}" dur="${sec(1000 / speed)}" fill="freeze"/>` +
-    `<animateTransform attributeName="transform" type="translate" from="0 0" to="${-width} 0" begin="${sec(crossed)}" end="${sec(song.finaleAt + 2.5)}" dur="${sec(width / speed)}" repeatCount="indefinite"/>` +
+    `<animateTransform attributeName="transform" type="translate" from="0 0" to="${-width} 0" begin="${sec(crossed)}" end="${sec(song.finaleAt + 2.5)}" dur="${lap(width / speed)}" repeatCount="indefinite"/>` +
     `<g transform="scale(${size})"><use href="#delfiBank"/><use href="#delfiBank" x="1080"/></g></g></g></g>`
   )
 }
@@ -134,7 +142,7 @@ function god(song: Song) {
   const sung = line.syls.flatMap(({ start, end, open }) => [[start, 2 * open], [end - 0.08, 0.3]] as const)
   const mouth =
     `<rect x="2.6" y="3" width="2.8" height="0.3" fill="#4a3170"><animate attributeName="height" values="${sung.map(([, h]) => n1(h)).join(';')};0.3" keyTimes="${sung.map(([t]) => ((t - line.start) / span).toFixed(3)).join(';')};1" dur="${sec(span)}" begin="${sec(line.start)}" calcMode="discrete"/></rect>`
-  const bob = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -0.6;0 0" dur="${sec(2 * song.beat)}" begin="${sec(line.start - 1)}" end="${sec(line.end + 1)}" repeatCount="indefinite"/>`
+  const bob = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -0.6;0 0" dur="${lap(2 * song.beat)}" begin="${sec(line.start - 1)}" end="${sec(line.end + 1)}" repeatCount="indefinite"/>`
   // He shakes his head as he says it: nobody.
   const no = `<animateTransform attributeName="transform" type="rotate" values="0 4 6;-7 4 6;7 4 6;-7 4 6;7 4 6;0 4 6" dur="1.9s" begin="${sec(line.start)}"/>`
   const rays = `<path d="M 0 0 L -1 -1.4 L 1.4 0 Z M 1.7 0 L 1.4 -2 L 3 0 Z M 3.3 0 L 4 -2.5 L 4.7 0 Z M 5 0 L 6.6 -2 L 6.3 0 Z M 6.6 0 L 9 -1.4 L 8 0 Z" fill="#ffe08a"/>`
@@ -144,6 +152,40 @@ function god(song: Song) {
     `<animateTransform attributeName="transform" type="scale" values="0;1.08;1" keyTimes="0;0.75;1" dur="1s" begin="${sec(line.start - 1)}" fill="freeze"/>` +
     `<animateTransform attributeName="transform" type="scale" values="1;1.06;0" keyTimes="0;0.3;1" dur="0.8s" begin="${sec(line.end)}" fill="freeze"/>` +
     `<g transform="translate(${840 - DOOR.x} ${36 - DOOR.y}) scale(8)"><g>${bob}<g>${no}${smoke}${rays}${blocks('#ffb627', [1, 1, 1.4, 1.4], [5.6, 1, 1.4, 1.4])}${mouth}</g></g></g></g></g>`
+  )
+}
+
+// ---------- the pilgrim ----------
+
+// He comes in under the window, his bundle on a stick, finds nobody there, looks
+// one way and the other and asks who is last in the queue. The next line is the
+// god's answer: nobody. He hears him out, leaps, and runs for it. When all is
+// quiet again he is back, beside the button nobody should touch, and asks whether
+// it is his turn: in Italian, the same word.
+function pilgrim(song: Song) {
+  const [named, asks, god, heard] = [wordAt(song, 'delfi'), wordAt(song, 'chi è'), lineAt(song, 'nessuno'), wordAt(song, 'rispose')]
+  if (named === undefined || asks === undefined || god === undefined || heard === undefined) return ''
+  const [from, gone, back] = [named - 1, heard + 1.1, song.outroAt + 6]
+  const [out, there] = ['1140 214', '1012 214']
+  const path =
+    moves('translate', [[from, out], [from + 1.4, there], [heard, there], [heard + 0.15, '1012 186'], [heard + 0.3, there], [gone, out]]) +
+    moves('translate', [[back, out], [back + 1.4, there]], ' fill="freeze"')
+  // Which way he faces: his bundle is always behind him.
+  const turns = moves('scale', [[from, '1 1'], [from + 1.6, '-1 1'], [from + 2.1, '1 1'], [heard + 0.3, '-1 1'], [gone, '-1 1']], ' calcMode="discrete"')
+  const walk = { step: 0.12, begin: [from, heard + 0.3, back].map(sec).join(';'), end: [from + 1.4, gone, back + 1.4].map(sec).join(';') }
+  const bundle = `<path d="M7 5L12.6 -2.4" stroke="#a8743a" stroke-width="0.7"/><circle cx="12.8" cy="-2.6" r="2.5" fill="#e0405e"/>${blocks('#fff', [11.6, -3.8, 0.8, 0.8], [13.2, -2.6, 0.8, 0.8], [11.8, -1.8, 0.8, 0.8])}`
+  const hat = blocks('#e8d5a0', [-2, -0.4, 12, 1], [1.4, -2, 5.2, 1.6]) + blocks('#8a4a2a', [1.4, -0.9, 5.2, 0.5])
+  // What he says, in a bubble `w` wide that pops up, until a moment or to the end.
+  const says = (text: string, w: number, at: number, until?: number) => {
+    const up = [[at, '0'], [at + 0.2, '1.15'], [at + 0.32, '1']] as const
+    return (
+      `<g transform="scale(0)">${until === undefined ? moves('scale', up, ' fill="freeze"') : moves('scale', [...up, [until - 0.15, '1'], [until, '0']])}` +
+      `<path d="M0 0l-5 -8H${-2 - w / 2}v-23h${w}v23H5z" fill="#fff"/><text x="-2" y="-15">${text}</text></g>`
+    )
+  }
+  return (
+    `<g transform="translate(${out})">${path}<g>${turns}${extra({ x: 0, feet: 0, u: 4.4, front: bundle + hat, walk })}</g>` +
+    `<g transform="translate(0 -47)" font-family="${FONT}" font-weight="700" font-size="14" text-anchor="middle" fill="#213">${says("Chi è l'ultimo?", 112, asks, god)}${says('Tocca a me?', 96, back + 1.6)}</g></g>`
   )
 }
 
@@ -161,20 +203,21 @@ const ask = (dot: (i: number) => string) => ASK.replace(/\{dot(\d)\}/g, (_, i) =
 function question(song: Song, x: number, y: number, at: number, until: number, drawing: string) {
   return (
     `<g transform="translate(${x} ${y})"><g transform="translate(0 200)"><animateTransform attributeName="transform" type="translate" values="0 120;0 -10;0 0" keyTimes="0;0.75;1" dur="1.5s" begin="${sec(at)}" fill="freeze" calcMode="spline" keySplines="0.2 0.7 0.4 1;0.4 0 0.6 1"/>` +
-    `<g><animateTransform attributeName="transform" type="rotate" values="0;8;0;-8;0" dur="${sec(4 * song.beat)}" begin="${sec(at)}" end="${sec(until + 0.6)}" repeatCount="indefinite"/>` +
+    `<g><animateTransform attributeName="transform" type="rotate" values="0;8;0;-8;0" dur="${lap(4 * song.beat)}" begin="${sec(at)}" end="${sec(until + 0.6)}" repeatCount="indefinite"/>` +
     `<g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${sec(at)}" dur="0.5s" fill="freeze"/>` +
     (until < song.outroAt ? `<animate attributeName="opacity" from="1" to="0" begin="${sec(until)}" dur="0.6s" fill="freeze"/>` : '') +
     `${drawing}</g></g></g></g>`
   )
 }
 
-// Two of them, as many as the times «domando» is sung, each until the sun
-// passes it; in the closing bars a last one, its dot a heart: keep searching.
+// Two of them, as many as the times «domando» is sung, the first out of the
+// bust's head, each until the sun passes it; in the closing bars a last one, its
+// dot a heart: keep searching.
 function questions(song: Song) {
   const plain = ask(() => `<path d="M 0 38 V 38.1" stroke-linecap="round"/>`)
-  const asked = [[378, 78], [854, 60]].map(([x = 0, y = 0], i) => {
+  const asked = [[424, 90, 0.74], [854, 60, 0.88]].map(([x = 0, y = 0, size], i) => {
     const at = wordAt(song, 'domando', i)
-    return at === undefined ? '' : question(song, x, y, at, sunAt(song, x + 90), i === 0 ? plain : `<g transform="scale(0.88)">${plain}</g>`)
+    return at === undefined ? '' : question(song, x, y, at, sunAt(song, x + 90), `<g transform="scale(${size})">${plain}</g>`)
   })
   const heart = `<use href="#heart" fill="#ff4d78" stroke="none" transform="translate(0 30) scale(1.4)"/>`
   return asked.join('') + question(song, 378, 74, song.outroAt + 1, song.duration, ask(i => (i === 2 ? heart : '')))
@@ -209,7 +252,7 @@ function chariot(song: Song) {
   const dur = sunAt(song, FAR) - from
   const share = ((2 * song.beat) / dur).toFixed(3)
   const end = sec(from + dur)
-  const gallop = `dur="${sec(song.beat / 2)}" begin="${sec(from)}" end="${end}" repeatCount="indefinite"`
+  const gallop = `dur="${lap(song.beat / 2)}" begin="${sec(from)}" end="${end}" repeatCount="indefinite"`
   const legs = (rows: readonly string[], values: string) =>
     `<g visibility="hidden"><animate attributeName="visibility" values="${values}" calcMode="discrete" ${gallop}/>${sprite(rows, { W: 'inherit' }, 4, 0, 36)}</g>`
   const horse =
@@ -231,7 +274,7 @@ function chariot(song: Song) {
     `<g opacity="0"><set attributeName="opacity" to="1" begin="${sec(from)}" dur="${sec(dur)}"/>` +
     `<animateMotion path="M ${DOOR.x} ${DOOR.y} C 990 56 940 60 ${WHOLE} 64 S 780 60 740 70 S 650 114 570 116 S 440 118 390 100 S 310 64 250 62 S 40 68 ${FAR} 46" rotate="auto-reverse" dur="${sec(dur)}" begin="${sec(from)}" calcMode="linear" keyPoints="0;0.11;1" keyTimes="0;${share};1"/>` +
     `<g><animateTransform attributeName="transform" type="scale" values="0.08;1;1" keyTimes="0;${share};1" dur="${sec(dur)}" begin="${sec(from)}"/>` +
-    `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="${sec(song.beat)}" begin="${sec(from)}" end="${end}" repeatCount="indefinite"/>${drawn}</g></g></g>`
+    `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -5;0 0" dur="${lap(song.beat)}" begin="${sec(from)}" end="${end}" repeatCount="indefinite"/>${drawn}</g></g></g>`
   // Where it has passed, sparks hang in the air a moment and fall.
   const r = random(167)
   const sparks = [940, 830, 610, 500, 400, 300, 180, 70]
@@ -278,6 +321,20 @@ const BUST_Y = 455 - 16 * P
 // One pixel of the bust, or a part of one, from its column and row.
 const cell = (col: number, row: number, w = 1, h = 1) => [BUST_X + col * P, BUST_Y + row * P, w * P, h * P] as const
 
+// The light of an idea: on over its head at «so», and at «credo» it fails, once,
+// twice, and is gone.
+function light(song: Song) {
+  const [on, off] = [wordAt(song, 'so, e'), wordAt(song, 'credo')]
+  if (on === undefined || off === undefined) return ''
+  const fails = (attribute: string, lit: string, out: string) =>
+    `<animate attributeName="${attribute}" values="${lit};${out};${lit};${out};${out}" keyTimes="0;0.2;0.5;0.7;1" dur="0.9s" begin="${sec(off)}" calcMode="discrete" fill="freeze"/>`
+  return (
+    `<g transform="translate(300 ${BUST_Y - 16})"><g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;1.25;1;1;0" keyTimes="0;0.08;0.13;0.94;1" dur="${sec(off + 1.3 - on)}" begin="${sec(on)}"/>` +
+    `<g fill="#ffe27a">${fails('fill', '#ffe27a', '#6d6680')}${blocks('inherit', [-25, -80, 50, 50], [-35, -70, 70, 30], [-15, -30, 30, 10])}</g>${blocks('#a8a4b4', [-15, -20, 30, 20])}` +
+    `<path d="M-52 -42h-22M52 -42h22M-38 -78l-15 -15M38 -78l15 -15M0 -94v-20" stroke="#ffe27a" stroke-width="8">${fails('opacity', '1', '0')}</path></g></g>`
+  )
+}
+
 function bust(song: Song) {
   const { finaleAt, outroAt, beat } = song
   const pedestal =
@@ -286,9 +343,10 @@ function bust(song: Song) {
     `<rect x="232" y="530" width="136" height="15" fill="#e2dccd"/>`
   const asked = wordAt(song, 'saggio')
   const answered = lineAt(song, 'nessuno')
-  const [left, right] = [wordAt(song, 'domando', 0), wordAt(song, 'domando', 1)]
   // Where it looks: the singer who asks, then the god who answers, each
-  // question as it rises, the sun as it goes over its head; then at you.
+  // question as it rises, the sun as it goes over its head, the wooden horse
+  // that rolls in and passes before it; then at you.
+  const chaos = climaxAt(song)
   let from = '0 0'
   const looks = (
     [
@@ -296,12 +354,14 @@ function bust(song: Song) {
       [asked, '0 0'],
       [answered, '14 -6'],
       [lineAt(song, 'credo'), '0 0'],
-      [left, '-14 -6'],
-      [right, '14 -6'],
+      [wordAt(song, 'domando', 0), '0 -10'],
+      [wordAt(song, 'domando', 1), '14 -6'],
       [finaleAt - beat, '14 -8'],
       [sunAt(song, 470), '0 -10'],
       [sunAt(song, 330), '-14 -8'],
-      [wordAt(song, 'mia'), '0 0'],
+      [chaos + 1.2, '-14 5'],
+      [chaos + 7.6, '14 5'],
+      [chaos + 9.2, '0 0'],
       [outroAt + 1.5, '-14 -6'],
       [outroAt + 4, '0 0'],
     ] as const
@@ -330,31 +390,36 @@ function bust(song: Song) {
   const turned =
     `<defs><clipPath id="delfiHead">${blocks(MARBLE, cell(3, 0, 6, 12), cell(2, 1, 8, 10), cell(1, 2, 10, 8), cell(0, 5, 12, 4))}</clipPath></defs>` +
     `<g clip-path="url(#delfiHead)"><g>${spin}${face}${nape}<use href="#delfiFace" x="${-round}"/></g></g>`
-  // The laurel falls on it as the sun passes, and stays: the oracle's answer.
+  // The laurel falls on it as the sun passes, and stays: the oracle's answer. As
+  // the band bows it tips it, as one would a hat.
   const crowned = sunAt(song, 470)
   const laurel =
     `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(crowned)}" fill="freeze"/>` +
     `<animateTransform attributeName="transform" type="translate" values="0 -240;0 0;0 -26;0 0" keyTimes="0;0.55;0.78;1" dur="0.8s" begin="${sec(crowned)}" fill="freeze"/>` +
+    `<animateTransform attributeName="transform" type="translate" values="0 0;0 -75;0 -75;0 0" keyTimes="0;0.2;0.7;1" dur="1.5s" begin="${sec(outroAt + 4.2)}"/>` +
     `${blocks('#c9a24a', cell(0.8, 1.5, 10.4, 0.5))}${blocks('#6f9a3f', cell(-0.4, 0.6, 1.9, 1), cell(2.8, -0.8, 1.9, 1), cell(7.3, -0.8, 1.9, 1), cell(10.5, 0.6, 1.9, 1))}${blocks('#9ccc5c', cell(1.2, -0.1, 1.9, 1), cell(4.3, -0.2, 1.3, 1), cell(6.4, -0.2, 1.3, 1), cell(8.9, -0.1, 1.9, 1))}</g>`
   const head = sprite(HEAD, { H: MARBLE, B: '#cfc7b6' }, P, BUST_X, BUST_Y) + turned + laurel
-  // A question rises from it in every line; in the finale, light all around.
-  const thoughts = song.lines
-    .slice(0, 4)
+  // Twice a line a question rises from it, until the great ones do, but not when the
+  // light comes on instead; in the finale, light all around.
+  const lit = wordAt(song, 'so, e') ?? 0
+  const rising = song.lines
+    .slice(0, 3)
     .flatMap(line => [line.start + 0.6, line.start + (line.end - line.start) / 2 + 0.6])
+    .filter(t => Math.abs(t - lit) > 1)
     .map((t, i) => {
       const dx = (i % 2 ? 1 : -1) * (20 + (i % 3) * 10)
       return (
-        `<text x="0" y="0" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="50" fill="#ffd27a" opacity="0">?` +
-        `<animateTransform attributeName="transform" type="translate" values="300 ${BUST_Y - 10};${300 + dx / 2} ${BUST_Y - 60};${300 + dx} ${BUST_Y - 110}" dur="2.6s" begin="${sec(t)}" fill="freeze"/>` +
-        `<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.6;1" dur="2.6s" begin="${sec(t)}" fill="freeze"/></text>`
+        `<text opacity="0">?<animateTransform attributeName="transform" type="translate" values="300 ${BUST_Y - 10};${300 + dx} ${BUST_Y - 110}" dur="2.6s" begin="${sec(t)}"/>` +
+        `<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.6;1" dur="2.6s" begin="${sec(t)}"/></text>`
       )
     })
     .join('')
+  const thoughts = `<g font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="50" text-anchor="middle" fill="#ffd27a">${rising}</g>`
   const glow =
     `<circle cx="300" cy="${BUST_Y + 60}" r="130" fill="url(#delfiGlow)" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.6" begin="${sec(finaleAt)}" dur="1.5s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="0.45;0.8;0.45" dur="${sec(2 * beat)}" begin="${sec(finaleAt + 1.5)}" end="${sec(outroAt + 2)}" repeatCount="indefinite"/></circle>`
-  return `${glow}${pedestal}${sprite(SHOULDERS, { T: '#ddd6c6' }, P, BUST_X, BUST_Y + 12 * P)}${head}${thoughts}`
+    `<animate attributeName="opacity" values="0.6;0.85;0.6" dur="${sec(2 * beat)}" begin="${sec(finaleAt + 1.5)}" repeatCount="8"/></circle>`
+  return `${glow}${pedestal}${sprite(SHOULDERS, { T: '#ddd6c6' }, P, BUST_X, BUST_Y + 12 * P)}${head}${thoughts}${light(song)}`
 }
 
 // ---------- the oil lamp for the singer's hand ----------
@@ -384,6 +449,6 @@ export const DELFI: Scenery = {
   wall: parnassus,
   prop: bust,
   backdrop: song => cleared(song, pour(song) + bank(song, 172, 1, 90)) + questions(song) + god(song) + chariot(song),
-  overlay: song => cleared(song, bank(song, 214, 1.35, 120)),
+  overlay: song => pilgrim(song) + cleared(song, bank(song, 214, 1.35, 120)),
   gadget: { pixels: LAMP, colors: LAMP_COLORS },
 }

@@ -5,10 +5,10 @@ import type { Song } from '../song'
 // The band's own club, as first drawn: it sets no room, no lights, no sign and
 // no instruments, so the stage draws them as they have always been. All it has
 // of its own is its chaos, a stage invasion: a mirror ball as big as the singer
-// comes down behind the band with a Claude stuck on it, big bulbs swing under the
-// garland, paper streamers unroll from it, confetti fall, and six Claudes in
-// party hats come in along the front in a conga, three hops and a kick, until
-// the bouncer throws them out.
+// comes down behind the band with a Claude stuck on it, paper streamers unroll
+// from the garland, confetti fall, and five Claudes come in along the front in a
+// conga, three hops and a kick, until the bouncer has one word to say. Four run
+// for it; the last one, who has a lampshade on its head, runs into him.
 
 const LASTS = 10
 const PINK = '#ff4f86'
@@ -62,52 +62,32 @@ function mirrorBall(at: At) {
     box(-8, -52, 16, 9, '#4a4258') +
     // The Claude stuck on it, one of the dancers, goes round with it: across the front, then behind.
     `<g>${loop(at, 'translate', '-40 0;-28 0;0 0;28 0;40 0;40 0;40 0;40 0;40 0', TURN, 0, 8)}<g>${loop(at, 'scale', '0.1 1;0.7 1;1 1;0.7 1;0 1;0 1;0 1;0 1;0 1', TURN, 0, 8)}` +
-    `<use href="#clubDancer" transform="translate(-12 -8) scale(3)" fill="${GOLD}" color="transparent"/></g></g></g></g>`
+    `<use href="#clubDancer" transform="translate(-16 -14) scale(4)" fill="${GOLD}" color="transparent"/></g></g></g></g>`
   )
 }
 
 // Its light on the room: rings of square specks, wheeling slowly round the
-// ball, wide and flat as the room is.
+// ball, wide and flat as the room is; few, or they would look like litter.
 function specks(at: At) {
   const rings = [120, 195, 275, 360, 450, 545].map((r, i) => `<circle r="${r}" stroke="${MIRRORS[i % 3]}"/>`).join('')
   return (
     `<g opacity="0">${change(at, 'opacity', [[0, '0'], [0.6, '0'], [1.4, '0.45'], [5.8, '0.45'], [6.7, '0'], [10, '0']])}<g transform="translate(${WIDTH / 2} 92) scale(1 0.42)">` +
-    `<g fill="none" stroke-width="20" stroke-dasharray="20 55 20 90">${move(at, 'rotate', [[0, '0'], [10, '80']])}${rings}</g></g></g>`
+    `<g fill="none" stroke-width="20" stroke-dasharray="22 130 22 170">${move(at, 'rotate', [[0, '0'], [10, '80']])}${rings}</g></g></g>`
   )
 }
 
-// ---------- the garland, the streamers and the confetti ----------
+// ---------- the streamers and the confetti ----------
 
-// Big bulbs let down from the garland, that swing on their strings one way and
-// the other, all together, and are pulled up at the end.
-function bulbs(at: At) {
-  const lit: [string, number[]][] = [[GOLD, [150, 330, 750]], [PINK, [210, 390, 810]], [CYAN, [270, 690, 930]]]
-  const strings = lit.flatMap(([, places]) => places).map(x => `M${x} 0v18`).join('')
-  return (
-    `<g transform="translate(0 -50)" stroke-linecap="round">${move(at, 'translate', [[0, '0 -50'], [0.6, '0 11'], [9, '0 11'], [9.6, '0 -50'], [LASTS, '0 -50']])}<g>` +
-    loop(at, 'skewX', '0;16;22;16;0;-16;-22;-16;0', 2.4) +
-    `<path d="${strings}" stroke="#8a8794" stroke-width="1.5"/>` +
-    lit.map(([color, places]) => `<path d="${places.map(x => `M${x} 23h0`).join('')}" stroke="${color}" stroke-width="13"/>`).join('') +
-    `</g></g>`
-  )
-}
-
-// Paper ribbons that unroll from the garland, sway, and drop at the end: a
-// long one and a short one, hanging where the wall is free.
+// Paper ribbons that unroll from the garland, sway, and drop at the end. They
+// hang where no song of the club has anything to read on its wall.
 function streamers(at: At) {
-  const ribbons = [6, 4]
-    .map((waves, i) => {
-      const t = 0.15 + i * 0.3
-      return (
-        `<g id="clubRibbon${i}">${move(at, 'translate', [[0, '0 0'], [8.3 + i * 0.3, '0 0'], [9.4 + i * 0.3, '0 230'], [10, '0 230']])}` +
-        `<path d="M0 0q11 9 0 18${'t0 18'.repeat(waves - 1)}" fill="none" stroke-width="5" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.05">` +
-        loop(at, 'rotate', i ? '0;-8;0;8;0' : '0;7;0;-7;0', 2.4) +
-        `${change(at, 'stroke-dashoffset', [[0, '1.05'], [t, '1.05'], [t + 0.7, '0'], [10, '0']])}</path></g>`
-      )
-    })
-    .join('')
-  const hung: [number, number, string][] = [[128, 0, CYAN], [300, 1, GOLD], [372, 0, PINK], [668, 1, VIOLET], [828, 0, GREEN]]
-  return `<defs>${ribbons}</defs>` + hung.map(([x, i, color]) => `<use href="#clubRibbon${i}" x="${x}" y="8" stroke="${color}"/>`).join('')
+  const ribbon =
+    `<g id="clubRibbon">${move(at, 'translate', [[0, '0 0'], [8.3, '0 0'], [9.4, '0 230'], [LASTS, '0 230']])}` +
+    `<path d="M0 0q11 9 0 18${'t0 18'.repeat(5)}" fill="none" stroke-width="5" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1.05">` +
+    loop(at, 'rotate', '0;5;0;-5;0', 2.4) +
+    `${change(at, 'stroke-dashoffset', [[0, '1.05'], [0.15, '1.05'], [0.85, '0'], [LASTS, '0']])}</path></g>`
+  const hung: [number, string][] = [[110, CYAN], [350, GOLD], [755, GREEN]]
+  return `<defs>${ribbon}</defs>` + hung.map(([x, color]) => `<use href="#clubRibbon" x="${x}" y="8" stroke="${color}"/>`).join('')
 }
 
 // Big confetti: a handful as wide as the stage, two pieces of each color,
@@ -127,6 +107,13 @@ function confetti(at: At) {
 
 const SIZE = 4.6
 const FEET = HEIGHT + 1
+// Where the line's head gets to, and how far behind it each one comes, in its cells.
+const REACH = 430
+const GAP = 10.6
+// Where the bouncer stops, in sight even when the camera is close, and when
+// they run, his word heard.
+const DOOR = 132
+const RUN = 7
 
 function conga(song: Song, at: At) {
   // They hop on the band's beat, twice on each in the slow songs. By itself the
@@ -138,19 +125,19 @@ function conga(song: Song, at: At) {
   const kicks = (i: number) => i % 4 === 3
   const hops = steps - Math.floor(steps / 4)
   // The line's place, that of the Claude at its head: three hops on, a kick on
-  // the spot; a jump at the bouncer's word, their hats flying off; then away.
+  // the spot; a jump at the bouncer's word, their hats flying off.
   const path: [number, string][] = [[0, '-30 0'], [lead, '-30 0']]
   const lean: [number, string][] = [[0, '0 4 8']]
   let x = -30
   for (let i = 0; i < steps; i++) {
-    if (!kicks(i)) x += 460 / hops
+    if (!kicks(i)) x += (REACH + 30) / hops
     path.push([lead + (i + 1) * step, `${n1(x)} 0`])
     lean.push([lead + i * step, kicks(i) ? '-17 4 8' : i % 2 ? '-5 4 8' : '5 4 8'])
   }
-  path.push([6.4, `${n1(x)} 0`], [6.55, `${n1(x)} -22`], [6.75, `${n1(x)} 0`], [7.1, `${n1(x)} 0`], [9.6, '1420 0'], [10, '1420 0'])
-  lean.push([lead + steps * step, '0 4 8'], [7.1, '12 4 8'], [10, '12 4 8'])
+  path.push([6.4, `${REACH} 0`], [6.55, `${REACH} -22`], [6.75, `${REACH} 0`], [LASTS, `${REACH} 0`])
+  lean.push([lead + steps * step, '0 4 8'], [RUN, '12 4 8'], [LASTS, '12 4 8'])
   const onKick = (values: string) => loop(at, 'translate', `0 0;0 0;0 0;${values}`, 4 * step, lead, steps * step, STEPS)
-  const running = (values: string) => loop(at, 'translate', values, 0.2, 7.1, 2.5, STEPS)
+  const running = (values: string) => loop(at, 'translate', values, 0.2, RUN, 2.8, STEPS)
   // One dancer, in its cells, with a dark edge that parts it from those behind:
   // a hand on the one ahead, the other thrown up at the kick, a leg out with it.
   // Whoever uses it gives it its party hat (its fill), a maraca (its stroke) or
@@ -165,35 +152,44 @@ function conga(song: Song, at: At) {
     `<g>${move(at, 'translate', [[0, '0 0'], [6.5, '0 0'], [6.8, '0 -12'], [7.2, '0 15'], [LASTS, '0 15']])}<g>${move(at, 'rotate', [[0, '0 4 -2'], [6.5, '0 4 -2'], [7.2, '-360 4 -2'], [LASTS, '-360 4 -2']])}` +
     `<path d="M1.8 0h4.4L4 -4Z"/><path d="M1.8 -0.7h4.4V0H1.8zM3.2 -4.8h1.6v1.6H3.2z" fill="#fff"/></g></g><path d="M1.6 -5h4.8L9 2.2H-1Z" fill="currentColor"/></g>` +
     `<g stroke-linecap="round">${loop(at, 'rotate', '-16 10 3;16 10 3', step, 0, LASTS, STEPS)}<path d="M10.5 0V3" stroke-width="0.8"/><path d="M10.5 -1.2v1" stroke-width="3.2"/></g></g></g></g></defs>`
-  const line = [` stroke="${GOLD}"`, '', '', '', '', ' color="#ffe3a1"']
-    .map((own, k) => `<use href="#clubDancer" x="${n1(-k * 10.6)}" fill="${[PINK, GOLD, CYAN, VIOLET, GREEN][k % 5]}"${own}/>`)
-    .join('')
-  return `${dancer}<g transform="translate(-30 0)" color="transparent">${move(at, 'translate', path)}<g transform="translate(${n1(-4 * SIZE)} ${n1(FEET - 8 * SIZE)}) scale(${SIZE})">${line}</g></g>`
+  const four = [PINK, GOLD, CYAN, VIOLET].map((hat, k) => `<use href="#clubDancer" x="${n1(-k * GAP)}" fill="${hat}"${k ? '' : ` stroke="${GOLD}"`}/>`).join('')
+  // The last one sees nothing under its lampshade: it turns the wrong way and
+  // runs on the spot against the bouncer's hand, then in the air as he carries it out.
+  const last =
+    `<g transform="translate(${n1(4 - 4 * GAP)} 0)"><g>${move(at, 'translate', [[0, '0 0'], [RUN, '0 0'], [7.2, '-6.5 0'], [8.3, '-6.5 0'], [8.5, '-6.5 -2.6'], [9.7, '-63 -2.6'], [LASTS, '-63 -2.6']])}` +
+    `<g>${move(at, 'scale', [[0, '1 1'], [RUN, '-1 1'], [LASTS, '-1 1']], STEPS)}<use href="#clubDancer" x="-4" fill="${GREEN}" color="#ffe3a1"/></g></g></g>`
+  return (
+    `${dancer}<g transform="translate(-30 0)" color="transparent">${move(at, 'translate', path)}<g transform="translate(${n1(-4 * SIZE)} ${n1(FEET - 8 * SIZE)}) scale(${SIZE})">` +
+    `<g>${move(at, 'translate', [[0, '0 0'], [RUN, '0 0'], [9.4, '230 0'], [LASTS, '230 0']])}${four}</g>${last}</g></g>`
+  )
 }
 
-// The bouncer: a suit, dark glasses, a wire in his ear. He looks at them, says
-// one word, and runs after them.
+// The bouncer: a suit, dark glasses, a wire in his ear. He comes in, says one
+// word, which the whole house hears, holds off the one that runs into him, at
+// arm's length, and leaves with it under his hand.
 function bouncer(at: At) {
   const suit = '#46538a'
   const front =
     `<path d="M0 3.5h8V6H0z" fill="${suit}"/><path d="M2.4 3.5h3.2L4 6ZM-0.5 1H0v2.6h-0.5z" fill="#fff"/>${box(3.6, 3.6, 0.8, 1.9, '#d81b4f')}` +
-    `<path d="M0.2 0.6h7.6v1.7H4.5V1.2h-1v1.1H0.2z" fill="#0b0a12"/><path d="M0.6 0.9h1v0.5h-1zM4.9 0.9h1v0.5h-1z" fill="#9ffcff"/>${box(3, 2.7, 2, 0.4, DARK)}`
-  const arms = `<path d="M-2 3.5h2v1.6h-2zM8 2.6h2.6v1.6H8z" fill="${suit}"/><path d="M-2 5.1h1.6v1H-2zM10.6 2.6h1.5v1.6h-1.5z" fill="${ORANGE}"/>`
+    `<path d="M0.2 0.6h7.6v1.7H4.5V1.2h-1v1.1H0.2z" fill="#0b0a12"/><path d="M0.6 0.9h1v0.5h-1zM4.9 0.9h1v0.5h-1z" fill="#9ffcff"/>` +
+    `<rect x="3" y="2.6" width="2" height="0.4" fill="${DARK}"><set attributeName="height" to="1" begin="${at(6.3)}" dur="1s"/></rect>`
+  const arms =
+    `<path d="M-2 3.5h2v1.6h-2z" fill="${suit}"/><path d="M-2 5.1h1.6v1h-1.6z" fill="${ORANGE}"/>` +
+    `<g>${move(at, 'translate', [[0, '0 0'], [8.3, '0 0'], [8.5, '0 -1.9'], [LASTS, '0 -1.9']])}<path d="M8 2.6h2.6v1.6H8z" fill="${suit}"/><path d="M10.6 2.6h1.5v1.6h-1.5z" fill="${ORANGE}"/></g>`
   const word =
-    `<g transform="translate(-8 -58)"><g transform="scale(0)">${move(at, 'scale', [[0, '0'], [6.45, '0'], [6.6, '1.2'], [6.7, '1'], [7.8, '1'], [7.95, '0'], [10, '0']])}` +
-    `<path d="M2 6L6 -4h12Z" fill="#fff"/><rect x="-24" y="-28" width="76" height="26" rx="6" fill="#fff"/><text x="14" y="-9" text-anchor="middle" font-family="${FONT}" font-weight="800" font-size="18" fill="#d81b4f">FUORI!</text></g></g>`
-  const places: [number, number][] = [[0, -90], [5.9, -90], [6.45, 66], [7.3, 66], [9.9, 1150], [10, 1150]]
-  return (
-    `<g transform="translate(-90 ${FEET})">${move(at, 'translate', places.map(([t, x]) => [t, `${x} ${FEET}`]))}` +
-    `${extra({ x: 0, feet: 0, u: 6.4, walk: { step: 0.11, begin: at(5.9), end: at(LASTS) }, front, arms })}${word}</g>`
-  )
+    `<g transform="translate(6 -54)"><g transform="scale(0)">${move(at, 'scale', [[0, '0'], [6.25, '0'], [6.4, '1.25'], [6.5, '1'], [7.4, '1'], [7.55, '0'], [LASTS, '0']])}` +
+    `<g>${loop(at, 'rotate', '0;-4;0;4;0', 0.16, 6.4, 0.64)}<path d="M-2 0L2 -20h22Z" fill="#fff"/><rect x="-48" y="-72" width="150" height="54" rx="10" fill="#fff"/>` +
+    `<text x="27" y="-31" text-anchor="middle" textLength="130" lengthAdjust="spacingAndGlyphs" font-family="${FONT}" font-weight="800" font-size="40" fill="#d81b4f">FUORI!</text></g></g></g>`
+  const places: [number, number][] = [[0, -90], [5.2, -90], [6, DOOR], [8.5, DOOR], [9.7, DOOR - 260], [LASTS, DOOR - 260]]
+  const walk = { step: 0.11, begin: `${at(5.2)};${at(8.5)}`, end: `${at(6)};${at(9.7)}` }
+  return `<g transform="translate(-90 ${FEET})">${move(at, 'translate', places.map(([t, x]) => [t, `${x} ${FEET}`]))}${extra({ x: 0, feet: 0, u: 6.4, walk, front, arms })}${word}</g>`
 }
 
 function chaos(song: Song, at: At): Chaos {
   const shown = (content: string) => `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${at(0)}" dur="${LASTS}s"/>${content}</g>`
   return {
     sign: 'CHE CASINO!',
-    back: shown(specks(at) + bulbs(at) + streamers(at) + mirrorBall(at)),
+    back: shown(specks(at) + streamers(at) + mirrorBall(at)),
     front: shown(confetti(at) + conga(song, at) + bouncer(at)),
   }
 }

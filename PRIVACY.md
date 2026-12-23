@@ -4,6 +4,8 @@ Serenata collects no data.
 
 - It makes no network requests and sends nothing anywhere.
 - It reads no files except the songs bundled with it, in its `audio` folder.
+- In the terminal it reads one setting of Claude Code, whether you asked for
+  less motion, to know whether to draw the stage.
 - It stores a few settings in Claude Code's own plugin storage on your
   computer: whether the band above the prompt is on, which song is picked, the
   song picked last in each collection, the sound and voice picked for each

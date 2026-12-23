@@ -1,17 +1,17 @@
 import type { Scenery } from '../draw'
-import { box, extra, grow, n1, NEON, ORANGE, random, sec, shift, wordAt } from '../draw'
+import { box, extra, grow, lap, MONO, n1, NEON, ORANGE, random, sec, shift, wordAt } from '../draw'
 import type { Song } from '../song'
 
 // The scenery of work well done: a monitor where code is written line by line
 // until a green check, a kanban board whose notes move to "done", and a cup of
 // coffee for the singer. The code is typed big on the wall too, a line with
 // each line sung, and stamped when it is done; a small Claude sweeps the last
-// bug off the stage, and rests when the song tells him to. In the last line the
-// monitor turns into a rocket: he runs, jumps on and rides it across the stage
-// into the board. The wall opens on the night, and there he is, on the moon.
+// bug off the stage and rests when the song tells him to, and the bug comes back.
+// In the last line the monitor turns into a rocket: he runs, jumps on and rides
+// it across the stage into the board. The wall opens on the night, and there he
+// is, on the moon.
 
 const GREEN = '#3fb950'
-const MONO = "Menlo, 'SF Mono', monospace"
 
 const DEFS = `<defs>
 <radialGradient id="codiceGlow"><stop offset="0" stop-color="#7ee787" stop-opacity="0.85"/><stop offset="1" stop-color="#7ee787" stop-opacity="0"/></radialGradient>
@@ -53,7 +53,7 @@ function doneAt(song: Song) {
 
 function board(song: Song) {
   const label = (x: number, text: string) =>
-    `<text x="${x}" y="27" text-anchor="middle" font-family="Menlo, 'SF Mono', monospace" font-weight="700" font-size="6" letter-spacing="0.5" fill="#c9b8ff">${text}</text>`
+    `<text x="${x}" y="29" text-anchor="middle" font-family="${NEON}" font-weight="800" font-size="11.5" fill="#c9b8ff">${text}</text>`
   const times = doneAt(song)
   const notes = TODO.map(([x, y], i) => {
     const [dx, dy] = [(DONE[i]?.[0] ?? x) - x, (DONE[i]?.[1] ?? y) - y]
@@ -140,42 +140,16 @@ function check(song: Song) {
     `<rect x="${SCREEN.x}" y="${SCREEN.y}" width="${SCREEN.w}" height="${SCREEN.h}" fill="${GREEN}" opacity="0">` +
     `<animate attributeName="opacity" values="0;0.45;0.12" dur="0.8s" begin="${sec(song.finaleAt)}" fill="freeze"/></rect>` +
     `<g transform="translate(${cx} ${cy})"><g transform="scale(0)">${grow(song.finaleAt + 0.1, 0.6)}` +
-    `<animateTransform attributeName="transform" type="scale" values="1;1.12;1" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 0.8)}" end="${sec(song.outroAt)}" repeatCount="indefinite"/>` +
+    `<animateTransform attributeName="transform" type="scale" values="1;1.12;1" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt + 0.8)}" end="${sec(song.outroAt)}" repeatCount="indefinite"/>` +
     `<path d="M -30 2 L -10 22 L 32 -24" stroke="${GREEN}" stroke-width="13" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></g>`
   )
-}
-
-// Confetti bursting out of the screen through the finale, gone before the launch.
-function confetti(song: Song) {
-  const r = random(23)
-  const colors = ['#ffd166', '#ff6f91', '#7dd3fc', '#7ee787', '#c4b5fd']
-  let out = ''
-  for (let i = 0; i < 12; i++) {
-    const begin = [0, 1, 2]
-      .map(k => song.finaleAt + 0.2 + i * 0.3 + k * 3)
-      .filter(t => t + 2.4 <= launchAt(song))
-      .map(sec)
-      .join(';')
-    if (!begin) continue
-    const dx = Math.round((r() - 0.5) * 900)
-    const up = Math.round(230 + r() * 220)
-    const spin = Math.round((r() - 0.5) * 720)
-    const color = colors[i % colors.length] ?? '#ffd166'
-    out +=
-      `<g transform="translate(300 330)"><g opacity="0">` +
-      `<animateTransform attributeName="transform" type="translate" values="0 0;${dx / 2} ${-up};${dx} ${-up / 2 + 60}" keyTimes="0;0.4;1" dur="2.4s" begin="${begin}"/>` +
-      `<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.75;1" dur="2.4s" begin="${begin}"/>` +
-      `<rect x="-12" y="-6" width="24" height="12" fill="${color}">` +
-      `<animateTransform attributeName="transform" type="rotate" from="0" to="${spin}" dur="2.4s" begin="${begin}"/></rect></g></g>`
-  }
-  return out
 }
 
 function monitor(song: Song) {
   const glow =
     `<circle cx="300" cy="370" r="120" fill="url(#codiceGlow)" opacity="0">` +
     `<animate attributeName="opacity" from="0" to="0.5" begin="${sec(song.finaleAt)}" dur="1.5s" fill="freeze"/>` +
-    `<animate attributeName="opacity" values="0.4;0.75;0.4" dur="${sec(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(launchAt(song))}" repeatCount="indefinite"/>` +
+    `<animate attributeName="opacity" values="0.4;0.75;0.4" dur="${lap(2 * song.beat)}" begin="${sec(song.finaleAt + 1.5)}" end="${sec(launchAt(song))}" repeatCount="indefinite"/>` +
     `<animate attributeName="opacity" to="0" begin="${sec(launchAt(song))}" dur="0.3s" fill="freeze"/></circle>`
   const desk =
     `<ellipse cx="300" cy="545" rx="125" ry="7" fill="#000" opacity="0.3"/>` +
@@ -190,14 +164,14 @@ function monitor(song: Song) {
   const screen =
     `<g><animate attributeName="opacity" from="1" to="0.15" begin="${sec(song.finaleAt)}" dur="0.4s" fill="freeze"/>${code(song)}${progress(song)}</g>`
   // The monitor nods to the beat through the finale.
-  const nod = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0" dur="${sec(song.beat)}" begin="${sec(song.finaleAt)}" end="${sec(song.outroAt)}" repeatCount="indefinite"/>`
+  const nod = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -6;0 0" dur="${lap(song.beat)}" begin="${sec(song.finaleAt)}" end="${sec(song.outroAt)}" repeatCount="indefinite"/>`
   // At the launch the monitor is gone in a flash, and the rocket stands in its place.
   const vanish = `<animate attributeName="opacity" to="0" begin="${sec(launchAt(song))}" dur="0.25s" fill="freeze"/>`
   const flash =
     `<circle cx="300" cy="370" r="0" fill="#fff6d8" opacity="0.9">` +
     `<animate attributeName="r" from="0" to="110" begin="${sec(launchAt(song))}" dur="0.5s" fill="freeze"/>` +
     `<animate attributeName="opacity" from="0.9" to="0" begin="${sec(launchAt(song))}" dur="0.5s" fill="freeze"/></circle>`
-  return `${glow}${desk}<g>${nod}${vanish}${stand}${body}${screen}${check(song)}</g>${confetti(song)}${flash}`
+  return `${glow}${desk}<g>${nod}${vanish}${stand}${body}${screen}${check(song)}</g>${flash}`
 }
 
 // ---------- the code on the wall, behind the band ----------
@@ -212,7 +186,7 @@ const WALL_CODE: readonly (readonly (readonly [string, string])[])[] = [
   [['finché', WORD], [' (ci sei) ', SIGNS], ['canto', CALL], ['(te);', VALUE]],
 ]
 // The first letter's place, and how wide a letter is.
-const WALL = { x: 112, y: 36, step: 22, size: 20, letter: 12.04 }
+const WALL = { x: 112, y: 34, step: 20, size: 20, letter: 12.04 }
 
 function typed(song: Song) {
   const lines = WALL_CODE.map((words, i) => {
@@ -237,18 +211,20 @@ function typed(song: Song) {
       `<set attributeName="visibility" to="visible" begin="${sec(line.start)}" end="${sec(song.lines[i + 1]?.start ?? song.finaleAt)}"/></rect>`
     )
   }).join('')
-  const fade = (to: number, begin: number) => `<animate attributeName="opacity" to="${to}" begin="${sec(begin)}" dur="0.5s" fill="freeze"/>`
-  return `<g font-family="${MONO}" font-weight="700" font-size="${WALL.size}" fill="${SIGNS}" opacity="0.6">${fade(0.25, song.finaleAt + 0.4)}${fade(0, launchAt(song))}${lines}</g>`
+  // Gone once it is stamped.
+  const gone = `<animate attributeName="opacity" to="0" begin="${sec(song.finaleAt + 0.6)}" dur="0.5s" fill="freeze"/>`
+  return `<g font-family="${MONO}" font-weight="700" font-size="${WALL.size}" fill="${SIGNS}" opacity="0.6">${gone}${lines}</g>`
 }
 
-// The two stamps of the finale, each as its word is sung: down on the wall
-// from the front, on both sides of the band, until the launch.
+// The two stamps of the finale, each as its word is sung: down on the wall from
+// the front, on both sides of the band, until the launch. They are drawn in
+// front, or what the chaos hangs on the wall would cover them.
 function stamp(song: Song, word: string, nth: number, text: string, x: number, y: number, tilt: number, wide: number) {
   const t = wordAt(song, word, nth)
   if (t === undefined) return ''
   const w = wide + 72
   return (
-    `<g transform="translate(${x} ${y}) rotate(${tilt})"><g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${sec(t)}" dur="0.15s" fill="freeze"/>` +
+    `<g transform="translate(${x} ${y}) rotate(${tilt})" visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(t)}" end="${sec(launchAt(song) + 0.5)}"/><g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${sec(t)}" dur="0.15s" fill="freeze"/>` +
     `<animate attributeName="opacity" to="0" begin="${sec(launchAt(song))}" dur="0.5s" fill="freeze"/>` +
     `<animateTransform attributeName="transform" type="scale" values="2.6;0.92;1" keyTimes="0;0.7;1" begin="${sec(t)}" dur="0.35s" fill="freeze"/>` +
     `<rect x="${-w / 2}" y="-27" width="${w}" height="54" rx="8" fill="#0d2416" fill-opacity="0.85" stroke="${GREEN}" stroke-width="4"/>` +
@@ -290,7 +266,7 @@ function night(song: Song) {
     `<path d="M ${x + 24} ${y - 26} v -34" stroke="#ece9f5" stroke-width="2.4"/>${box(x + 25, y - 60, 24, 15, GREEN)}` +
     `<path d="M ${x + 32} ${y - 53} l 3.5 4 l 6.5 -8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>`
   // Slow, as one hops up there.
-  const hop = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -8;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.2 0.6 0.5 1;0.5 0 0.8 0.4" dur="${sec(4 * song.beat)}" begin="${sec(at)}" repeatCount="indefinite"/>`
+  const hop = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -8;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.2 0.6 0.5 1;0.5 0 0.8 0.4" dur="${lap(4 * song.beat)}" begin="${sec(at)}" repeatCount="indefinite"/>`
   return (
     `<g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${sec(at)}" dur="1.5s" fill="freeze"/>` +
     `<g stroke="#fff" stroke-linecap="round">${stars}${claude}${shooting}</g><g fill="#fff">${bright}</g>` +
@@ -304,6 +280,8 @@ function night(song: Song) {
 
 // All of him inside what the camera sees when it is closest.
 const FRIEND = { u: 4.6, feet: 216, rest: 684 }
+// How long he takes to breathe in and out in his sleep.
+const BREATH = 2.6
 
 // He chases the last bug across the stage with a broom as the code comes out
 // clean, sleeps on his feet while the song tells him to rest, wakes for the
@@ -324,11 +302,11 @@ function friend(song: Song) {
     `values="-60 0;${stop} 0;${stop} 0;486 6;452 -62;426 -50" keyTimes="0;${share(sleep)};${share(launch + 0.15)};${share(off - 0.32)};${share(off - 0.14)};1"/>`
   const awake = `end="${sec(song.finaleAt)}"`
   const shown = (begin: number, end: number) => `<set attributeName="visibility" to="visible" begin="${sec(begin)}" end="${sec(end)}"/>`
-  const jump = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3.4;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.2 0.6 0.5 1;0.5 0 0.8 0.4" dur="${sec(song.beat)}" begin="${sec(song.finaleAt)}" end="${sec(launch)}" repeatCount="indefinite"/>`
-  const breath = `<animateTransform attributeName="transform" type="scale" values="1 0.86;1 0.96;1 0.86" dur="2.6s" begin="${sec(sleep + 0.2)}" ${awake} repeatCount="indefinite"/>`
+  const jump = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3.4;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.2 0.6 0.5 1;0.5 0 0.8 0.4" dur="${lap(song.beat)}" begin="${sec(song.finaleAt)}" end="${sec(launch)}" repeatCount="indefinite"/>`
+  const breath = `<animateTransform attributeName="transform" type="scale" values="1 0.86;1 0.96;1 0.86" dur="${BREATH}s" begin="${sec(sleep + 0.2)}" ${awake} repeatCount="indefinite"/>`
   const broom =
     `<g><set attributeName="visibility" to="hidden" begin="${sec(song.finaleAt)}"/>` +
-    `<animateTransform attributeName="transform" type="rotate" values="12 9 2;-16 9 2;12 9 2" dur="${sec(song.beat)}" begin="${sec(enter)}" end="${sec(sleep)}" repeatCount="indefinite"/>` +
+    `<animateTransform attributeName="transform" type="rotate" values="12 9 2;-16 9 2;12 9 2" dur="${lap(song.beat)}" begin="${sec(enter)}" end="${sec(sleep)}" repeatCount="indefinite"/>` +
     `<path d="M 8.2 -1.4 L 12.4 6" stroke="#c98a5a" stroke-width="0.7"/><path d="M 11.4 5.6 L 13.4 4.6 L 16 8 H 11.2 Z" fill="#ffd166"/></g>`
   const arms = `<g>${shift('0 0;0 -2', song.beat, song.finaleAt, launch)}${box(-1.6, 2, 11.2, 1.6, ORANGE)}</g>`
   const closed = `<g visibility="hidden">${shown(sleep + 0.2, song.finaleAt)}${box(1, 0.9, 1, 0.8, ORANGE)}${box(6, 0.9, 1, 0.8, ORANGE)}</g>`
@@ -344,7 +322,7 @@ function friend(song: Song) {
       const time = `begin="${sec(sleep + 0.5 + k * 0.8)}" end="${sec(song.finaleAt - 0.4)}" dur="2.4s" repeatCount="indefinite"/>`
       return (
         `<text font-family="${NEON}" font-weight="800" font-size="${16 + 4 * k}" fill="#c9b8ff" opacity="0">Z` +
-        `<animateTransform attributeName="transform" type="translate" values="${stop + 16} 179;${stop + 40} 151" ${time}` +
+        `<animateTransform attributeName="transform" type="translate" values="${stop + 26} 177;${stop + 48} 151" ${time}` +
         `<animate attributeName="opacity" values="0;1;1;0" ${time}</text>`
       )
     })
@@ -352,16 +330,32 @@ function friend(song: Song) {
   return `${bug(song, enter, sleep)}<g>${way}${body}</g>${snore}`
 }
 
-// The bug, a ladybird a broom ahead of him: it hops at every stroke, then it is off.
+// The bug, a ladybird a broom ahead of him: it hops at every stroke, then it is
+// off. Bugs come back: while he sleeps it hops in again, looks at him, gets up
+// on his head and stays there, up and down with his breath, until he wakes with
+// a jump and sends it flying.
 function bug(song: Song, enter: number, sleep: number) {
+  const { finaleAt, beat } = song
+  const x = FRIEND.rest
   const gone = sleep + 1.8
-  const legs = [-6, 0, 6].map(x => `M ${x} 0 v 4`).join(' ')
+  const again = (song.lines[3]?.start ?? finaleAt) - 1.5 * beat
+  const there = again + 4 * beat
+  const up = there + beat
+  const way: [number, string][] = [
+    [enter, '24 211'], [sleep, `${x + 84} 211`], [gone, '1110 211'], [again, '1110 211'], [there, `${x + 92} 211`],
+    [up, `${x + 92} 211`], [up + 0.15, `${x + 70} 160`], [up + 0.28, `${x + 44} 143`], [up + 0.4, `${x + 16} 152`], [up + 0.5, `${x} 179`],
+    [finaleAt, `${x} 179`], [finaleAt + 0.15, `${x + 28} 112`], [finaleAt + 0.35, `${x + 72} 68`], [finaleAt + 0.55, `${x + 116} 84`], [finaleAt + 0.75, `${x + 156} 146`], [finaleAt + 0.9, `${x + 186} 240`],
+  ]
+  const end = finaleAt + 0.9
+  const legs = [-6, 0, 6].map(at => `M ${at} 0 v 4`).join(' ')
   return (
-    `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(enter)}" end="${sec(gone)}"/>` +
-    `<animateTransform attributeName="transform" type="translate" values="24 211;${FRIEND.rest + 84} 211;1110 211" keyTimes="0;${((sleep - enter) / (gone - enter)).toFixed(4)};1" begin="${sec(enter)}" dur="${sec(gone - enter)}"/>` +
-    `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -11;0 0;0 0" keyTimes="0;0.25;0.5;1" dur="${sec(song.beat)}" begin="${sec(enter + song.beat / 2)}" end="${sec(gone)}" repeatCount="indefinite"/>` +
-    `<g transform="scale(1.35)"><path d="${legs}" stroke="#0d0a14" stroke-width="2"/><circle cx="11" cy="-4" r="5" fill="#0d0a14"/><path d="M -13 0 A 13 12 0 0 1 11 0 Z" fill="#f0484d"/>` +
-    `<path d="M -7 -4 h 0 M 0 -8 h 0 M 5 -3 h 0" stroke="#0d0a14" stroke-width="4" stroke-linecap="round"/><circle cx="12.5" cy="-5" r="1.5" fill="#fff"/></g></g></g>`
+    `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(enter)};${sec(again)}" end="${sec(gone)};${sec(end)}"/>` +
+    `<animateTransform attributeName="transform" type="translate" values="${way.map(([, at]) => at).join(';')}" keyTimes="${way.map(([t]) => +((t - enter) / (end - enter)).toFixed(4)).join(';')}" begin="${sec(enter)}" dur="${sec(end - enter)}"/>` +
+    `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -11;0 0;0 0" keyTimes="0;0.25;0.5;1" dur="${lap(beat)}" begin="${sec(enter + beat / 2)};${sec(again)}" end="${sec(gone)};${sec(there)}" repeatCount="indefinite"/>` +
+    `<animateTransform attributeName="transform" type="translate" values="0 0;0 3.6;0 0" dur="${BREATH}s" begin="${sec(sleep + 0.2 + BREATH / 2)}" end="${sec(finaleAt)}" repeatCount="indefinite"/>` +
+    `<g><animateTransform attributeName="transform" type="rotate" values="0;540" begin="${sec(finaleAt)}" dur="0.9s"/>` +
+    `<g transform="scale(1.35)"><animateTransform attributeName="transform" type="scale" values="-1.35 1.35;-1.35 1.35" begin="${sec(again)}" dur="0.1s" fill="freeze"/><path d="${legs}" stroke="#0d0a14" stroke-width="2"/><circle cx="11" cy="-4" r="5" fill="#0d0a14"/><path d="M -13 0 A 13 12 0 0 1 11 0 Z" fill="#f0484d"/>` +
+    `<path d="M -7 -4 h 0 M 0 -8 h 0 M 5 -3 h 0" stroke="#0d0a14" stroke-width="4" stroke-linecap="round"/><circle cx="12.5" cy="-5" r="1.5" fill="#fff"/></g></g></g></g>`
   )
 }
 
@@ -498,6 +492,6 @@ export const CODICE: Scenery = {
   wall: board,
   prop: monitor,
   gadget: { pixels: MUG, colors: MUG_COLORS },
-  backdrop: song => typed(song) + stamp(song, 'fatto', 1, 'FATTO!', 236, 74, -7, 116) + stamp(song, 'pronto', 1, 'PRONTO!', 853, 64, 6, 146) + night(song),
-  overlay: song => friend(song) + rocket(song) + boom(song),
+  backdrop: song => typed(song) + night(song),
+  overlay: song => stamp(song, 'fatto', 1, 'FATTO!', 232, 66, -7, 116) + stamp(song, 'pronto', 1, 'PRONTO!', 846, 62, 6, 146) + friend(song) + rocket(song) + boom(song),
 }

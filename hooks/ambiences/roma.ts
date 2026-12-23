@@ -1,6 +1,6 @@
 import { chaosAt } from '../chaos'
 import type { Ambience, At, Chaos } from '../draw'
-import { dropLights, extra, HEIGHT, n1, ORANGE, random, sec, WIDTH } from '../draw'
+import { blocks, dropLights, extra, FONT, GOLD, HEIGHT, lap, n1, ORANGE, random, sec, WIDTH } from '../draw'
 import type { Song } from '../song'
 import { partsOf } from '../song'
 
@@ -59,10 +59,6 @@ export function onSwag(k: number, t: number): [number, number] {
   return [swag[0] + (swag[1] - swag[0]) * t, 16 + 2 * t * (1 - t) * (slack(swag) - 16)]
 }
 
-// Boxes of one colour in a single path: [x, y, width, height] each.
-const blocks = (fill: string, ...list: [number, number, number, number][]) =>
-  `<path d="${list.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')}" fill="${fill}"/>`
-
 // ---------- the day outside ----------
 
 // The day out there, as long as the song: noon on the first drop, the sun
@@ -104,7 +100,7 @@ export function sunway(song: Song): [number, string][] {
 }
 
 // The crater of Vesuvius, on the stage.
-const CRATER = [392, 47] as const
+export const CRATER = [392, 47] as const
 
 function view(song: Song) {
   const { noon, leaving, sunset, night } = day(song)
@@ -134,12 +130,13 @@ function view(song: Song) {
     `${through(song, 'fill', [[0, '#5a4f74'], [noon * 0.7, '#5d7f72'], [leaving, '#5d7f72'], [sunset + 1, '#4a2c50'], [night + 2, '#151a3c']])}</path>` +
     `<path d="M386 52C380 66 372 76 358 92M394 52C396 66 401 78 412 96M401 52C410 66 422 76 438 88M326 68C318 78 308 86 290 96M334 70C338 80 340 88 342 98" fill="none" stroke="#000" stroke-width="2.4" opacity="0.14"/>` +
     `<ellipse cx="392" cy="48" rx="9" ry="2.4" fill="#ff7a2a" opacity="0">${dawning(noon, night)}</ellipse>` +
-    // Capri on the horizon, the sea, a ship that crosses the gulf.
+    // Capri on the horizon, the sea, a ship that goes by between the drummer and
+    // the organist, where it is seen all day.
     `<path d="M742 99L756 90L770 92L784 82L804 80L816 88L837 91L852 99Z" fill="#4c5f86" opacity="0.55"/>` +
     `<path d="M150 104H560L600 98H930V120H150Z" fill="#8a7a9a">${through(song, 'fill', [[0, '#8a7a9a'], [noon * 0.7, '#2f86b4'], [leaving, '#2f86b4'], [sunset + 1, '#7c3a5c'], [night + 2, '#121a44']])}</path>` +
     `<path d="M172 109h14M206 113h20M340 113h22M420 110h16M640 104h18M752 112h22M890 109h16" stroke="#fff" stroke-width="1.4" opacity="0.4"/>` +
-    `<g>${through(song, 'transform', [[0, '824 107'], [leaving, '786 107'], [sunset, '757 107'], [night, '690 107']], 'translate')}` +
-    `<path d="M-22 -5H20L26 -11L22 2H-16Z" fill="#7a4424"/><path d="M1 -5V-32" stroke="#5a3a20" stroke-width="2"/><path d="M-12 -30H14Q20 -20 14 -10H-12Q-6 -20 -12 -30Z" fill="#f4ead6"/><path d="M-2 -30H5Q11 -20 5 -10H-2Q4 -20 -2 -30Z" fill="${RED}"/></g>`
+    `<g>${through(song, 'transform', [[0, '818 107'], [leaving, '804 107'], [night, '790 107']], 'translate')}` +
+    `<g><animateTransform attributeName="transform" type="rotate" values="-3;3;-3" dur="5s" repeatCount="indefinite"/><path d="M-22 -5H20L26 -11L22 2H-16Z" fill="#7a4424"/><path d="M1 -5V-32" stroke="#5a3a20" stroke-width="2"/><path d="M-12 -30H14Q20 -20 14 -10H-12Q-6 -20 -12 -30Z" fill="#f4ead6"/><path d="M-2 -30H5Q11 -20 5 -10H-2Q4 -20 -2 -30Z" fill="${RED}"/></g></g>`
   )
 }
 
@@ -176,13 +173,31 @@ const TOGA =
   `<g id="romaToga"><path d="M-0.2 2.2H2.4L8.2 4.6V7H-0.2Z" fill="#f2ead8"/><path d="M2.2 2.2H3.8L8.2 4V5.2Z" fill="#a02c58"/>` +
   `${blocks('#cfc4ae', [1.8, 3.8, 0.5, 3.2], [4.6, 5, 0.5, 2])}${blocks('#5f8f3a', [-0.2, -0.5, 8.4, 0.6])}${blocks('#8fbf55', [0.6, -1, 1.4, 0.6], [6, -1, 1.4, 0.6])}</g>`
 
+// The astrologer's things: his hat, in a Claude's own cells, pointed, with stars
+// on it, and the clay tablet where he writes how many eruptions there will be. A
+// song may bring him on (see sets/meridiana.ts); the eruption does.
+const HAT =
+  `<g id="romaHat">${blocks('#3d3a9c', [0.4, -1.4, 7.2, 1.4], [1.4, -2.8, 5.2, 1.4], [2.4, -4.2, 3.4, 1.4], [3.4, -5.6, 2, 1.4])}${blocks('#2b2870', [-1, -0.4, 10, 1])}` +
+  `${blocks(GOLD, [1.8, -1.6, 0.9, 0.9], [5, -1.9, 0.9, 0.9], [3.5, -3.5, 0.9, 0.9], [3.6, -6.9, 1.6, 1.6])}</g>`
+export const tablet = (count: string) =>
+  `<g font-family="${FONT}" font-weight="800" font-size="25" text-anchor="middle" fill="#3a1a10"><rect x="-37" y="-22" width="74" height="44" rx="4" fill="#dda069" stroke="#8a4a2a" stroke-width="2.5"/>` +
+  `<text y="-7" font-size="13" textLength="62" lengthAdjust="spacingAndGlyphs">ERUZIONI</text>${count}</g>`
+
+// Flakes that fall: the ash of the eruption, and the snow of a winter on the gulf.
+function flakes() {
+  const r = random(41)
+  let some = ''
+  for (let i = 0; i < 9; i++) some += `M${Math.round(r() * 114)} ${Math.round(r() * 84)}${i % 3 ? 'h4v4h-4z' : 'h6v5h-6z'}`
+  return `<pattern id="romaFlakes" width="120" height="90" patternUnits="userSpaceOnUse"><path d="${some}" fill="#e4ded8"/></pattern>`
+}
+
 // Two Claudes painted on the wall, one arm up and one out: in the drops they
 // come alive and dance, turning about on the beat.
 function fresco(song: Song) {
   const { on, off } = dropLights(song)
   const beat = song.pulse ?? song.beat
   const step = (type: string, values: string, dur: number) =>
-    `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${sec(dur)}" begin="${on}" end="${off}" calcMode="discrete" repeatCount="indefinite"/>`
+    `<animateTransform attributeName="transform" type="${type}" values="${values}" dur="${lap(dur)}" begin="${on}" end="${off}" calcMode="discrete" repeatCount="indefinite"/>`
   const dancer = (x: number) =>
     `<g transform="translate(${x} 115)"><g>${step('translate', '0 0;0 -3', beat)}<g>${step('scale', '1 1;-1 1', 2 * beat)}<use href="#romaPainted"/></g></g></g>`
   return `<rect x="12" y="78" width="116" height="40" fill="#1c0c0b" stroke="${OCHRE}" stroke-width="1.4"/><g opacity="0.9">${dancer(39)}${dancer(101)}<path d="M63 99H77L73 104H71L75 115H72L70 107L68 115H65L69 104H67Z" fill="${OCHRE}"/><path d="M70 98C65 94 68 90 70 85C72 90 75 94 70 98Z" fill="#ff8a3c"/></g>`
@@ -198,7 +213,7 @@ function room(song: Song, wall: (r: () => number) => string) {
     .map(([x = 0, y = 0, long = 0]): [number, number, number, number] => [x * 5 - 17, y * 5 + 8, long * 5, 5])
   const painted = extra({ x: 0, feet: 0, u: 4, front: '<use href="#romaToga"/>', arms: blocks(ORANGE, [-1.6, -1.4, 1.3, 4.6], [-1.6, 2, 1.6, 1.2], [8, 2.4, 2, 1.3]) })
   return (
-    `<defs>${PILASTER}${lamp(at)}${TOGA}<g id="romaPainted">${painted}</g></defs>${view(song)}` +
+    `<defs>${PILASTER}${lamp(at)}${TOGA}${HAT}${flakes()}<g id="romaPainted">${painted}</g></defs>${view(song)}` +
     `<path d="M0 0H${WIDTH}V156H0Z${holes()}" fill="url(#romaWall)" fill-rule="evenodd"/>` +
     `<rect x="488" y="36" width="114" height="74" fill="#000" fill-opacity="0.14" stroke="${OCHRE}" stroke-width="1.2" stroke-opacity="0.55"/>` +
     `<rect y="120" width="${WIDTH}" height="36" fill="#160b0a" opacity="0.85"/><rect y="119" width="${WIDTH}" height="1.2" fill="${OCHRE}" opacity="0.6"/>` +
@@ -211,8 +226,9 @@ function room(song: Song, wall: (r: () => number) => string) {
     `<path d="${curves}" fill="none" stroke="#4f7a34" stroke-width="3.4"/><path d="${curves}" fill="none" stroke="#86b05a" stroke-width="1.2" stroke-dasharray="3 4"/>` +
     blocks(RED, ...SWAGS.flat().map((x): [number, number, number, number] => [x - 1.5, 14, 3, 5])) +
     `<use href="#romaLantern" x="${LAMPS[0]}" y="14"/><use href="#romaLantern" transform="translate(${LAMPS[1]} 14) scale(-1 1)"/>` +
+    // The picture hangs, in the eruption, from the corner that stays up: it never climbs over the sign.
     `<text id="romaSign" x="16" y="24.5" font-family="Menlo, 'SF Mono', monospace" font-weight="700" font-size="11" letter-spacing="1.5" fill="#ffe2b0" filter="url(#neon)">M2V-MDO</text>` +
-    `<g transform="translate(69 26)"><g>${quake(at, 'rotate', '0;12;-11;9;-8;8;8;8;4;0', 8)}<rect x="-25" width="51" height="46" fill="#2a100e" stroke="${OCHRE}" stroke-width="3"/>${blocks('#e0452f', ...heart)}</g></g>`
+    `<g transform="translate(69 26)"><g>${quake(at, 'rotate', '0;12 -25 0;-11 26 0;9 -25 0;-8 26 0;8 -25 0;8 -25 0;8 -25 0;4 -25 0;0', 8)}<rect x="-25" width="51" height="46" fill="#2a100e" stroke="${OCHRE}" stroke-width="3"/>${blocks('#e0452f', ...heart)}</g></g>`
   )
 }
 
@@ -292,7 +308,8 @@ function eruption(at: At) {
 // In front of the band, but for the gap where the singer stands: Claudes in
 // togas run for it one way and the other, screaming, their amphorae on their
 // heads; a legionary Claude crosses on his chariot. Then the ash comes down
-// like snow, and a Claude looks out of the big amphora with a smile: all well.
+// like snow, and the astrologer looks out of the big amphora with a smile, all
+// well, and puts his number right.
 function stampede(at: At) {
   const runner = extra({
     x: 0, feet: 0, u: 4.6, walk: { step: 0.11, begin: at(0.8), end: at(7.4) },
@@ -317,23 +334,23 @@ function stampede(at: At) {
     `<path d="M9 -7.4L22.6 -8.6M8.6 -2.6H12" stroke="#3a2414" stroke-width="0.4"/><path d="M-1.6 -1.4V-3.6Q3 -3.4 5.4 -6.2H9.4Q9.8 -3 8.4 -1.4Z" fill="#a8322a" stroke="${OCHRE}" stroke-width="0.5"/>` +
     `<g transform="translate(3 -2.2)"><g><animateTransform attributeName="transform" type="rotate" from="0" to="360" begin="${at(4.2)}" dur="0.7s" repeatDur="4s"/>` +
     `<path d="M-2 0A2 2 0 1 1 2 0A2 2 0 1 1 -2 0H2M0 -2V2" fill="none" stroke="${OCHRE}" stroke-width="0.6"/></g></g>`
-  const r = random(41)
-  let flakes = ''
-  for (let i = 0; i < 9; i++) flakes += `M${Math.round(r() * 114)} ${Math.round(r() * 84)}${i % 3 ? 'h4v4h-4z' : 'h6v5h-6z'}`
   const ash = (from: number, to: number) =>
-    `<rect width="1100" height="270" y="-270" fill="url(#romaAsh)"><animateTransform attributeName="transform" type="translate" values="0 ${from};-12 ${n1((from + to) / 2)};0 ${to}" begin="${at(5)}" dur="5s"/></rect>`
-  // The head that comes out of the amphora, ash on it, looking about.
+    `<rect width="1100" height="270" y="-270" fill="url(#romaFlakes)"><animateTransform attributeName="transform" type="translate" values="0 ${from};-12 ${n1((from + to) / 2)};0 ${to}" begin="${at(5)}" dur="5s"/></rect>`
+  // What comes out of the mouth of the amphora, and back into it: the tablet and,
+  // before it, the astrologer's head, ash on his hat, looking about. He has the
+  // amphora's rim under his chin, as it stays behind when the camera is close.
+  const out = (begin: number, content: string) =>
+    `<g transform="translate(783 172)"><g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;0.7 1.15;1 1;1 1;0" keyTimes="0;0.1;0.15;0.88;1" begin="${at(begin)}" dur="${n1(9.9 - begin)}s"/>${content}</g></g>`
   const survivor =
-    `${blocks(ORANGE, [-14, -20, 28, 22])}${blocks('#e4ded8', [-15, -23, 30, 4], [-8, -26, 16, 3])}<g>${blocks('#000', [-10, -16, 4, 4], [6, -16, 4, 4], [-6, -9, 2, 2], [4, -9, 2, 2], [-4, -7, 8, 2])}` +
-    `<animateTransform attributeName="transform" type="translate" values="0 0;-3 0;3 0;0 0" calcMode="discrete" begin="${at(7.2)}" dur="2.7s"/></g>`
+    `${blocks('#8a4a2a', [-7, 0, 14, 5])}${blocks(ORANGE, [-14, -22, 28, 22])}<use href="#romaHat" transform="translate(-14 -22) scale(3.5)"/>${blocks('#e4ded8', [-18, -25, 36, 3], [-10, -30, 11, 3])}<g>${blocks('#000', [-10, -18, 4, 4], [6, -18, 4, 4], [-6, -11, 2, 2], [4, -11, 2, 2], [-4, -9, 8, 2])}` +
+    `<animateTransform attributeName="transform" type="translate" values="0 0;-3 0;3 0;0 0" calcMode="discrete" begin="${at(7.1)}" dur="2.8s"/></g>`
   return during(
     at,
-    `<defs><g id="romaRunner">${runner}</g><clipPath id="romaMouth"><rect x="740" y="100" width="86" height="71"/></clipPath><clipPath id="romaLanes"><path d="M0 120H473V224H0ZM607 120H1080V224H607Z"/></clipPath>` +
-      `<pattern id="romaAsh" width="120" height="90" patternUnits="userSpaceOnUse"><path d="${flakes}" fill="#e4ded8"/></pattern></defs>` +
+    `<defs><g id="romaRunner">${runner}</g><clipPath id="romaLanes"><path d="M0 120H473V224H0ZM607 120H1080V224H607Z"/></clipPath></defs>` +
       `<g clip-path="url(#romaLanes)"><g id="romaRush">${run('#b5653a', 0.8, 4.4)}${run('#e0a040', 1.5, 4.8, 1140, -60)}${run('#8f4a5a', 2.3, 5)}` +
       `<g transform="translate(-140 0)"><animateTransform attributeName="transform" type="translate" values="-140 222;1130 222" begin="${at(4.3)}" dur="3.3s"/><g transform="scale(4.4)">${trot('0 0;0 -0.5', chariot + horse)}</g></g></g></g>` +
       `<g opacity="0"><animate attributeName="opacity" values="1;1;0" keyTimes="0;0.76;1" begin="${at(5)}" dur="5s"/>${ash(0, 270)}${ash(-20, 190)}</g>` +
-      `<g clip-path="url(#romaMouth)"><g transform="translate(783 198)"><animateTransform attributeName="transform" type="translate" values="783 198;783 170;783 170;783 198" keyTimes="0;0.12;0.86;1" begin="${at(7.2)}" dur="2.7s"/>${survivor}</g></g>`,
+      out(7.6, `<path d="M0 0V-60" stroke="#8a4a2a" stroke-width="4"/><g transform="translate(0 -74)">${tablet('<text y="17">1</text>')}</g>`) + out(7.1, survivor),
   )
 }
 

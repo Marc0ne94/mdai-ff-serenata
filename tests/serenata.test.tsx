@@ -1,7 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
-import { GOLD } from '../hooks/draw'
+import { GOLD, lap } from '../hooks/draw'
 import { LYRICS, lyrics, lyricSpans, TITLE_GAP } from '../hooks/lyrics'
 import { band } from '../hooks/scene'
 import { SCENERIES } from '../hooks/sets'
@@ -114,8 +114,8 @@ test('the terminal band offers the song in one row', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /Claude canta/ })).toBeDefined()
   expect(await ui.find({ key: 'sing' })).toBeDefined()
   // The terminal says the menus in words.
-  expect((await ui.find({ key: 'collection' }))?.props.label).toBe('Raccolta:')
-  expect((await ui.find({ key: 'song' }))?.props.label).toBe('Canzone:')
+  expect((await ui.find({ key: 'collection' }))?.props.label).toBe('Raccolta')
+  expect((await ui.find({ key: 'song' }))?.props.label).toBe('Canzone')
   await ui.unmount()
 })
 
@@ -755,10 +755,10 @@ test('Centottanta is played in double time: the band and the stage move on every
   expect(voicesOf(song, 'rave')).toEqual(['classico'])
   expect(hasSettings(song, 'rave')).toBe(false)
   const stage = band(1, song)
-  const pulse = (song.pulse ?? 0).toFixed(2)
+  const pulse = lap(song.pulse ?? 0)
   // The singer hops on every kick from the acid line on, and the drum's head on every kick from the first.
-  expect(stage).toContain(`dur="${pulse}s" begin="${(song.bassAt ?? 0).toFixed(2)}s"`)
-  expect(stage).toContain(`keyTimes="0;0.15;0.5;0.5;0.65;1" dur="${(2 * (song.pulse ?? 0)).toFixed(2)}s" begin="0.00s"`)
+  expect(stage).toContain(`dur="${pulse}" begin="${(song.bassAt ?? 0).toFixed(2)}s"`)
+  expect(stage).toContain(`keyTimes="0;0.15;0.5;0.5;0.65;1" dur="${lap(2 * (song.pulse ?? 0))}" begin="0.00s"`)
   // The battery charges to 100% at the first drop, 200% in the last; the
   // speakers pump while the kick plays, out in the breaks.
   expect(stage).toContain('180 BPM')
@@ -796,8 +796,8 @@ test('Centottanta has a form of its own: two verses, a roll and a breakdown, thr
   // The last drop is the biggest: the battery shakes, the cones and the crowd
   // move twice as far, from its start to its end.
   const last = drops[2]!
-  expect(stage).toContain(`values="0 0;-1.6 0.6;1.6 -0.6;0 0" dur="${(song.pulse ?? 0).toFixed(2)}s" begin="${last.start.toFixed(2)}s"`)
-  expect(stage).toContain(`values="1.24;1;1" keyTimes="0;0.4;1" dur="${(song.pulse ?? 0).toFixed(2)}s" begin="${last.start.toFixed(2)}s" end="${last.end.toFixed(2)}s"`)
+  expect(stage).toContain(`values="0 0;-1.6 0.6;1.6 -0.6;0 0" dur="${lap(song.pulse ?? 0)}" begin="${last.start.toFixed(2)}s"`)
+  expect(stage).toContain(`values="1.24;1;1" keyTimes="0;0.4;1" dur="${lap(song.pulse ?? 0)}" begin="${last.start.toFixed(2)}s" end="${last.end.toFixed(2)}s"`)
   // Only the first songs keep the first form, as they always had; every song since has its own.
   expect(SONGS.filter(s => s.sections === undefined).map(s => s.id)).toEqual(['serenata', 'canzone-2', 'canzone-3', 'hana-di-notte', 'odissea', 'dipende-da-me', 'so-di-non-sapere', 'un-altro-me-stesso', 'in-principio'])
 })
@@ -942,7 +942,7 @@ test("Dimmi cos'è is a dance song for the band's own club: the kick from the fi
   // The four Claudes nod in the drops, on the beat; in no other song. They do not jump as in Fable 5.2.
   const drops = partsOf(song, 'drop')
   expect(stage.match(/values="14 4 6;0 4 6"/g)?.length).toBe(4)
-  expect(stage).toContain(`values="14 4 6;0 4 6" dur="${song.beat.toFixed(2)}s" begin="${drops.map(d => d.start.toFixed(2) + 's').join(';')}" end="${[drops[0]!.end, song.outroAt + 1].map(t => t.toFixed(2) + 's').join(';')}"`)
+  expect(stage).toContain(`values="14 4 6;0 4 6" dur="${lap(song.beat)}" begin="${drops.map(d => d.start.toFixed(2) + 's').join(';')}" end="${[drops[0]!.end, song.outroAt + 1].map(t => t.toFixed(2) + 's').join(';')}"`)
   for (const other of SONGS.filter(s => s.id !== 'dimmi-cose')) expect(band(1, other)).not.toContain('14 4 6')
   expect(stage).not.toContain('-0.5 -1.5')
   // Its scenery: the signs; the screen's answers, the last one at the last line.
@@ -992,7 +992,7 @@ test('La mia scrivania ha una scrivania is the rock song of MDO: the metal orche
   const stage = band(1, song)
   const drops = partsOf(song, 'drop')
   expect(stage.match(/values="1 0.7;1 1"/g)?.length).toBe(4)
-  expect(stage).toContain(`values="1 0.7;1 1" dur="${song.beat.toFixed(2)}s" begin="${drops.map(d => d.start.toFixed(2) + 's').join(';')}" end="${[drops[0]!.end, song.outroAt + 1].map(t => t.toFixed(2) + 's').join(';')}"`)
+  expect(stage).toContain(`values="1 0.7;1 1" dur="${lap(song.beat)}" begin="${drops.map(d => d.start.toFixed(2) + 's').join(';')}" end="${[drops[0]!.end, song.outroAt + 1].map(t => t.toFixed(2) + 's').join(';')}"`)
   for (const other of SONGS.filter(s => !s.headbang)) expect(band(1, other)).not.toContain('type="scale" values="1 0.7;1 1"')
   // Its scenery: the signs, the cores on the wall, full in the drops; a desk
   // in the desk's screen at each «scrivania» of the first refrain, and one
@@ -1036,7 +1036,7 @@ test('SAP in ogni casa is the second rock song of MDO: the call opens and closes
   const stage = band(1, song)
   const drops = partsOf(song, 'drop')
   expect(stage.match(/type="scale" values="1 0.7;1 1"/g)?.length).toBe(4)
-  expect(stage).toContain(`values="1 0.7;1 1" dur="${song.beat.toFixed(2)}s" begin="${drops.map(d => d.start.toFixed(2) + 's').join(';')}" end="${[drops[0]!.end, drops[1]!.end, song.outroAt + 1].map(t => t.toFixed(2) + 's').join(';')}"`)
+  expect(stage).toContain(`values="1 0.7;1 1" dur="${lap(song.beat)}" begin="${drops.map(d => d.start.toFixed(2) + 's').join(';')}" end="${[drops[0]!.end, drops[1]!.end, song.outroAt + 1].map(t => t.toFixed(2) + 's').join(';')}"`)
   // Its scenery: the signs; each of the house's apps lit when a line sings of
   // it; the box of milk at the door two beats into the MRP line.
   expect(stage).toContain('SAP IN OGNI CASA')

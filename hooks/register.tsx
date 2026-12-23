@@ -243,11 +243,12 @@ async function picked($: EngineInterface): Promise<Picked> {
 
 type Elements = { Select: ElementConstructor<SelectProps> }
 
-// What the menus and the settings button say: words in the terminal; on the
-// desktop a glyph before each menu, so the whole row fits beside the stage.
+// What the menus and the settings button say: words in the terminal, which puts
+// a colon of its own after each; on the desktop a glyph before each menu, so
+// the whole row fits beside the stage.
 type Labels = { collection: string; song: string; sound: string; voice: string; open: string; close: string }
 const LABELS: Record<'terminal' | 'desktop', Labels> = {
-  terminal: { collection: 'Raccolta:', song: 'Canzone:', sound: 'Suono:', voice: 'Voce:', open: '⚙ Impostazioni', close: '⚙ Nascondi' },
+  terminal: { collection: 'Raccolta', song: 'Canzone', sound: 'Suono', voice: 'Voce', open: '⚙ Impostazioni', close: '⚙ Nascondi' },
   desktop: { collection: '💿', song: '🎵', sound: '🎸', voice: '🎤', open: '⚙ Impostazioni', close: '⚙' },
 }
 
@@ -329,12 +330,18 @@ const REFUSALS = 5
 async function paint($: EngineInterface) {
   const at = screen
   if (!at) return
-  const second = ((await $.clock.now()) - at.id) / 1000
+  const now = await $.clock.now().catch(() => null)
   if (screen !== at) return
+  if (now === null) {
+    frames = $.clock.after(RETRY, () => void paint($))
+
+    return
+  }
+  const second = (now - at.id) / 1000
   const cells = encode(frameAt(at.song, second, at.size))
   if (cells !== at.cells) {
     const { columns, rows } = at.size
-    const { deny } = await $.ui.blit({ requestId: at.requestId, key: at.key, cells, columns, rows })
+    const { deny } = await $.ui.blit({ requestId: at.requestId, key: at.key, cells, columns, rows }).catch(() => ({ deny: 'failed' }))
     if (screen !== at) return
     at.cells = deny ? '' : cells
     at.refused = deny ? at.refused + 1 : 0
@@ -362,7 +369,8 @@ async function wantsLessMotion($: EngineInterface) {
 }
 
 // How wide a terminal draws each piece of the row while a song plays: a button
-// is [ label ], a menu is label: value ▾.
+// is [ label ], a menu is label: value ▾; and the space between one and the next.
+const GAP = 1
 function widthsOf({ song, sound, voice, isOpen }: Picked, title: string) {
   const { collection, song: songLabel, sound: soundLabel, voice: voiceLabel, open, close } = LABELS.terminal
   const menu = (label: string, value = '') => label.length + value.length + 4
@@ -373,6 +381,10 @@ function widthsOf({ song, sound, voice, isOpen }: Picked, title: string) {
 
   return [...widths, (isOpen ? close : open).length + 4]
 }
+
+// What a command answers: words for the person alone, which no request to the
+// model carries, so the band costs no tokens however it is asked to sing.
+const answer = (text: string) => ({ text, isTextDisplayOnly: true }) as const
 
 // Shows or hides the band, and remembers the choice for the next sessions.
 async function show($: EngineInterface, value: boolean) {
@@ -429,15 +441,15 @@ export const register: Register = on => {
     if (arg === 'on') {
       await show($, true)
 
-      return { text: 'Band accesa: premi ▶ Canta o scrivi /canta.' }
+      return answer('Band accesa: premi ▶ Canta o scrivi /canta.')
     }
     if (arg === 'off') {
       await show($, false)
 
-      return { text: 'Band spenta. /serenata on per riaccenderla.' }
+      return answer('Band spenta. /serenata on per riaccenderla.')
     }
 
-    return { text: `La band è ${(await read($, isShown)) ? 'accesa' : 'spenta'}: usa /serenata on oppure /serenata off.` }
+    return answer(`La band è ${(await read($, isShown)) ? 'accesa' : 'spenta'}: usa /serenata on oppure /serenata off.`)
   })
 
   // Singing needs the band on stage, so /canta turns it on.
@@ -448,14 +460,14 @@ export const register: Register = on => {
       if (!song) {
         const list = SONGS.map((s, i) => `${i + 1}. ${s.title} (${collectionLabel(s.collection)})`).join('\n')
 
-        return { text: `Non conosco questa canzone. Quelle che so:\n${list}` }
+        return answer(`Non conosco questa canzone. Quelle che so:\n${list}`)
       }
       await choose($, song.id)
     }
     await show($, true)
     await sing($)
 
-    return { text: `Claude sta cantando «${songOf(await read($, songId)).title}» ♥` }
+    return answer(`Claude sta cantando «${songOf(await read($, songId)).title}» ♥`)
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -526,10 +538,17 @@ export const register: Register = on => {
 
     if (e.surface === 'terminal') {
       const { Box, Button, Raster, Select, Text } = $.ui.resolve(e)
+      // A terminal draws at once: here not even the first song waits (see sing).
+      isWarm = true
+      const { bodyColumns, maxRows } = e.props
       const isSinging = current !== null && !current.isOver
-      const title = isSinging ? '♪ Claude sta cantando… ' : '🌹 Claude canta per te '
+      const rowsWith = (title: string) => rowsOf(widthsOf(p, title), bodyColumns, GAP)
+      // Where the row would not hold them all, its words leave their room to the
+      // stage: a note says as much.
+      const singing = '♪ Claude sta cantando…'
+      const title = isSinging ? (rowsWith(singing) > 1 ? '♪' : singing) : '🌹 Claude canta per te'
       const row = (
-        <Box flexDirection="row" flexWrap="wrap">
+        <Box flexDirection="row" flexWrap="wrap" columnGap={GAP}>
           <Text>{title}</Text>
           {isSinging ? (
             <Button key="stop" label="■ Stop" onPress={() => void stop($)} />
@@ -544,9 +563,8 @@ export const register: Register = on => {
       // there is room for both: on the main screen, where the band may take the
       // whole terminal, it keeps to about half of it.
       const isFolded = 'isCollapsed' in e.props && e.props.isCollapsed === true
-      const { bodyColumns, maxRows } = e.props
       const most = e.viewport?.isFullscreen ? maxRows : Math.floor(maxRows * 0.6)
-      const room = most - rowsOf(widthsOf(p, title), bodyColumns)
+      const room = most - rowsWith(title)
       const size = isSinging && playing && !isFolded ? fit(bodyColumns, room, !(await wantsLessMotion($))) : null
       if (!current || !size) {
         darken()
@@ -554,7 +572,9 @@ export const register: Register = on => {
         return row
       }
       const key = `stage-${current.id}`
-      const cells = await raise($, { requestId: e.requestId, key, id: current.id, song: songOf(current.song), size })
+      const cells = await raise($, { requestId: e.requestId, key, id: current.id, song: songOf(current.song), size }).catch(() => null)
+      // The buttons matter more than the show: without a stage the row stays, ■ Stop with it.
+      if (cells === null) return row
 
       return (
         <Box flexDirection="column">
