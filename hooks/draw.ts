@@ -1,4 +1,4 @@
-import type { Song } from './song'
+import type { Line, Song } from './song'
 import { partsOf, sectionsOf } from './song'
 
 // What every drawing of the stage is built with: fonts, colors, timing and
@@ -91,6 +91,56 @@ export function inTurn(items: readonly { at: number; text: string; attrs: string
     .join('')
 }
 
+// The words of a line, as shown, in lower case.
+const wordsOf = (line: Line) => line.syls.map(s => s.text).join('').toLowerCase()
+
+// When the line that holds `word` starts (the nth that does, from 0), or undefined.
+export function lineAt(song: Song, word: string, nth = 0) {
+  return song.lines.filter(line => wordsOf(line).includes(word))[nth]?.start
+}
+
+// When `word` itself is sung (the nth time, from 0), or undefined.
+export function wordAt(song: Song, word: string, nth = 0) {
+  const times: number[] = []
+  for (const line of song.lines) {
+    const words = wordsOf(line)
+    for (let i = words.indexOf(word); i >= 0; i = words.indexOf(word, i + word.length)) {
+      let from = 0
+      for (const syl of line.syls) {
+        if (i < from + syl.text.length) {
+          times.push(syl.start)
+          break
+        }
+        from += syl.text.length
+      }
+    }
+  }
+  return times[nth]
+}
+
+// A Claude of the extras: the band's own body, smaller, its feet at `feet`, its
+// middle at `x`, in cells of `u`. `walk`: its legs step, a step every `step`
+// seconds, between two begin and end lists. `front` is drawn over it, in its
+// cells (8 wide, 8 high, row 0 the top of its head); `arms` instead of its arms.
+export function extra({ x, feet, u, walk, front = '', arms }: { x: number; feet: number; u: number; walk?: { step: number; begin: string; end?: string }; front?: string; arms?: string }) {
+  const legs = (at: readonly number[], values: string) =>
+    `<g>${walk ? `<animateTransform attributeName="transform" type="translate" values="${values}" dur="${sec(2 * walk.step)}" begin="${walk.begin}"${walk.end ? ` end="${walk.end}"` : ''} calcMode="discrete" repeatCount="indefinite"/>` : ''}${at.map(lx => box(lx, 6, 1, 2, ORANGE)).join('')}</g>`
+  return (
+    `<g transform="translate(${n1(x - 4 * u)} ${n1(feet - 8 * u)}) scale(${u})" shape-rendering="crispEdges">` +
+    box(0, 0, 8, 6, ORANGE) + (arms ?? box(-1.5, 2, 1.5, 1.5, ORANGE) + box(8, 2, 1.5, 1.5, ORANGE)) +
+    legs([0, 5], '0 0;0 -0.8') + legs([2, 7], '0 -0.8;0 0') + box(1, 1, 1, 1, '#000') + box(6, 1, 1, 1, '#000') + `${front}</g>`
+  )
+}
+
+// When something of the chaos happens, `offset` seconds into it: a begin list,
+// on the button's press and at the song's own moment (see chaos.ts).
+export type At = (offset: number) => string
+
+// The chaos of an album's place, ten seconds long: what the sign says, what
+// happens behind the band (over the room) and in front of it, both in the
+// stage's own frame. All of it is hidden before it starts and after it ends.
+export type Chaos = { sign: string; back?: string; front?: string }
+
 export const LEAF = 'M0 0 C -14 -16 -36 -18 -50 -8 C -36 4 -16 6 0 0 Z'
 
 // A scenery: what a song puts on the stage around the band, which stays the same.
@@ -106,6 +156,9 @@ export type Scenery = {
   // The piece beside the singer, in a frame of its own: 400 wide, standing on
   // the floor at (300, 545), drawn at 0.36 of its size.
   prop: (song: Song) => string
+  // What the song brings out behind the band, over the room, in the stage's own
+  // frame (1080 × 224); it takes no taps.
+  backdrop?: (song: Song) => string
   // What crosses the whole stage, over the band, in the stage's own frame
   // (1080 × 224); it takes no taps, which reach the singer beneath.
   overlay?: (song: Song) => string
@@ -136,4 +189,6 @@ export type Ambience = {
   // What stands in front of the band, over it (a crowd), in the stage's own
   // frame; it takes no taps, which reach the singer beneath.
   front?: (song: Song) => string
+  // Its ten seconds of chaos, on the red button and at the song's climax.
+  chaos?: (song: Song, at: At) => Chaos
 }

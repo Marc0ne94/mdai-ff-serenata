@@ -1,6 +1,9 @@
 import { AMBIENCES } from './ambiences'
+import { shot } from './camera'
+import { button, chaosAt, chaosSign } from './chaos'
 import { box, dropLights, FONT, GOLD, HEIGHT, n1, NEON, ORANGE, random, sec, shift, SKIN, toggle, WIDTH } from './draw'
 import type { Ambience, Scenery } from './draw'
+import { extras } from './extras'
 import { SCENERIES } from './sets'
 import type { Song } from './song'
 import { ambienceOf, partsOf, sectionsOf } from './song'
@@ -542,20 +545,24 @@ export function band(runId: number, song: Song) {
     BAND_END: song.sections ? end - song.bar : 15 * song.bar,
     PULSE: song.pulse ?? song.beat,
   }
+  const chaos = AMBIENCE.chaos?.(song, chaosAt(song))
   try {
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}"><!-- run ${runId} --><!-- song ${song.id} -->
 ${DEFS}${AMBIENCE.defs ?? ''}${SCENERY.defs ?? ''}
 <g clip-path="url(#stage)">
-${room()}
-${neon()}
-${lights()}
-${drummer()}
+${shot(SONG, 'far', `${room()}
+${SCENERY.backdrop ? `<g pointer-events="none">${SCENERY.backdrop(SONG)}</g>` : ''}${chaos?.back ? `<g pointer-events="none">${chaos.back}</g>` : ''}
+${neon()}${chaos ? chaosSign(SONG, chaos) : ''}
+${lights()}`)}
+${shot(SONG, 'mid', `${drummer()}
 ${bassist()}
 ${keyboardist()}
 ${amp()}
 <g transform="translate(${ROSE_X} 216) scale(0.36) translate(-300 -545)">${SCENERY.prop(SONG)}</g>
-${singer()}${AMBIENCE.front ? `<g pointer-events="none">${AMBIENCE.front(SONG)}</g>` : ''}${SCENERY.overlay ? `<g pointer-events="none">${SCENERY.overlay(SONG)}</g>` : ''}
-${taps()}
+${singer()}`)}
+${shot(SONG, 'near', `${AMBIENCE.front ? `<g pointer-events="none">${AMBIENCE.front(SONG)}</g>` : ''}${SCENERY.overlay ? `<g pointer-events="none">${SCENERY.overlay(SONG)}</g>` : ''}${chaos?.front ? `<g pointer-events="none">${chaos.front}</g>` : ''}<g pointer-events="none">${extras(SONG, runId)}</g>`)}
+${button(SONG)}
+${shot(SONG, 'mid', taps())}
 </g>
 </svg>`
   } finally {
