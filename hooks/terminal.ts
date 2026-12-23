@@ -195,7 +195,7 @@ function momentOf(song: Song, t: number, size: Fit): Moment {
   const H = 2 * size.stage
   const isDrop = part === 'drop'
   // The song's own beat, also in the songs that play in double time: a frame
-  // every tenth of a second would lose the faster one. Two of the fastest rock's.
+  // every tenth of a second would lose the faster one. In the fastest rock, two of its beats.
   const beats = t / (song.beat < 0.45 ? 2 * song.beat : song.beat)
   return {
     song,
@@ -731,7 +731,7 @@ const LYRE = {
   small: ['BBBBBB', 'B.SS.B', 'B.SS.B', 'B.SS.B', 'WWWWWW', 'WDDDDW', '.WWWW.'],
   middle: ['BBBBBBBBB', '.B.....B.', '.B.S.S.B.', '.B.S.S.B.', '.B.S.S.B.', '.B.S.S.B.', '.WWWWWWW.', '.WDDDDDW.', '.WDDDDDW.', '..WWWWW..'],
 }
-// The double bass, taller than who plays it, on its pin.
+// The double bass, taller than the one who plays it, on its pin.
 const CONTRABASS = {
   colors: { N: 0xb87a3c, K: 0x221111, B: 0x5a2210, L: 0xc8661e, H: 0xee9944, F: 0x994411 },
   small: ['.NN...', '..NK..', '..NK..', '..NK..', '..NK..', '.BNKB.', 'BHNKLB', '.BNKB.', 'BHNKLB', 'BHLLLB', 'BLLLLB', '.BBBB.'],
@@ -874,7 +874,7 @@ function keyboardist({ c, m, place, s, cx, feet }: Player) {
     const wide = art[0]?.length ?? 0
     const [left, keys] = [Math.round(cx - wide / 2), feet - art.length]
     c.art(left + wide - (lid[0]?.length ?? 0), keys - lid.length, lid, HARPSICHORD.colors)
-    // Who plays it sits at its left end, a hand at a time on the keys.
+    // The one who plays it sits at its left end, a hand at a time on the keys.
     const seat = left + s.w / 2 + 1
     claude(c, s, seat, feet, BACK, { ...pose, arms: [null, null], isBlinking: blinks(m.t, 3.2) }, place.hat)
     c.art(left, keys, art, HARPSICHORD.colors)
@@ -1577,7 +1577,7 @@ function set(c: Canvas, m: Moment) {
   c.box(0, hem, W, 1, GILT)
 }
 
-// A hat folded out of a sheet of paper, on who works behind the scenes.
+// A hat folded out of a sheet of paper, on whoever works behind the scenes.
 const paperHat = (c: Canvas, x: number, y: number) => [10, 6, 2].forEach((wide, j) => c.box(x + 4 - wide / 2, y - 1 - j, wide, 1, j ? 0xf4f1e4 : 0xccc6b0))
 
 // The curtain of the house, before the band: under its hem there are only feet.
@@ -1679,8 +1679,8 @@ function statue(c: Canvas, m: Moment): Label[] {
   return [plate, board(left - 3.5, Math.floor(neck / 2) + 2, way === 'on' ? 'SÌ!' : 'NO!', 0xffffff, way === 'on' ? 0x228844 : 0xaa2233)]
 }
 
-// Who is at work at the piece on the pedestal, where there is room for one more
-// at its left: a step nearer to it, or back to have a look.
+// Whoever is at work at the piece on the pedestal, where there is room for one
+// more at its left: a step nearer to it, or back to have a look.
 function worker(c: Canvas, m: Moment, isNear: boolean, pose: Partial<Pose>, tool: (x: number, y: number) => void) {
   const { x, s } = plinthOf(m)
   if (m.level !== 'big' && x - s.w - 8 < m.at.bassist) return
@@ -1878,7 +1878,7 @@ function ballet(c: Canvas, m: Moment) {
 }
 
 // «SEI TU!»: "six", and "it is you": the two words as tall as there is room for,
-// one at each side of the singer, and an arrow that points at who is reading, at
+// one at each side of the singer, and an arrow that points at whoever is reading, at
 // the prompt under the stage.
 function closing(c: Canvas, m: Moment) {
   const { song, t, W, H, at, level } = m

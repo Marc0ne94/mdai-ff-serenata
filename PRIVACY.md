@@ -11,6 +11,9 @@ Serenata collects no data.
   song picked last in each collection, the sound and voice picked for each
   song, and whether the settings are shown.
 
-To remove those settings, uninstall the plugin (see the README).
+Those settings are in one small file of the folder `.claude/plugins/store`, in
+your home folder; its name starts with `serenata`. Uninstalling the plugin may
+leave it there: delete the file to remove them. Claude Code also deletes it by
+itself once it has gone unused for as long as its `cleanupPeriodDays` setting says.
 
 Questions: open an issue at https://github.com/Marc0ne94/mdai-ff-serenata/issues

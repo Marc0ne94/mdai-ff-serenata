@@ -36,8 +36,10 @@ const showSettings = atom({ plugin: 'serenata', key: 'showSettings' } as const, 
 // What plays now; a reload starts these over, and its audio ends on its own.
 let playing: AbortController | null = null
 let timers: { cancel: () => void }[] = []
-// Whether a song has started since the module loaded (see sing).
+// Whether a song has started since the module loaded, and the surfaces the band
+// has been drawn on (see sing).
 let isWarm = false
+const drawnOn = new Set<string>()
 // The stage in a terminal, while one is drawn there, and what paints its frames.
 type Screen = { requestId: string; key: string; id: number; song: Song; size: Fit; cells: string; refused: number }
 let screen: Screen | null = null
@@ -74,7 +76,9 @@ async function sing($: EngineInterface) {
   const asset = assetOf(song, sound, voice)
   // The surface takes a while to set up its first drawing of a session, while
   // the audio starts at once: the first song waits for the quiet band's badge.
-  const wait = isWarm ? 150 : 1200
+  // A terminal draws at once: where the band is on nothing else, no song waits.
+  const isInstant = drawnOn.size === 1 && drawnOn.has('terminal')
+  const wait = isWarm || isInstant ? 150 : 1200
   isWarm = true
   timers.push($.clock.after(wait, () => void start($, controller, song, asset)))
 }
@@ -363,9 +367,12 @@ async function raise($: EngineInterface, stage: Pick<Screen, 'requestId' | 'key'
   return cells
 }
 
-// Who asked Claude Code for less motion sees the words, without the stage.
+// Whoever asked Claude Code for less motion sees the words, without the stage. An
+// older Claude Code may answer with all of its settings, not the one asked for.
 async function wantsLessMotion($: EngineInterface) {
-  return (await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => false)) === true
+  const told: unknown = await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => false)
+
+  return told === true || (told !== null && typeof told === 'object' && 'prefersReducedMotion' in told && told.prefersReducedMotion === true)
 }
 
 // How wide a terminal draws each piece of the row while a song plays: a button
@@ -382,8 +389,8 @@ function widthsOf({ song, sound, voice, isOpen }: Picked, title: string) {
   return [...widths, (isOpen ? close : open).length + 4]
 }
 
-// What a command answers: words for the person alone, which no request to the
-// model carries, so the band costs no tokens however it is asked to sing.
+// What a command answers: words for the person alone, which from Claude Code
+// 2.1.326 on no request to the model carries, so that they cost no tokens.
 const answer = (text: string) => ({ text, isTextDisplayOnly: true }) as const
 
 // Shows or hides the band, and remembers the choice for the next sessions.
@@ -472,6 +479,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     if (e.props.hasSurvey || !(await read($, isShown))) return next(e)
+    drawnOn.add(e.surface)
     const current = await read($, run)
     const p = await picked($)
 
@@ -538,8 +546,6 @@ export const register: Register = on => {
 
     if (e.surface === 'terminal') {
       const { Box, Button, Raster, Select, Text } = $.ui.resolve(e)
-      // A terminal draws at once: here not even the first song waits (see sing).
-      isWarm = true
       const { bodyColumns, maxRows } = e.props
       const isSinging = current !== null && !current.isOver
       const rowsWith = (title: string) => rowsOf(widthsOf(p, title), bodyColumns, GAP)
@@ -566,7 +572,8 @@ export const register: Register = on => {
       const most = e.viewport?.isFullscreen ? maxRows : Math.floor(maxRows * 0.6)
       const room = most - rowsWith(title)
       const size = isSinging && playing && !isFolded ? fit(bodyColumns, room, !(await wantsLessMotion($))) : null
-      if (!current || !size) {
+      // A Claude Code that cannot paint cells has the row alone.
+      if (!current || !size || !Raster) {
         darken()
 
         return row

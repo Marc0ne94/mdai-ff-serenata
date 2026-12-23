@@ -98,11 +98,12 @@ test('a command answers with a line for the person, leaves the model no note, an
   })
   for (const [command, args] of [['serenata', ''], ['serenata', 'off'], ['serenata', 'on'], ['canta', ''], ['canta', '2'], ['canta', 'boh']] as const) {
     const answer = await $.command.run({ command, args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 80 } })
-    // `context` would be a message to the model that nobody sees. `text` is read
-    // by the model too, with the command typed, at the person's next message (a
-    // press of Canta types none): so one line, or the list of the songs to who
-    // asks for one there is not.
+    // `context` would be a message to the model that nobody sees, and a `text` not
+    // marked for display only would be read by the model with the person's next
+    // message, as an older Claude Code has it read all the same: so one line, or
+    // the list of the songs for whoever asks for one there is not.
     expect(answer.context).toBeUndefined()
+    expect(answer).toMatchObject({ isTextDisplayOnly: true })
     expect(answer.text?.length ?? 0).toBeLessThan(args === 'boh' ? 60 * (SONGS.length + 1) : 120)
     await clock.advance(2000)
   }
@@ -184,8 +185,10 @@ const named = (move: Piece) => `${move.text.slice(0, 200)} in ${move.inside?.tex
 
 // It moves with SMIL alone: the radio draws the stage a second of the song at a
 // time, so nothing may need a script, a style (but for the hand over what takes a
-// press), or another animation's end. The only events are presses, of a piece on the
-// stage that takes them (a double press too: it puts the singer's flower away).
+// press, and for words that a double press must not select), or another animation's
+// end. The only events are presses, of a piece on the stage that takes them (a double
+// press too: it puts the singer's flower away).
+const STYLES = ['cursor:pointer', 'user-select:none']
 const takesPresses = (piece: Piece | undefined): boolean =>
   !piece || (piece.attrs['pointer-events'] ? piece.attrs['pointer-events'] !== 'none' : takesPresses(piece.inside))
 const onlySmil: Rule = ({ pieces }) => {
@@ -193,7 +196,7 @@ const onlySmil: Rule = ({ pieces }) => {
 
   return [
     ...pieces.filter(({ tag }) => /^(style|script|image|foreignObject|mask)$/i.test(tag)).map(({ text }) => `not SMIL: ${text}`),
-    ...pieces.filter(({ attrs }) => Object.entries(attrs).some(([name, value]) => /^(on\w+|style|class)$/i.test(name) && `${name}:${value}` !== 'style:cursor:pointer')).map(({ text }) => `a script or a style: ${text}`),
+    ...pieces.filter(({ attrs }) => Object.entries(attrs).some(([name, value]) => /^(on\w+|style|class)$/i.test(name) && !(name === 'style' && STYLES.includes(value)))).map(({ text }) => `a script or a style: ${text}`),
     ...pieces.filter(isMove).flatMap(move =>
       [...moments(move.attrs.begin), ...moments(move.attrs.end)]
         .filter(moment => Number.isNaN(seconds(moment)) && !pressable.has(pressedIn(moment) ?? '-'))
@@ -437,8 +440,8 @@ const redButton: Rule = ({ song, pieces }) => {
 
 // Nothing wider and higher than LARGE, in units of the stage, may go on showing
 // and going, or going light and dark, with less than QUICK seconds from a change
-// to the next; and nothing WIDE may even once. Who is sensitive to flashes
-// watches too.
+// to the next; and nothing WIDE may even once. Those sensitive to
+// flashes watch too.
 const LARGE = 60
 const WIDE = STAGE.width / 4
 const QUICK = 1 / 3
@@ -587,6 +590,10 @@ test('every stage gets to the desktop app whole', SLOW, () => {
   expect(broken(keptWhole)).toEqual([])
 })
 
+test('quick presses on a stage select none of its words', SLOW, () => {
+  expect(broken(({ svg }) => (/^<svg [^>]*style="user-select:none"/.test(svg) ? [] : ['its words can be selected']))).toEqual([])
+})
+
 test('every id on a stage is given once, and every one named is there', SLOW, () => {
   expect(broken(idsMeet)).toEqual([])
 })
@@ -664,7 +671,7 @@ test('at the opera each thing comes on its word, one set at a time, and at the e
   expect(turning.filter(t => t >= song.lines.at(-1)!.start)).toEqual([])
 })
 
-test('at the opera a gag comes on only behind the scenes, and never in front of who sings', () => {
+test('at the opera a gag comes on only behind the scenes, and never in front of the singer', () => {
   const song = SONGS.find(({ id }) => id === 'opus')!
   const seen = Array.from({ length: 60 }, (_, run) => castOf(song, run)).flat()
   expect(seen.length).toBeGreaterThan(0)
@@ -695,7 +702,7 @@ test('each rule catches what it is there for, and lets the rest be', () => {
         group(lit('to="0" dur="1s" begin="a.click"')),
         `<g pointer-events="none"><g id="a">${lit('to="0" dur="1s" begin="a.click"')}</g></g>`,
       ],
-      right: [`<g id="a">${lit('to="0" dur="1s" begin="a.click+0.50s;-3.00s;.5s" end="9s"')}</g>`],
+      right: [`<g id="a" style="cursor:pointer">${lit('to="0" dur="1s" begin="a.click+0.50s;-3.00s;.5s" end="9s"')}</g>`, '<g style="user-select:none"/>'],
     }],
     [keptWhole, {
       wrong: ['<mask/>', '<g cursor="pointer"/>', '<use><set attributeName="href" to="#a"/></use>', '<use><set attributeName="xlink:href" to="#a"/></use>', '<g><set attributeName="onclick" to="a()"/></g>'],

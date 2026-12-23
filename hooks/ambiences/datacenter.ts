@@ -230,7 +230,7 @@ function chaos(song: Song, at: At) {
   const water = (y: number, fill: string, dx: number) =>
     `<g transform="translate(0 100)"><animateTransform attributeName="transform" type="translate" values="0 100;0 0;0 0;0 100" keyTimes="0;.2;.86;1" begin="${at(1)}" dur="7.8s"/>` +
     `<g><animateTransform attributeName="transform" type="translate" values="0 0;${dx} 0" begin="${at(1)}" dur="2.6s" repeatCount="3"/><use href="#datacenterWave" y="${y}" fill="${fill}"/><use href="#datacenterWave" y="${y + 5}" fill="#fff" opacity="0.18"/></g></g>`
-  // Lifebuoys for who stands on the floor.
+  // Lifebuoys for those who stand on the floor.
   const ring = (x: number, y: number, size: number, from: number) =>
     `<g transform="translate(${x} ${y})"><g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="0;${n1(size * 1.2)};${size};${size};0" keyTimes="0;.05;.08;.96;1" begin="${at(from)}" dur="6s"/>` +
     `<g><animateTransform attributeName="transform" type="rotate" values="-5;5;-5" begin="${at(from)}" dur="1.5s" repeatCount="4"/><use href="#datacenterRing"/></g></g></g>`

@@ -994,7 +994,8 @@ export function band(runId: number, song: Song) {
     const chaos = AMBIENCE.chaos?.(song, chaosAt(song))
     // The camera grows and shrinks the words on the stage without end: drawn to
     // their exact shape, a browser does not have to lay them out anew each time.
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" text-rendering="geometricPrecision"><!-- run ${runId} --><!-- song ${song.id} -->
+    // And quick taps on the band do not select them, as a double click would.
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" text-rendering="geometricPrecision" style="user-select:none"><!-- run ${runId} --><!-- song ${song.id} -->
 ${DEFS}${AMBIENCE.defs ?? ''}${SCENERY.defs ?? ''}
 <g clip-path="url(#stage)">
 ${shot(SONG, 'far', `${room()}

@@ -31,7 +31,7 @@ const PACE = 0.025
 // How far to one side it goes, of the 540 that would show a plane's edge.
 const BASSIST = 440
 const DRUMS = -200
-// All the way, to who pastes a strip on the playbill of «Opus 5.6».
+// All the way, to the one who pastes a strip on the playbill of «Opus 5.6».
 const PLAYBILL = -540
 // The knock, gone in a beat: the band and the room jump, not what stands in front.
 const KNOCK = [1.015, 1.005, 1] as const

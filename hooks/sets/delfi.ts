@@ -373,7 +373,7 @@ function bust(song: Song) {
       return turn
     })
     .join('')
-  // It winks at who is watching: asked who is the wisest, at «per te», and last.
+  // It winks at whoever is watching: asked who is the wisest, at «per te», and last.
   const winks = [asked === undefined ? undefined : asked + 0.6, wordAt(song, 'per te'), outroAt + 4.6].filter(t => t !== undefined)
   const wink =
     `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${winks.map(sec).join(';')}" dur="0.8s"/>` +

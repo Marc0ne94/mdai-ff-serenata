@@ -70,7 +70,7 @@ function house(song: Song) {
     `<animateTransform attributeName="transform" type="translate" values="0 0;7.5 -27" dur="1.5s" repeatCount="indefinite"/>` +
     puffs.map(([x, y, seen]) => `<circle cx="${x}" cy="${y}" r="9"><animate attributeName="opacity" values="${seen}" dur="1.5s" repeatCount="indefinite"/></circle>`).join('')
   // An eye, from when the house wakes up: at each «Perché non a casa?» it looks
-  // at who is on one side, then on the other.
+  // at whoever is on one side, then on the other.
   const eye =
     wakes === undefined || asks === undefined
       ? ''

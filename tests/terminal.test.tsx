@@ -155,6 +155,28 @@ test('in a terminal the first song starts at once, its row in words that a narro
   await narrow.unmount()
 })
 
+test('where a desktop shows the band too, the first song waits for it', async ($, on) => {
+  mock.store(on)
+  const clock = mock.clock(on, { now: 1000 })
+  painter(on)
+  let played = 0
+  on('audio.play', () => {
+    played++
+
+    return new Promise(() => {})
+  })
+  const terminal = await $.ui.mount(BAND)
+  const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await desktop.press({ key: 'sing' })
+  await clock.advance(1000)
+  expect(played).toBe(0)
+  await clock.advance(300)
+  expect(played).toBe(1)
+  await desktop.press({ key: 'stop' })
+  await desktop.unmount()
+  await terminal.unmount()
+})
+
 test('with the band off nothing is painted', async ($, on) => {
   const clock = session(on)
   const blits = painter(on)
@@ -202,7 +224,7 @@ test('behind a dialog the stage only tries now and then; it is back with it, and
 test('folded, too narrow or on the desktop there is no stage; with less motion only the words', async ($, on) => {
   const clock = session(on)
   const blits = painter(on)
-  let isCalm = false
+  let isCalm: unknown = false
   on('settings.read', () => ({ value: { prefersReducedMotion: isCalm } }))
   for (const site of [
     { ...BAND, props: { ...BAND.props, isCollapsed: true } },
@@ -218,10 +240,14 @@ test('folded, too narrow or on the desktop there is no stage; with less motion o
     await ui.unmount()
   }
 
-  isCalm = true
-  const ui = await singing($, clock)
-  expect((await ui.find({ type: 'Raster' }))?.props.rows).toBe(3)
-  await ui.unmount()
+  // Asked for one setting, an older Claude Code may answer with all of them.
+  for (const [told, onlyWords] of [[true, true], [{ prefersReducedMotion: true }, true], [{ prefersReducedMotion: false }, false]] as const) {
+    isCalm = told
+    const ui = await singing($, clock)
+    expect((await ui.find({ type: 'Raster' }))?.props.rows === 3).toBe(onlyWords)
+    await ui.press({ key: 'stop' })
+    await ui.unmount()
+  }
 })
 
 test('the stage takes the room there is, the words first', () => {
@@ -358,7 +384,7 @@ test('each song has a stage of its own: no two look the same in their verses', (
   expect(new Set(looks).size).toBe(SONGS.length)
 })
 
-test('at the opera the curtain, the masterpiece, 5 . 6 and SEI TU! come on their words, and nothing covers who sings', () => {
+test('at the opera the curtain, the masterpiece, 5 . 6 and SEI TU! come on their words, and nothing covers the singer', () => {
   const song = songOf('opus')
   const { beat, outroAt, duration } = song
   const at = (word: string, nth = 0) => wordAt(song, word, nth) ?? NaN

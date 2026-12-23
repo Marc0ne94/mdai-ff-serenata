@@ -5,8 +5,8 @@ import type { AmbienceId, Song } from './song'
 import { ambienceOf, sectionsOf } from './song'
 
 // The extras: small things that happen once and are not in the script, picked
-// for each run of the song out of a pool, so no two shows are the same. The
-// radio always draws run 0, and always gets the same ones.
+// anew for each run of the song out of a pool. The radio always draws run 0, and
+// always gets the same ones.
 // Whoever comes on is a Claude of the place, with its laurel, headset or
 // helmet: one drawing for all (#extrasClaude), its legs stepping whenever one
 // of them walks, as no two gags are ever on at once.

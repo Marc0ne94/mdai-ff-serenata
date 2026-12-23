@@ -178,7 +178,7 @@ function belt(song: Song) {
   return (
     `<g clip-path="url(#cutoverBelt)"><path d="M0 107.5H930" stroke="#4b5060" stroke-width="7"/><path d="M0 107.5H930" stroke="#1a1c24" stroke-width="4" stroke-dasharray="16 8">${tread}</path>` +
     `<g transform="translate(0 75)" font-size="27" fill="#04301a">${queue}${jam}${run}${rider}${pile}${words}</g></g>` +
-    // The gate, tall enough for who rides in with his arms up.
+    // The gate, tall enough for the one who rides in with his arms up.
     `<path d="M926 38h38v75h-38z" fill="#22252e" stroke="${STEEL}" stroke-width="2"/>${shape('M931 60h28v48h-28z', '#03100a')}<text x="945" y="54" font-size="13" fill="${GREEN}">PRD</text>`
   )
 }

@@ -204,7 +204,7 @@ function stallRow(song: Song, y: number, late: number, side: number, ...people: 
   return `<g transform="translate(0 ${y})"><g>${jump}${each(1)}<g>${fly}${each(2)}</g></g>${people.map(p => `<use href="#teatroSeat" x="${p[0]}"/>`).join('')}</g>`
 }
 
-// A bubble that pops up at some moments over who speaks at (x, y), and its words.
+// A bubble that pops up at some moments over whoever speaks at (x, y), and its words.
 const bubble = (x: number, y: number, dur: number, times: readonly number[], words: string) =>
   `<g transform="translate(${x} ${y})"><g transform="scale(0)">${move('scale', '0;1.15;1;1;0', dur, list(times), ' keyTimes="0;.1;.16;.92;1"')}<use href="#teatroSay"/>${words}</g></g>`
 

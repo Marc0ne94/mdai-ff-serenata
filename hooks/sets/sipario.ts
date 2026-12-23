@@ -218,7 +218,7 @@ function backstage(c: Cues) {
   const tries =
     `<path fill="#8bd" stroke="#a62" stroke-width="10" d="M-30-72h60V0h-60z"/><path fill="none" stroke="#ffd" stroke-width="6" stroke-dasharray="0 12" d="M-30-72h60V0h-60z"/><path stroke="#def" d="M-22-42L-6-60M-22-26L8-60"/>${claude(0, -1, 5)}` +
     `<path transform="translate(0 -40)">${drawn('#fc3;#213;#c23', 3 * c.beat, c.sews, 3, 'fill')}${drawn('M-16 0V-14l8 6 8-9 8 9 8-6V0z;M-22 0v-4h9v-18h26v18h9v4z;M-26 4Q-16-24 0-24T26 4Q0-8-26 4z', 3 * c.beat, c.sews, 3)}</path>`
-  // Who sings under the shower, his tub hung from the ropes: at the high note the water stops in the air.
+  // The one who sings under the shower, his tub hung from the ropes: at the high note the water stops in the air.
   const sings =
     `<path stroke="${ROPE}" stroke-width="2" d="M-33-9V-80M33-9V-80"/><path fill="#357" d="M-30-54h60V0h-60z"/><path fill="none" stroke="#bcd" d="M27 0V-51H2M-12-44H16"/>${claude(4, -2, 4)}<path d="M-1-20h10v7H-1z"/>` +
     `<path stroke="#9df" stroke-width="3" stroke-dasharray="7 6" d="M-15-38V-12M24-38V-12"><animate attributeName="stroke-dashoffset" values="0;-65" dur="${sec(c.high - c.sings)}" begin="${sec(c.sings)}" fill="freeze"/></path>` +
