@@ -1,6 +1,6 @@
 import type { Scenery } from '../draw'
-import { dropLights, inTurn, n1, random, sec } from '../draw'
-import type { Song } from '../song'
+import { box, dropLights, inTurn, n1, random, sec, wordAt } from '../draw'
+import type { Line, Song } from '../song'
 
 // The scenery of Dimmi cos'è. On the wall a screen where the Claude looks the
 // word up, and what comes back as it sings: nothing found, not a number, a
@@ -8,17 +8,33 @@ import type { Song } from '../song'
 // of pixels on a stand, empty, a question mark in it: it fills from its tip
 // up while the song goes, a row every three lines, and when the last line
 // answers, the question mark goes; it beats in the drops. Over the stage a
-// mirror ball, whose specks of light drift across the room in the drops
-// (small and slow: nothing flashes). And a heart on a stick for the singer's
-// hand.
+// mirror ball, whose big spots of light wheel slowly round the room in the
+// drops. The books it has read pile up at the first line, and topple when it
+// counts them. When the refrain asks, the other three think of an answer each,
+// all wrong; the noise of a heart runs along the wall as a trace; the bug walks
+// out of the screen, until you write; and at the last line a heart of light
+// bulbs, as high as the stage, comes on behind the band. And a heart on a stick
+// for the singer's hand.
 
 const MONO = "Menlo, 'SF Mono', monospace"
 const PINK = '#ff4f86'
 
+const BALL = { x: 790, y: 32, r: 17 }
+// The big heart, round its middle; and the bubble of a thought, over its owner.
+const BIG = 'M0 -80C-18 -104 -62 -110 -98 -107C-148 -102 -178 -68 -173 -24C-166 32 -72 62 0 106C72 62 166 32 173 -24C178 -68 148 -102 98 -107C62 -110 18 -104 0 -80Z'
+const BUBBLE = 'M-36 -22h72v4h4v36h-4v4h-72v-4h-4v-36h4zM-5 26h10v8h-10zM-1 37h6v5h-6z'
+
 const DEFS = `<defs>
-<clipPath id="domandaBall"><circle cx="790" cy="30" r="13"/></clipPath>
+<clipPath id="domandaBall"><circle cx="${BALL.x}" cy="${BALL.y}" r="${BALL.r}"/></clipPath>
 <radialGradient id="domandaGlow"><stop offset="0" stop-color="#ff7aa8" stop-opacity="0.8"/><stop offset="1" stop-color="#ff7aa8" stop-opacity="0"/></radialGradient>
+${['#ff9ad5', '#9ffcff', '#ffd166'].map((color, i) => `<radialGradient id="domandaSpot${i}"><stop offset="0.45" stop-color="${color}" stop-opacity="0.7"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`).join('')}
+<path id="domandaHeart" d="${BIG}" pathLength="60"/>
+<path id="domandaBubble" d="${BUBBLE}" fill="#fff"/>
 </defs>`
+
+const startsWith = (line: Line, words: string) => line.syls.map(s => s.text).join('').startsWith(words)
+// The line that starts with these words, or undefined.
+const lineOf = (song: Song, words: string) => song.lines.find(line => startsWith(line, words))
 
 // ---------- the screen on the wall ----------
 
@@ -34,6 +50,7 @@ function screen(song: Song) {
     { at: at(4), text: '???', attrs: answer('#ffd166') },
     { at: at(8), text: 'chimica?', attrs: green },
     { at: at(9), text: 'bug?', attrs: green },
+    { at: at(10), text: 'ciao!', attrs: answer('#fff') },
     { at: at(12), text: '…', attrs: green },
     { at: at(14), text: '???', attrs: answer('#ffd166') },
     { at: at(17), text: 'TU ♥', attrs: answer(PINK) },
@@ -87,28 +104,201 @@ function heart(song: Song) {
 
 // ---------- the mirror ball over the stage ----------
 
-function ball(song: Song) {
-  const lit = dropLights(song)
-  const r = random(307)
-  const x = 790
-  const y = 30
+function ball() {
+  const { x, y, r } = BALL
   let facets = ''
-  for (let i = -2; i <= 2; i++) {
-    facets +=
-      `<line x1="${x - 13}" y1="${y + i * 5}" x2="${x + 13}" y2="${y + i * 5}" stroke="#7a86a8" stroke-width="0.8"/>` +
-      `<line x1="${x + i * 5}" y1="${y - 13}" x2="${x + i * 5}" y2="${y + 13}" stroke="#7a86a8" stroke-width="0.8"/>`
+  for (let i = -2; i <= 2; i++) facets += `M${x - r} ${y + i * 6}h${2 * r}M${x + i * 6} ${y - r}v${2 * r}`
+  return (
+    `<path d="M${x} 0V${y - r}" stroke="#55556a" stroke-width="1.5"/>` +
+    `<g clip-path="url(#domandaBall)"><circle cx="${x}" cy="${y}" r="${r}" fill="#cfd6e6"/><path d="${facets}" stroke="#7a86a8"/><circle cx="${x - 5}" cy="${y - 6}" r="5" fill="#fff" opacity="0.7"/></g>`
+  )
+}
+
+// Its light on the room in the drops: big spots wheeling round the ball, wide
+// and flat as the room is, once in sixty-four beats.
+function spots(song: Song) {
+  const { on, off } = dropLights(song)
+  const r = random(311)
+  const lit = ['', '', '']
+  let n = 0
+  for (const ring of [150, 290, 430, 580, 740]) {
+    const count = Math.round(ring / 90)
+    for (let i = 0; i < count; i++) {
+      const angle = ((i + r() * 0.4) / count) * 2 * Math.PI
+      lit[n++ % 3] += `<circle cx="${Math.round(Math.cos(angle) * ring)}" cy="${Math.round(Math.sin(angle) * ring)}" r="36"/>`
+    }
   }
-  const mirror =
-    `<line x1="${x}" y1="0" x2="${x}" y2="${y - 13}" stroke="#55556a" stroke-width="1.5"/>` +
-    `<g clip-path="url(#domandaBall)"><circle cx="${x}" cy="${y}" r="13" fill="#cfd6e6"/>${facets}<circle cx="${x - 4}" cy="${y - 5}" r="4" fill="#fff" opacity="0.7"/></g>`
-  const colors = ['#ffffff', '#ff9ad5', '#9ffcff', '#ffd166']
-  let specks = ''
-  for (let i = 0; i < 16; i++) {
-    specks +=
-      `<rect x="${n1(40 + r() * 1000)}" y="${n1(20 + r() * 190)}" width="3" height="3" fill="${colors[i % colors.length]}">` +
-      `<animateTransform attributeName="transform" type="translate" values="0 0;${n1(30 + r() * 40)} ${n1((r() - 0.5) * 10)};0 0" dur="${sec(8 * song.beat)}" begin="${sec(r() * 2)}" repeatCount="indefinite"/></rect>`
+  const fade = (values: string, begin: string) => `<animate attributeName="opacity" values="${values}" dur="0.9s" begin="${begin}" fill="freeze"/>`
+  return (
+    `<g opacity="0">${fade('0;0.6', on)}${fade('0.6;0', off)}<g transform="translate(${BALL.x} ${BALL.y + 20}) scale(1 0.55)"><g>` +
+    `<animateTransform attributeName="transform" type="rotate" values="0;360" dur="${sec(64 * song.beat)}" begin="${on}" end="${off}" repeatCount="indefinite"/>` +
+    `${lit.map((circles, i) => `<g fill="url(#domandaSpot${i})">${circles}</g>`).join('')}</g></g></g>`
+  )
+}
+
+// ---------- the books ----------
+
+// All the books it has read fall in a pile, one a beat, each in a language of
+// its own; when it counts them, round and round, the pile sways one way and the
+// other, topples and tumbles off, gone as the refrain comes in.
+function books(song: Song) {
+  const [read, count] = [lineOf(song, 'Ho letto'), lineOf(song, 'giro e rigiro')]
+  if (!read || !count) return ''
+  const dur = 8 * song.beat
+  const pile = ([['A', PINK, 92], ['Ω', '#2f9bd6', 78], ['Я', '#e0a526', 86], ['ß', '#2fae72', 70], ['ñ', '#8a63d2', 80]] as const)
+    .map(
+      ([letter, color, w], i) =>
+        `<g transform="translate(${[0, 5, -5, 3, -2][i]} ${-15 * i})"><g transform="translate(0 -250)"><animateTransform attributeName="transform" type="translate" values="0 -250;0 0;0 -5;0 0" dur="0.6s" begin="${sec(read.start + i * song.beat)}" fill="freeze"/>` +
+        `<path d="M${-w / 2} -15h${w}v14.4h-${w}z" fill="${color}"/><path d="M${6 - w / 2} -15h4v14.4h-4z"/><text y="-3" font-size="14">${letter}</text></g></g>`,
+    )
+    .join('')
+  return (
+    `<g transform="translate(150 216)" fill="#fff"><g><animateTransform attributeName="transform" type="translate" values="0 0;0 0;-240 0" keyTimes="0;0.65;1" dur="${sec(dur)}" begin="${sec(count.start)}" fill="freeze"/>` +
+    `<g><animateTransform attributeName="transform" type="rotate" values="0 0 0;-7 -46 0;0 0 0;7 46 0;0 0 0;-14 -46 0;-90 -9 -40;-180 0 -37;-270 0 -37" dur="${sec(dur)}" begin="${sec(count.start)}" fill="freeze"/>${pile}</g></g></g>`
+  )
+}
+
+// ---------- what the others think ----------
+
+const RED = '#ff2d55'
+const INK = '#2a1438'
+const said = (text: string, size: number, color: string) =>
+  `<text y="${n1(size * 0.36)}" font-size="${size}" fill="${color}">${text}</text>`
+
+// Who thinks, where, at which word, and what: the first time it is asked, and
+// the second. All wrong.
+const THINKERS: readonly { x: number; y: number; word: string; answers: readonly [string, string] }[] = [
+  { x: 282, y: 62, word: 'numero', answers: [said('42', 34, INK), said('3,14', 27, INK)] },
+  {
+    x: 707,
+    y: 27,
+    word: 'segnale',
+    answers: [
+      `<path d="M-22 14v-7h8v7zM-10 14v-14h8v14zM2 14v-21h8v21zM14 14v-28h8v28z" fill="#1fa15f"/>`,
+      `<path d="M-30 0q7.5 -30 15 0t15 0t15 0t15 0" fill="none" stroke="#1fa15f" stroke-width="5"/>`,
+    ],
+  },
+  {
+    x: 872,
+    y: 62,
+    word: 'errore',
+    answers: [`<path d="M0 -17L21 16H-21Z" fill="#ffb300" stroke="#ffb300" stroke-width="4" stroke-linejoin="round"/>${box(-2, -8, 4, 13, INK)}${box(-2, 8, 4, 4, INK)}`, said(':(', 32, RED)],
+  },
+]
+
+// A bubble over each: a question mark when the refrain asks, its answer at the
+// word that names it, a cross on it when the refrain asks again, and gone.
+function thoughts(song: Song) {
+  const { beat, lines } = song
+  const asked = lines.filter(line => startsWith(line, 'Dimmi'))
+  return THINKERS.map(({ x, y, word, answers }, i) => {
+    const rounds = [0, 1].flatMap(k => {
+      const [from, again, at] = [asked[2 * k], asked[2 * k + 1], wordAt(song, word, k)]
+      if (!from || !again || at === undefined) return []
+      return [{ from: from.start + (1 + i) * beat, at, crossed: again.start + i * beat, to: again.start + (3 + i) * beat }]
+    })
+    if (!rounds.length) return ''
+    const begins = (of: 'from' | 'at' | 'crossed' | 'to') => rounds.map(r => sec(r[of])).join(';')
+    const scale = (values: string, begin: string) => `<animateTransform attributeName="transform" type="scale" values="${values}" dur="0.3s" begin="${begin}" fill="freeze"/>`
+    const between = (to: string, begin: string, end: string) => `<set attributeName="visibility" to="${to}" begin="${begin}" end="${end}"/>`
+    const gone = rounds.map(r => sec(r.to + 0.3)).join(';')
+    return (
+      `<g transform="translate(${x} ${y})"><g transform="scale(0)">${scale('0;1.2;1', begins('from'))}${scale('1;1.2;0', begins('to'))}<use href="#domandaBubble"/>` +
+      `<g>${between('hidden', begins('at'), gone)}${said('?', 34, PINK)}</g>` +
+      rounds.map((r, k) => `<g visibility="hidden">${between('visible', sec(r.at), sec(r.to + 0.3))}${answers[k]}</g>`).join('') +
+      `<g visibility="hidden">${between('visible', begins('crossed'), gone)}<path d="M-27 -15L27 15M27 -15L-27 15" stroke="${RED}" stroke-width="8" stroke-linecap="round">${scale('2;0.9;1', begins('crossed'))}</path></g></g></g>`
+    )
+  }).join('')
+}
+
+// The singer has one thought only, in the break: what it looks like.
+function likeYou(song: Song) {
+  const at = wordAt(song, 'somiglia')
+  const line = lineOf(song, 'so soltanto')
+  if (at === undefined || !line) return ''
+  const scale = (values: string, begin: number) => `<animateTransform attributeName="transform" type="scale" values="${values}" dur="0.3s" begin="${sec(begin)}" fill="freeze"/>`
+  return `<g transform="translate(540 88)"><g transform="scale(0)">${scale('0;1.2;1', at)}${scale('1;1.2;0', line.end)}<use href="#domandaBubble"/>${said('ciao!', 21, '#5b3d86')}</g></g>`
+}
+
+// The noise of the heart it does not have: a trace that runs along the wall
+// behind the band, beats, draws a heart over the singer and ends in the screen.
+function trace(song: Song) {
+  const line = lineOf(song, 'Non ho un cuore')
+  if (!line) return ''
+  const pulse = 'l7 -9 7 9h10l6 10 10 -52 12 68 8 -26'
+  const d = `M0 96H130${pulse}H340${pulse}H518L540 126C500 106 488 72 512 66C528 62 540 72 540 82C540 72 552 62 568 66C592 72 580 106 540 126L562 96H774${pulse}H966`
+  return (
+    `<g fill="none" stroke="#ff7aa8" stroke-width="2.5" stroke-linejoin="round" opacity="0"><animate attributeName="opacity" values="1;1;0" keyTimes="0;0.85;1" begin="${sec(line.start)}" dur="${sec(line.end - line.start + 0.8)}"/>` +
+    `<path id="domandaTrace" d="${d}" pathLength="1" stroke-dasharray="1 2" stroke-dashoffset="1"><animate attributeName="stroke-dashoffset" from="1" to="0" begin="${sec(line.start)}" dur="${sec(line.end - line.start - 0.6)}" fill="freeze"/></path>` +
+    `<use href="#domandaTrace" stroke-width="10" opacity="0.25"/></g>`
+  )
+}
+
+// ---------- the bug, the screen, the sparks ----------
+
+// At «bug» one grows out of the word on the screen and walks off along the
+// wall; when you write, the screen shines and it falls.
+function bug(song: Song) {
+  const from = wordAt(song, 'bug')
+  const written = lineOf(song, 'ma quando scrivi')
+  if (from === undefined || !written) return ''
+  const drop = written.start + song.beat
+  const dur = drop + 0.9 - from
+  const walked = (drop - from) / dur
+  const legs = (d: string, values: string) =>
+    `<path d="${d}" stroke="#c9b8ff" stroke-width="0.7"><animateTransform attributeName="transform" type="translate" values="${values}" dur="0.24s" begin="${sec(from)}" end="${sec(drop)}" calcMode="discrete" repeatCount="indefinite"/></path>`
+  return (
+    `<g><animateTransform attributeName="transform" type="translate" values="1014 70;850 78;850 60;840 270" keyTimes="0;${walked.toFixed(3)};${(walked + 0.05).toFixed(3)};1" dur="${sec(dur)}" begin="${sec(from)}" fill="freeze"/>` +
+    `<g><animateTransform attributeName="transform" type="rotate" values="0;-420" dur="0.9s" begin="${sec(drop)}" fill="freeze"/><g transform="scale(0)" shape-rendering="crispEdges">` +
+    `<animateTransform attributeName="transform" type="scale" from="0" to="5" dur="0.7s" begin="${sec(from)}" fill="freeze"/>` +
+    legs('M-2 -2v-2M1.8 -2v-2M0 2v2', '-0.5 0;0.5 0') + legs('M0 -2v-2M-2 2v2M1.8 2v2', '0.5 0;-0.5 0') +
+    `<path d="M-5.4 -1l-1.4 -1.6M-5.4 1l-1.4 1.6" stroke="#c9b8ff" stroke-width="0.4"/>${box(-5.8, -1.5, 2, 3, '#6a4aa0')}<path d="M-5.8 -1.2h0.8v0.8h-0.8zM-5.8 0.4h0.8v0.8h-0.8z" fill="#fff"/>` +
+    `<path d="M-3 -2.6h6v1h1v3.2h-1v1h-6v-1h-1v-3.2h1z" fill="#ff4a4a"/><path d="M-4 -0.2h8v0.4h-8zM-2.4 -1.8h1.2v1h-1.2zM0.8 -1.8H2v1H0.8zM-2.4 0.8h1.2v1h-1.2zM0.8 0.8H2v1H0.8z" fill="#3a0d1c"/></g></g></g>`
+  )
+}
+
+// The light of the screen on the wall, while it shines.
+function shine(song: Song) {
+  const line = lineOf(song, 'ma quando scrivi')
+  if (!line) return ''
+  return `<ellipse cx="1014" cy="59" rx="150" ry="110" fill="url(#domandaGlow)" opacity="0"><animate attributeName="opacity" values="0;0.8;0.5;0.8;0" begin="${sec(line.start)}" dur="${sec(line.end - line.start + 0.6)}"/></ellipse>`
+}
+
+// At «scintilla» sparks fly from behind the singer's head, in four bursts, a
+// beat apart: far to the sides, and short of the sign above it.
+function sparks(song: Song) {
+  const at = wordAt(song, 'scintilla')
+  if (at === undefined) return ''
+  const burst = [135, 94, 66, 50, 66, 94, 135]
+    .map((far, i) => `<use href="#sparkle" transform="rotate(${23 * i - 69}) translate(0 -${far}) scale(${i % 2 ? 2.8 : 3.6})"${i % 2 ? ' fill="#fff"' : ''}/>`)
+    .join('')
+  const flying = (first: number, content: string) => {
+    const begin = `${sec(first)};${sec(first + 2 * song.beat)}`
+    return (
+      `<g opacity="0"><animate attributeName="opacity" values="1;1;0" dur="0.9s" begin="${begin}"/>` +
+      `<g><animateTransform attributeName="transform" type="scale" values="0.2;0.8;1" dur="0.9s" begin="${begin}"/>${content}</g></g>`
+    )
   }
-  return `${mirror}<g opacity="0"><set attributeName="opacity" to="0.75" begin="${lit.on}" end="${lit.off}"/>${specks}</g>`
+  return `<g transform="translate(540 134)" fill="#ffd166">${flying(at, `<g id="domandaSparks">${burst}</g>`)}${flying(at + song.beat, '<use href="#domandaSparks" transform="rotate(10) scale(0.85)"/>')}</g>`
+}
+
+// ---------- the heart of light bulbs ----------
+
+// Its bulbs come up dim behind the band as the last line begins to answer, and
+// at its last words they all light, taking turns, and it beats till the end.
+function heartOfLight(song: Song) {
+  const line = song.lines.at(-1)
+  const lit = wordAt(song, 'sei tu')
+  if (!line || lit === undefined) return ''
+  const rise = (from: number, to: number, at: number) => `<animate attributeName="opacity" values="${from};${to}" dur="0.9s" begin="${sec(at)}" fill="freeze"/>`
+  const bulbs = (color: string, offset: number, values: string) =>
+    `<use href="#domandaHeart" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 2" stroke-dashoffset="${offset}"><animate attributeName="opacity" values="${values}" dur="${sec(2 * song.beat)}" begin="${sec(lit)}" repeatCount="indefinite"/></use>`
+  return (
+    `<g transform="translate(540 115) scale(0.96)"><g fill="none" opacity="0">${rise(0, 0.4, line.start)}${rise(0.4, 1, lit)}` +
+    `<animateTransform attributeName="transform" type="scale" values="1;1.04;1;1" dur="${sec(2 * song.beat)}" begin="${sec(lit)}" repeatCount="indefinite"/>` +
+    `<g opacity="0">${rise(0, 1, lit)}<use href="#domandaHeart" fill="url(#domandaGlow)" stroke="${PINK}" stroke-width="14" stroke-opacity="0.35"/></g>` +
+    `${bulbs('#fff', 0, '1;0.4;1')}${bulbs('#ff8fb6', 1, '0.4;1;0.4')}</g></g>`
+  )
 }
 
 // ---------- a heart on a stick for the singer's hand ----------
@@ -137,6 +327,7 @@ export const DOMANDA: Scenery = {
   defs: DEFS,
   wall: screen,
   prop: heart,
-  overlay: ball,
+  backdrop: song => heartOfLight(song) + spots(song) + trace(song) + shine(song) + bug(song) + sparks(song),
+  overlay: song => `${ball()}<g text-anchor="middle" font-family="${MONO}" font-weight="700">${books(song)}${thoughts(song)}${likeYou(song)}</g>`,
   gadget: { pixels: LOLLY, colors: LOLLY_COLORS },
 }

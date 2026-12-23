@@ -19,6 +19,8 @@ import {
   voiceOf,
   voicesOf,
 } from './song'
+import type { Fit } from './terminal'
+import { encode, fit, frameAt, rowsOf } from './terminal'
 
 const run = atom({ plugin: 'serenata', key: 'run' } as const, null)
 const isShown = atom({ plugin: 'serenata', key: 'isShown' } as const, true)
@@ -36,14 +38,25 @@ let playing: AbortController | null = null
 let timers: { cancel: () => void }[] = []
 // Whether a song has started since the module loaded (see sing).
 let isWarm = false
+// The stage in a terminal, while one is drawn there, and what paints its frames.
+type Screen = { requestId: string; key: string; id: number; song: Song; size: Fit; cells: string; refused: number }
+let screen: Screen | null = null
+let frames: { cancel: () => void } | null = null
 
 function halt() {
   playing?.abort()
   playing = null
   timers.forEach(timer => timer.cancel())
   timers = []
+  darken()
 }
 
+// No stage in the terminal any more: nothing is painted until one is drawn again.
+function darken() {
+  frames?.cancel()
+  frames = null
+  screen = null
+}
 
 // The stage's animations count from the moment its drawing is created, so each
 // song clears the stage first and draws a new one a moment later, with the audio.
@@ -303,6 +316,64 @@ function settings(
   return [sound, voice, toggle]
 }
 
+// The terminal's stage moves nine times a second, by painting its cells anew:
+// the band is not drawn again, no state is written, and a frame like the one
+// before is not sent. Each frame calls the next, until the song is over. While
+// something else has the band's place (a dialog) its cells are refused: it
+// tries more slowly, and goes on from the right second when the band is back.
+const FRAME = 110
+const RETRY = 500
+// So many refusals in a row and the stage is away, not just late.
+const REFUSALS = 5
+
+async function paint($: EngineInterface) {
+  const at = screen
+  if (!at) return
+  const second = ((await $.clock.now()) - at.id) / 1000
+  if (screen !== at) return
+  const cells = encode(frameAt(at.song, second, at.size))
+  if (cells !== at.cells) {
+    const { columns, rows } = at.size
+    const { deny } = await $.ui.blit({ requestId: at.requestId, key: at.key, cells, columns, rows })
+    if (screen !== at) return
+    at.cells = deny ? '' : cells
+    at.refused = deny ? at.refused + 1 : 0
+  }
+  if (second >= at.song.duration) darken()
+  else frames = $.clock.after(at.refused > REFUSALS ? RETRY : FRAME, () => void paint($))
+}
+
+// The cells a drawing of the stage starts from, with the painting under way,
+// unless the song was stopped while it was drawn.
+async function raise($: EngineInterface, stage: Pick<Screen, 'requestId' | 'key' | 'id' | 'song' | 'size'>) {
+  const cells = encode(frameAt(stage.song, ((await $.clock.now()) - stage.id) / 1000, stage.size))
+  darken()
+  if (playing) {
+    screen = { ...stage, cells, refused: 0 }
+    frames = $.clock.after(FRAME, () => void paint($))
+  }
+
+  return cells
+}
+
+// Who asked Claude Code for less motion sees the words, without the stage.
+async function wantsLessMotion($: EngineInterface) {
+  return (await $.settings.read({ key: 'prefersReducedMotion' }).catch(() => false)) === true
+}
+
+// How wide a terminal draws each piece of the row while a song plays: a button
+// is [ label ], a menu is label: value ▾.
+function widthsOf({ song, sound, voice, isOpen }: Picked, title: string) {
+  const { collection, song: songLabel, sound: soundLabel, voice: voiceLabel, open, close } = LABELS.terminal
+  const menu = (label: string, value = '') => label.length + value.length + 4
+  const widths = [title.length, 10, menu(collection, collectionLabel(song.collection)), menu(songLabel, song.title)]
+  if (!hasSettings(song, sound)) return widths
+  if (isOpen && soundsOf(song).length > 1) widths.push(menu(soundLabel, SOUND_PROFILES.find(s => s.id === sound)?.label))
+  if (isOpen && voicesOf(song, sound).length > 1) widths.push(menu(voiceLabel, VOICE_STYLES.find(s => s.id === voice)?.label))
+
+  return [...widths, (isOpen ? close : open).length + 4]
+}
+
 // Shows or hides the band, and remembers the choice for the next sessions.
 async function show($: EngineInterface, value: boolean) {
   if (!value) await stop($)
@@ -454,18 +525,41 @@ export const register: Register = on => {
     }
 
     if (e.surface === 'terminal') {
-      const { Box, Button, Select, Text } = $.ui.resolve(e)
-
-      return (
+      const { Box, Button, Raster, Select, Text } = $.ui.resolve(e)
+      const isSinging = current !== null && !current.isOver
+      const title = isSinging ? '♪ Claude sta cantando… ' : '🌹 Claude canta per te '
+      const row = (
         <Box flexDirection="row" flexWrap="wrap">
-          <Text>{current && !current.isOver ? '♪ Claude sta cantando… ' : '🌹 Claude canta per te '}</Text>
-          {current && !current.isOver ? (
+          <Text>{title}</Text>
+          {isSinging ? (
             <Button key="stop" label="■ Stop" onPress={() => void stop($)} />
           ) : (
             <Button key="sing" variant="primary" label="▶ Canta" onPress={() => void sing($)} />
           )}
           {songMenus($, { Select }, p, LABELS.terminal)}
           {settings($, { Select, Button }, p, LABELS.terminal)}
+        </Box>
+      )
+      // The stage goes above the row while a song plays, if the band is open and
+      // there is room for both: on the main screen, where the band may take the
+      // whole terminal, it keeps to about half of it.
+      const isFolded = 'isCollapsed' in e.props && e.props.isCollapsed === true
+      const { bodyColumns, maxRows } = e.props
+      const most = e.viewport?.isFullscreen ? maxRows : Math.floor(maxRows * 0.6)
+      const room = most - rowsOf(widthsOf(p, title), bodyColumns)
+      const size = isSinging && playing && !isFolded ? fit(bodyColumns, room, !(await wantsLessMotion($))) : null
+      if (!current || !size) {
+        darken()
+
+        return row
+      }
+      const key = `stage-${current.id}`
+      const cells = await raise($, { requestId: e.requestId, key, id: current.id, song: songOf(current.song), size })
+
+      return (
+        <Box flexDirection="column">
+          <Raster key={key} columns={size.columns} rows={size.rows} cells={cells} />
+          {row}
         </Box>
       )
     }

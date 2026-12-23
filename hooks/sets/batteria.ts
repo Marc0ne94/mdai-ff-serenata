@@ -1,5 +1,5 @@
 import type { Scenery } from '../draw'
-import { dropLights, inTurn, kickSpans, n1, NEON, sec } from '../draw'
+import { box, dropLights, inTurn, kickSpans, lineAt, n1, NEON, random, sec } from '../draw'
 import type { Song } from '../song'
 import { partsOf, sectionsOf } from '../song'
 
@@ -9,7 +9,11 @@ import { partsOf, sectionsOf } from '../song'
 // a battery and a drum kit are both a «batteria»); beside the singer a stack
 // of speakers pumping with the kick, harder in the last drop, POM! popping out
 // of it on every sung «pom» and through the drops; a glow stick for the
-// singer's hand.
+// singer's hand. The charge leaves the window too: down a cable along the
+// floor to every player, one more with each cell, throwing sparks at 200%; on
+// the wall a great equalizer, which falls flat where the words are of the
+// heart, a heartbeat running in its place, and climbs a step with each «sale»;
+// and in the drops two towers of speakers rise behind the bass and the keys.
 
 const MONO = "Menlo, 'SF Mono', monospace"
 const GREEN = '#39ff88'
@@ -17,6 +21,11 @@ const MAGENTA = '#ff3fd8'
 
 const DEFS = `<defs>
 <radialGradient id="batteriaGlow"><stop offset="0" stop-color="${MAGENTA}" stop-opacity="0.55"/><stop offset="1" stop-color="${MAGENTA}" stop-opacity="0"/></radialGradient>
+<linearGradient id="batteriaWave" gradientUnits="userSpaceOnUse" x1="110" y1="0" x2="960" y2="0"><stop offset="0" stop-color="${GREEN}"/><stop offset="0.5" stop-color="#3fe0ff"/><stop offset="1" stop-color="${MAGENTA}"/></linearGradient>
+<path id="batteriaCable" d="M1000 100V146Q1000 160 984 160C930 160 920 165 870 162S770 156 700 159 610 166 540 161 440 156 390 160 330 166 280 161M700 159V149M783 157V178" fill="none"/>
+<path id="batteriaBeat" d="M112 104${'h26l5 -7 5 7h6l4 7 7 -50 7 56 4 -13h8l6 -8 6 8'.repeat(10)}" pathLength="100" fill="none" stroke-linejoin="round"/>
+<clipPath id="batteriaWall"><path d="M0 0H1080V134H0z"/></clipPath>
+<clipPath id="batteriaFloor"><path d="M0 0H1080V150H0z"/></clipPath>
 </defs>`
 
 const beatOf = (song: Song) => song.pulse ?? song.beat
@@ -32,13 +41,17 @@ const overcharge = (song: Song) => {
 
 const CELLS = ['#ff3b3b', '#ff8a2b', '#ffd23b', '#b6ff3b', GREEN]
 
+// When it is full, at the first drop, and when each cell lights: one for each
+// quarter of the lines before it, the last at the drop.
+function charging(song: Song) {
+  const full = partsOf(song, 'drop')[0]?.start ?? song.finaleAt
+  const before = song.lines.filter(line => line.start < full)
+  return { full, at: [0, 1, 2, 3].map(i => before[Math.floor((i * before.length) / 4)]?.start ?? full).concat(full) }
+}
+
 function battery(song: Song) {
   const beat = beatOf(song)
-  const drops = partsOf(song, 'drop')
-  const full = drops[0]?.start ?? song.finaleAt
-  // A cell for each quarter of the lines before the first drop, the last at the drop.
-  const before = song.lines.filter(line => line.start < full)
-  const at = [0, 1, 2, 3].map(i => before[Math.floor((i * before.length) / 4)]?.start ?? full).concat(full)
+  const { full, at } = charging(song)
   // Overcharged in the last drop, when there is more than one.
   const over = overcharge(song)?.start
   const lit = dropLights(song)
@@ -159,6 +172,117 @@ function speakers(song: Song) {
   return `${glow}${stack}${poms}`
 }
 
+// ---------- the charge, out of the window ----------
+
+// The cable goes from under the window down to the floor and along it, behind
+// the band, with a branch to the drums and one to the amplifier. How far left
+// the charge has come with each cell: past the keys, the drums, the singer, the
+// speakers, the bass.
+const REACHED = [826, 640, 480, 376, 236]
+
+function cable(song: Song) {
+  const beat = beatOf(song)
+  const { full, at } = charging(song)
+  const over = overcharge(song)?.start
+  const until = song.outroAt + 1
+  // The part that is lit, uncovered from the right, a stretch with each cell.
+  const stops = at.flatMap((t, i) => [[t, REACHED[i - 1] ?? 1080], [t + 0.7, REACHED[i] ?? 236]] as const)
+  const uncover = `<animate attributeName="x" values="1080;${stops.map(([, x]) => x).join(';')}" keyTimes="0;${stops.map(([t]) => (t / (full + 0.7)).toFixed(4)).join(';')}" dur="${sec(full + 0.7)}" fill="freeze"/>`
+  const colors = [...at.map((t, i) => [t, CELLS[i]] as const), ...(over === undefined ? [] : [[over, MAGENTA] as const])]
+    .map(([t, color]) => `<set attributeName="stroke" to="${color}" begin="${sec(t)}" fill="freeze"/>`)
+    .join('')
+  // The charge running along it, faster once the battery is full, faster yet at 200%.
+  const run = (dur: number, begin: number, end: number) =>
+    `<animate attributeName="stroke-dashoffset" values="60;0" dur="${sec(dur)}" begin="${sec(begin)}" end="${sec(end)}" repeatCount="indefinite"/>`
+  const runs = run(4 * beat, at[0] ?? 0, full) + run(2 * beat, full, over ?? until) + (over === undefined ? '' : run(beat, over, until))
+  // Where it passes in the open a spark jumps as the charge arrives, and at
+  // 200% again and again.
+  let sparks = ''
+  ;[[926, 163], [806, 158], [612, 163], [380, 160], [322, 164]].forEach(([x, y], i) => {
+    const pop = (scale: number, dur: number, begin: number, again = '') =>
+      `<animateTransform attributeName="transform" type="scale" values="0;${scale};0" dur="${sec(dur)}" begin="${sec(begin)}"${again}/>`
+    sparks +=
+      `<g transform="translate(${x} ${y})"><use href="#sparkle" fill="#fff8c4" transform="scale(0)">${pop(2.4, 0.7, (at[i] ?? full) + 0.4)}` +
+      (over === undefined ? '' : pop(1.9, 4 * beat, over + (i * 4 * beat) / 5, ` end="${sec(until)}" repeatCount="indefinite"`)) +
+      `</use></g>`
+  })
+  return (
+    `<clipPath id="batteriaLit"><rect x="1080" y="90" width="850" height="92">${uncover}</rect></clipPath>` +
+    `<use href="#batteriaCable" stroke="#3a3450" stroke-width="5"/>` +
+    `<g clip-path="url(#batteriaLit)" stroke="${CELLS[0]}">${colors}<use href="#batteriaCable" stroke-width="10" opacity="0.28"/><use href="#batteriaCable" stroke-width="3.5"/>` +
+    `<g stroke="#fff" stroke-width="3" stroke-dasharray="12 48" stroke-linecap="round">${runs}<use href="#batteriaCable"/></g></g>${sparks}`
+  )
+}
+
+// The equalizer on the wall: bars of lights rising and falling every two
+// beats, all sunk under its edge by as much as the song is quiet.
+function equalizer(song: Song) {
+  const beat = beatOf(song)
+  const r = random(180)
+  const bars = Array.from({ length: 24 }, (_, i) => 118 + i * 36)
+  const frame = () => bars.map(x => `M${x} 134v-${14 + 7 * Math.floor(r() * 11)}`).join('')
+  const first = frame()
+  const frames = [first, frame(), frame(), frame(), first].join(';')
+  // How deep it is sunk, from each moment on: 91 is flat.
+  const FLAT = 91
+  const levels: [number, number][] = [[0, 56], ...hearts(song).map(([from]): [number, number] => [from, FLAT])]
+  for (const { part, start, end } of sectionsOf(song)) {
+    if (part === 'verse') levels.push([start, 35])
+    if (part === 'drop') levels.push([start, 0])
+    if (part === 'outro') levels.push([end - song.bar, FLAT])
+  }
+  // «Sale, sale, sale…»: a step up with each.
+  const climb = song.lines.find(line => line.syls.filter(s => /^sa$/i.test(s.text)).length > 2)
+  climb?.syls.filter(s => /^sa$/i.test(s.text)).forEach((s, i) => levels.push([s.start, FLAT - 14 * (i + 1)]))
+  levels.sort((a, b) => a[0] - b[0])
+  const steps = levels.flatMap(([t, level], i) => (i === 0 ? [[t, level]] : [[t, levels[i - 1]?.[1] ?? level], [t + 0.25, level]])) as [number, number][]
+  return (
+    `<g clip-path="url(#batteriaWall)"><g transform="translate(0 ${FLAT})"><animateTransform attributeName="transform" type="translate" values="${steps.map(([, y]) => `0 ${y}`).join(';')};0 ${FLAT}" keyTimes="${steps.map(([t]) => (t / song.duration).toFixed(4)).join(';')};1" dur="${sec(song.duration)}" fill="freeze"/>` +
+    `<path d="${first}" fill="none" stroke="url(#batteriaWave)" stroke-width="24" stroke-dasharray="5 2" opacity="0.65"><animate attributeName="d" values="${frames}" dur="${sec(8 * beat)}" repeatCount="indefinite"/></path></g></g>`
+  )
+}
+
+// Where the words are of the heart, from the line's start until the next line's.
+function hearts(song: Song) {
+  return [0, 1].flatMap(nth => {
+    const from = lineAt(song, 'il cuore', nth)
+    if (from === undefined) return []
+    return [[from, song.lines.find(line => line.start > from)?.start ?? song.outroAt] as const]
+  })
+}
+
+// The heartbeat that runs along the wall there, three beats of it at a time,
+// from one end to the other twice in the line.
+function heartbeat(song: Song) {
+  const beat = beatOf(song)
+  const spans = hearts(song)
+  if (spans.length === 0) return ''
+  const when = `begin="${spans.map(([from]) => sec(from)).join(';')}" end="${spans.map(([, to]) => sec(to)).join(';')}"`
+  return (
+    `<g stroke="${MAGENTA}" stroke-dasharray="34 100" stroke-dashoffset="34"><animate attributeName="stroke-dashoffset" values="34;-100" dur="${sec(8 * beat)}" ${when} repeatCount="indefinite"/>` +
+    `<use href="#batteriaBeat" stroke-width="8" opacity="0.25"/><use href="#batteriaBeat" stroke-width="3"/></g>`
+  )
+}
+
+// The two towers of speakers, up from behind the stage as a drop starts and
+// down again as it ends, their cones pumping every two beats.
+function towers(song: Song) {
+  const beat = beatOf(song)
+  const lit = dropLights(song)
+  const biggest = overcharge(song)
+  const slide = (values: string, begin: string) =>
+    `<animateTransform attributeName="transform" type="translate" values="${values}" dur="0.9s" begin="${begin}" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.8 0.3 1"/>`
+  const pump = (scale: number, begin: string, end: string) =>
+    `<animateTransform attributeName="transform" type="scale" values="${scale};1;1" keyTimes="0;0.5;1" dur="${sec(2 * beat)}" begin="${begin}" end="${end}" repeatCount="indefinite"/>`
+  const cone =
+    `<circle r="31" fill="#2f2a42"/><g>${pump(1.1, lit.on, lit.off)}${biggest ? pump(1.2, sec(biggest.start), sec(biggest.end)) : ''}` +
+    `<circle r="26" fill="#07060b" stroke="${MAGENTA}" stroke-width="2.5"/><circle r="17" fill="#1b1728"/><circle r="7" fill="#4a4366"/></g>`
+  const tower = (x: number) =>
+    `<g transform="translate(${x} 150)">${box(-56, -124, 112, 126, '#191525', ' stroke="#4a4366" stroke-width="3"')}${box(-46, -118, 92, 12, '#07060b')}` +
+    `<path d="M-40 -112h34M6 -112h34" stroke="${GREEN}" stroke-width="3"/><g transform="translate(0 -70)">${cone}</g>${box(-56, -36, 112, 3, '#4a4366')}</g>`
+  return `<g clip-path="url(#batteriaFloor)"><g transform="translate(0 130)">${slide('0 130;0 0', lit.on)}${slide('0 0;0 130', lit.off)}${tower(280)}${tower(870)}</g></g>`
+}
+
 // ---------- the glow stick for the singer's hand ----------
 
 const STICK = [
@@ -185,5 +309,6 @@ export const BATTERIA: Scenery = {
   defs: DEFS,
   wall: battery,
   prop: speakers,
+  backdrop: song => equalizer(song) + heartbeat(song) + towers(song) + cable(song),
   gadget: { pixels: STICK, colors: STICK_COLORS },
 }

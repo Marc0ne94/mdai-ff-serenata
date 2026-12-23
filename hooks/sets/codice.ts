@@ -1,13 +1,17 @@
 import type { Scenery } from '../draw'
-import { box, grow, n1, random, sec } from '../draw'
+import { box, extra, grow, n1, NEON, ORANGE, random, sec, shift, wordAt } from '../draw'
 import type { Song } from '../song'
 
 // The scenery of work well done: a monitor where code is written line by line
 // until a green check, a kanban board whose notes move to "done", and a cup of
-// coffee for the singer. In the last line the monitor turns into a rocket that
-// flies across the stage into the board, and a moon rises where it was.
+// coffee for the singer. The code is typed big on the wall too, a line with
+// each line sung, and stamped when it is done; a small Claude sweeps the last
+// bug off the stage, and rests when the song tells him to. In the last line the
+// monitor turns into a rocket: he runs, jumps on and rides it across the stage
+// into the board. The wall opens on the night, and there he is, on the moon.
 
 const GREEN = '#3fb950'
+const MONO = "Menlo, 'SF Mono', monospace"
 
 const DEFS = `<defs>
 <radialGradient id="codiceGlow"><stop offset="0" stop-color="#7ee787" stop-opacity="0.85"/><stop offset="1" stop-color="#7ee787" stop-opacity="0"/></radialGradient>
@@ -20,6 +24,9 @@ const DEFS = `<defs>
 <path d="M 15 -6.6 Q 24 -6 27 0 Q 24 6 15 6.6 Z" fill="#ff6f91"/>
 <circle r="5" fill="#0d1117" stroke="#8b8fa3" stroke-width="1.5"/><path d="M -2.6 0 L -0.8 1.9 L 2.7 -2.1" stroke="#3fb950" stroke-width="1.5" fill="none" stroke-linecap="round"/>
 </g>
+<g id="codiceHelmet"><circle cx="4" cy="2.2" r="5.3" fill="#cfe8ff" fill-opacity="0.14" stroke="#f2f7ff" stroke-width="0.6"/><path d="M 0.5 0.2 Q 1.6 -1.8 4 -2" stroke="#fff" stroke-width="0.7" fill="none" stroke-linecap="round"/></g>
+<g id="codiceAstronaut">${box(-1.6, 2.6, 1.8, 3.4, '#ece9f5')}<use href="#codiceFriend"/><use href="#codiceHelmet"/>${box(-1.6, 3, 1.6, 1.5, ORANGE)}
+<g><animateTransform attributeName="transform" type="rotate" values="0 8 3;-24 8 3;0 8 3" dur="0.9s" repeatCount="indefinite"/><path d="M 7.6 3.6 L 10.6 -0.6 L 11.8 0.4 L 8.8 4.6 Z" fill="${ORANGE}"/></g></g>
 </defs>`
 
 // ---------- the rocket's timeline ----------
@@ -66,33 +73,8 @@ function board(song: Song) {
   }).join('')
   const gone = `<animate attributeName="opacity" to="0" begin="${sec(boomAt(song) + 0.05)}" dur="0.15s" fill="freeze"/>`
   return (
-    `<rect x="606" y="16" width="96" height="86" fill="#3a2a55"/>` +
-    `<g>${gone}<rect x="610" y="20" width="88" height="78" fill="#1c1830"/>` +
-    `${label(632, 'DA FARE')}${label(677, 'FATTO')}<rect x="654" y="20" width="2" height="78" fill="#3a2a55"/>${notes}</g>` +
-    moon(song)
-  )
-}
-
-// Where the board was, once the rocket has hit it: the night sky and the moon.
-function moon(song: Song) {
-  const at = boomAt(song) + 0.5
-  const r = random(31)
-  let stars = ''
-  for (let i = 0; i < 12; i++) {
-    stars += `<circle cx="${n1(613 + r() * 82)}" cy="${n1(23 + r() * 72)}" r="${n1(0.6 + r() * 0.6)}" fill="#fff"><animate attributeName="opacity" values="0.2;1;0.2" dur="${n1(1.8 + r() * 2.5)}s" begin="${n1(r() * 2)}s" repeatCount="indefinite"/></circle>`
-  }
-  const craters = [[-7, -5, 4], [6, 4, 3], [-3, 8, 2.2], [8, -8, 2]]
-    .map(([x, y, cr]) => `<circle cx="${(x ?? 0) + 668}" cy="${(y ?? 0) + 52}" r="${cr}" fill="#e6d79a" opacity="0.8"/>`)
-    .join('')
-  const shooting =
-    `<path d="M 0 0 L -14 5" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity="0">` +
-    `<animateTransform attributeName="transform" type="translate" from="694 26" to="640 46" begin="${sec(at + 2.5)}" dur="0.7s"/>` +
-    `<animate attributeName="opacity" values="0;1;0" dur="0.7s" begin="${sec(at + 2.5)}"/></path>`
-  return (
-    `<g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${sec(at)}" dur="1.5s" fill="freeze"/>` +
-    `<rect x="610" y="20" width="88" height="78" fill="url(#night)"/>${stars}` +
-    `<circle cx="668" cy="52" r="38" fill="url(#codiceMoon)"><animate attributeName="r" values="34;40;34" dur="3s" repeatCount="indefinite"/></circle>` +
-    `<circle cx="668" cy="52" r="20" fill="#fdf3c4"/>${craters}${shooting}</g>`
+    `<g>${gone}<rect x="606" y="16" width="96" height="86" fill="#3a2a55"/><rect x="610" y="20" width="88" height="78" fill="#1c1830"/>` +
+    `${label(632, 'DA FARE')}${label(677, 'FATTO')}<rect x="654" y="20" width="2" height="78" fill="#3a2a55"/>${notes}</g>`
   )
 }
 
@@ -175,15 +157,15 @@ function confetti(song: Song) {
       .map(sec)
       .join(';')
     if (!begin) continue
-    const dx = Math.round((r() - 0.5) * 320)
-    const up = Math.round(90 + r() * 80)
+    const dx = Math.round((r() - 0.5) * 900)
+    const up = Math.round(230 + r() * 220)
     const spin = Math.round((r() - 0.5) * 720)
     const color = colors[i % colors.length] ?? '#ffd166'
     out +=
       `<g transform="translate(300 330)"><g opacity="0">` +
       `<animateTransform attributeName="transform" type="translate" values="0 0;${dx / 2} ${-up};${dx} ${-up / 2 + 60}" keyTimes="0;0.4;1" dur="2.4s" begin="${begin}"/>` +
       `<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.75;1" dur="2.4s" begin="${begin}"/>` +
-      `<rect x="-5" y="-2.5" width="10" height="5" fill="${color}">` +
+      `<rect x="-12" y="-6" width="24" height="12" fill="${color}">` +
       `<animateTransform attributeName="transform" type="rotate" from="0" to="${spin}" dur="2.4s" begin="${begin}"/></rect></g></g>`
   }
   return out
@@ -218,12 +200,179 @@ function monitor(song: Song) {
   return `${glow}${desk}<g>${nod}${vanish}${stand}${body}${screen}${check(song)}</g>${confetti(song)}${flash}`
 }
 
+// ---------- the code on the wall, behind the band ----------
+
+// What the code says: a line of it for each line sung before the finale, its
+// words in an editor's colors.
+const [NAME, CALL, WORD, SIGNS, VALUE] = ['#79c0ff', '#d2a8ff', '#ff7b72', '#c9d1d9', '#7ee787']
+const WALL_CODE: readonly (readonly (readonly [string, string])[])[] = [
+  [['tutto', NAME], ['.pronto', CALL], [' = ', SIGNS], ['vero;', VALUE]],
+  [['codice', NAME], ['.pulisci', CALL], ['();', SIGNS]],
+  [['amico', NAME], ['.riposa', CALL], ['();', SIGNS]],
+  [['finché', WORD], [' (ci sei) ', SIGNS], ['canto', CALL], ['(te);', VALUE]],
+]
+// The first letter's place, and how wide a letter is.
+const WALL = { x: 112, y: 36, step: 22, size: 20, letter: 12.04 }
+
+function typed(song: Song) {
+  const lines = WALL_CODE.map((words, i) => {
+    const line = song.lines[i]
+    if (!line) return ''
+    const y = WALL.y + i * WALL.step
+    const letters = words.reduce((sum, [text]) => sum + text.length, 0)
+    // A letter at a time: the same small step, added up; the cursor goes with it.
+    const step = `by="${WALL.letter}" dur="0.09s" begin="${sec(line.start)}" repeatCount="${letters}" accumulate="sum" calcMode="discrete" fill="freeze"/>`
+    let column = 0
+    const texts = words
+      .map(([text, color]) => {
+        const x = WALL.x + (column + text.length - text.trimStart().length) * WALL.letter
+        column += text.length
+        return `<text x="${n1(x)}" y="${y}"${color === SIGNS ? '' : ` fill="${color}"`}>${text.trim()}</text>`
+      })
+      .join('')
+    return (
+      `<clipPath id="codiceLine${i}"><rect x="${WALL.x}" y="${y - 18}" width="0" height="24"><animate attributeName="width" ${step}</rect></clipPath>` +
+      `<g clip-path="url(#codiceLine${i})">${texts}</g>` +
+      `<rect x="${WALL.x}" y="${y - 16}" width="10" height="20" visibility="hidden"><animate attributeName="x" ${step}` +
+      `<set attributeName="visibility" to="visible" begin="${sec(line.start)}" end="${sec(song.lines[i + 1]?.start ?? song.finaleAt)}"/></rect>`
+    )
+  }).join('')
+  const fade = (to: number, begin: number) => `<animate attributeName="opacity" to="${to}" begin="${sec(begin)}" dur="0.5s" fill="freeze"/>`
+  return `<g font-family="${MONO}" font-weight="700" font-size="${WALL.size}" fill="${SIGNS}" opacity="0.6">${fade(0.25, song.finaleAt + 0.4)}${fade(0, launchAt(song))}${lines}</g>`
+}
+
+// The two stamps of the finale, each as its word is sung: down on the wall
+// from the front, on both sides of the band, until the launch.
+function stamp(song: Song, word: string, nth: number, text: string, x: number, y: number, tilt: number, wide: number) {
+  const t = wordAt(song, word, nth)
+  if (t === undefined) return ''
+  const w = wide + 72
+  return (
+    `<g transform="translate(${x} ${y}) rotate(${tilt})"><g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${sec(t)}" dur="0.15s" fill="freeze"/>` +
+    `<animate attributeName="opacity" to="0" begin="${sec(launchAt(song))}" dur="0.5s" fill="freeze"/>` +
+    `<animateTransform attributeName="transform" type="scale" values="2.6;0.92;1" keyTimes="0;0.7;1" begin="${sec(t)}" dur="0.35s" fill="freeze"/>` +
+    `<rect x="${-w / 2}" y="-27" width="${w}" height="54" rx="8" fill="#0d2416" fill-opacity="0.85" stroke="${GREEN}" stroke-width="4"/>` +
+    `<path d="M ${-w / 2 + 14} 2 l 11 13 l 20 -29" stroke="#7ee787" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<text x="${-w / 2 + 56}" y="13" font-family="${NEON}" font-weight="800" font-size="36" letter-spacing="2" fill="#7ee787" textLength="${wide}" lengthAdjust="spacingAndGlyphs">${text}</text></g></g>`
+  )
+}
+
+// ---------- the night the rocket opens in the wall ----------
+
+// The moon rises where the board was, with the small Claude on top of it; the
+// stars come out all along the wall, and some of them join up: it is a Claude.
+const MOON = { x: 1002, y: 101, r: 38 }
+
+function night(song: Song) {
+  const at = boomAt(song) + 0.4
+  const r = random(31)
+  // Stars are dots of three paths, each path twinkling at its own pace.
+  const stars = [2.2, 3, 4]
+    .map((size, k) => {
+      let dots = ''
+      for (let i = 0; i < 20 - 4 * k; i++) dots += `M${Math.round(108 + r() * 850)} ${Math.round(24 + r() * 118)}h0`
+      return `<path d="${dots}" stroke-width="${size}"><animate attributeName="opacity" values="1;0.4;1" dur="${n1(2.3 + k * 0.9)}s" repeatCount="indefinite"/></path>`
+    })
+    .join('')
+  const bright = [[150, 104], [208, 36], [606, 66], [790, 40], [930, 122]].map(([x, y]) => `<use href="#sparkle" x="${x}" y="${y}"/>`).join('')
+  const claude =
+    `<g transform="translate(384 48) scale(9.5)"><path d="M0 0H8V2H10V4H8V8H7V6H6V8H5V6H3V8H2V6H1V8H0V4H-2V2H0Z" fill="none" stroke="#a9c8ff" stroke-width="0.16" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1">` +
+    `<animate attributeName="stroke-dashoffset" from="1" to="0" begin="${sec(at + 1.2)}" dur="3s" fill="freeze"/></path>` +
+    `<path d="M0 0h0M8 0h0M10 2h0M10 4h0M8 8h0M5 8h0M3 8h0M0 8h0M-2 4h0M-2 2h0" stroke-width="0.42"/><path d="M1.5 1.5h0M6.5 1.5h0" stroke="#ffd166" stroke-width="0.8"/></g>`
+  const shooting =
+    `<path d="M0 0L26 -9" stroke-width="2.4" opacity="0"><animateTransform attributeName="transform" type="translate" from="790 22" to="610 84" begin="${sec(at + 2.6)}" dur="0.9s"/>` +
+    `<animate attributeName="opacity" values="0;1;0" begin="${sec(at + 2.6)}" dur="0.9s"/></path>`
+  const { x, y, r: radius } = MOON
+  const craters = [[-16, 2, 7], [12, 10, 5.5], [-4, 20, 4], [18, -12, 4]]
+    .map(([cx = 0, cy = 0, cr]) => `<circle cx="${x + cx}" cy="${y + cy}" r="${cr}" fill="#e6d79a"/>`)
+    .join('')
+  const flag =
+    `<path d="M ${x + 24} ${y - 26} v -34" stroke="#ece9f5" stroke-width="2.4"/>${box(x + 25, y - 60, 24, 15, GREEN)}` +
+    `<path d="M ${x + 32} ${y - 53} l 3.5 4 l 6.5 -8" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>`
+  // Slow, as one hops up there.
+  const hop = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -8;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.2 0.6 0.5 1;0.5 0 0.8 0.4" dur="${sec(4 * song.beat)}" begin="${sec(at)}" repeatCount="indefinite"/>`
+  return (
+    `<g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${sec(at)}" dur="1.5s" fill="freeze"/>` +
+    `<g stroke="#fff" stroke-linecap="round">${stars}${claude}${shooting}</g><g fill="#fff">${bright}</g>` +
+    `<g><animateTransform attributeName="transform" type="translate" values="0 56;0 0" begin="${sec(at)}" dur="2s" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.7 0.3 1" fill="freeze"/>` +
+    `<circle cx="${x}" cy="${y}" r="${radius + 28}" fill="url(#codiceMoon)"/><circle cx="${x}" cy="${y}" r="${radius}" fill="#fdf3c4"/>${craters}${flag}` +
+    `<g>${hop}<use href="#codiceAstronaut" transform="translate(${x - 22} ${y - radius - 31}) scale(4)"/></g></g></g>`
+  )
+}
+
+// ---------- the small Claude in front of the stage ----------
+
+// All of him inside what the camera sees when it is closest.
+const FRIEND = { u: 4.6, feet: 216, rest: 684 }
+
+// He chases the last bug across the stage with a broom as the code comes out
+// clean, sleeps on his feet while the song tells him to rest, wakes for the
+// finale and jumps; at the launch he puts a helmet on and runs to the rocket.
+// His body is the astronaut's too (see DEFS).
+function friend(song: Song) {
+  const clean = song.lines[1]?.start
+  const rest = song.lines[2]?.start
+  if (clean === undefined || rest === undefined) return ''
+  const { u, feet, rest: stop } = FRIEND
+  const [enter, sleep] = [clean - 0.4, rest - 0.2]
+  const [launch, off] = [launchAt(song), takeOffAt(song)]
+  const share = (t: number) => ((t - enter) / (off - enter)).toFixed(4)
+  // Across to his place, then back to the rocket, low as he passes the singer's
+  // mouth, the last steps a leap.
+  const way =
+    `<animateTransform attributeName="transform" type="translate" begin="${sec(enter)}" dur="${sec(off - enter)}" fill="freeze" ` +
+    `values="-60 0;${stop} 0;${stop} 0;486 6;452 -62;426 -50" keyTimes="0;${share(sleep)};${share(launch + 0.15)};${share(off - 0.32)};${share(off - 0.14)};1"/>`
+  const awake = `end="${sec(song.finaleAt)}"`
+  const shown = (begin: number, end: number) => `<set attributeName="visibility" to="visible" begin="${sec(begin)}" end="${sec(end)}"/>`
+  const jump = `<animateTransform attributeName="transform" type="translate" values="0 0;0 -3.4;0 0" keyTimes="0;0.5;1" calcMode="spline" keySplines="0.2 0.6 0.5 1;0.5 0 0.8 0.4" dur="${sec(song.beat)}" begin="${sec(song.finaleAt)}" end="${sec(launch)}" repeatCount="indefinite"/>`
+  const breath = `<animateTransform attributeName="transform" type="scale" values="1 0.86;1 0.96;1 0.86" dur="2.6s" begin="${sec(sleep + 0.2)}" ${awake} repeatCount="indefinite"/>`
+  const broom =
+    `<g><set attributeName="visibility" to="hidden" begin="${sec(song.finaleAt)}"/>` +
+    `<animateTransform attributeName="transform" type="rotate" values="12 9 2;-16 9 2;12 9 2" dur="${sec(song.beat)}" begin="${sec(enter)}" end="${sec(sleep)}" repeatCount="indefinite"/>` +
+    `<path d="M 8.2 -1.4 L 12.4 6" stroke="#c98a5a" stroke-width="0.7"/><path d="M 11.4 5.6 L 13.4 4.6 L 16 8 H 11.2 Z" fill="#ffd166"/></g>`
+  const arms = `<g>${shift('0 0;0 -2', song.beat, song.finaleAt, launch)}${box(-1.6, 2, 11.2, 1.6, ORANGE)}</g>`
+  const closed = `<g visibility="hidden">${shown(sleep + 0.2, song.finaleAt)}${box(1, 0.9, 1, 0.8, ORANGE)}${box(6, 0.9, 1, 0.8, ORANGE)}</g>`
+  const helmet = `<g visibility="hidden">${shown(launch, off)}<use href="#codiceHelmet"/></g>`
+  const walk = { step: 0.14, begin: `${sec(enter)};${sec(launch + 0.15)}`, end: `${sec(sleep)};${sec(off)}` }
+  // In the leap he gets as small as he is on the rocket.
+  const farther = `<animateTransform attributeName="transform" type="scale" values="1;${(RIDER / u).toFixed(2)}" begin="${sec(off - 0.32)}" dur="0.32s"/>`
+  const body =
+    `<g transform="translate(0 ${feet}) scale(${u})"><g visibility="hidden">${shown(enter, off)}${jump}<g>${breath}${farther}` +
+    `<g transform="translate(-4 -8)">${broom}${arms}<g id="codiceFriend">${extra({ x: 4, feet: 8, u: 1, walk, arms: '' })}</g>${closed}${helmet}</g></g></g></g>`
+  const snore = [0, 1, 2]
+    .map(k => {
+      const time = `begin="${sec(sleep + 0.5 + k * 0.8)}" end="${sec(song.finaleAt - 0.4)}" dur="2.4s" repeatCount="indefinite"/>`
+      return (
+        `<text font-family="${NEON}" font-weight="800" font-size="${16 + 4 * k}" fill="#c9b8ff" opacity="0">Z` +
+        `<animateTransform attributeName="transform" type="translate" values="${stop + 16} 179;${stop + 40} 151" ${time}` +
+        `<animate attributeName="opacity" values="0;1;1;0" ${time}</text>`
+      )
+    })
+    .join('')
+  return `${bug(song, enter, sleep)}<g>${way}${body}</g>${snore}`
+}
+
+// The bug, a ladybird a broom ahead of him: it hops at every stroke, then it is off.
+function bug(song: Song, enter: number, sleep: number) {
+  const gone = sleep + 1.8
+  const legs = [-6, 0, 6].map(x => `M ${x} 0 v 4`).join(' ')
+  return (
+    `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(enter)}" end="${sec(gone)}"/>` +
+    `<animateTransform attributeName="transform" type="translate" values="24 211;${FRIEND.rest + 84} 211;1110 211" keyTimes="0;${((sleep - enter) / (gone - enter)).toFixed(4)};1" begin="${sec(enter)}" dur="${sec(gone - enter)}"/>` +
+    `<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -11;0 0;0 0" keyTimes="0;0.25;0.5;1" dur="${sec(song.beat)}" begin="${sec(enter + song.beat / 2)}" end="${sec(gone)}" repeatCount="indefinite"/>` +
+    `<g transform="scale(1.35)"><path d="${legs}" stroke="#0d0a14" stroke-width="2"/><circle cx="11" cy="-4" r="5" fill="#0d0a14"/><path d="M -13 0 A 13 12 0 0 1 11 0 Z" fill="#f0484d"/>` +
+    `<path d="M -7 -4 h 0 M 0 -8 h 0 M 5 -3 h 0" stroke="#0d0a14" stroke-width="4" stroke-linecap="round"/><circle cx="12.5" cy="-5" r="1.5" fill="#fff"/></g></g></g>`
+  )
+}
+
 // ---------- the rocket's flight, over the whole stage ----------
 
 // Stage coordinates: the screen's centre, where the rocket appears, and the board's.
 const FROM = { x: 430, y: 152.6 }
 const TO = { x: 1014, y: 59 }
 const SAMPLES = 96
+// The size of the small Claude on the rocket.
+const RIDER = 3.4
 // How far the flight bows up, how high its waves go, how many there are.
 const ARC = 60
 const WAVE = 18
@@ -285,33 +434,32 @@ function rocket(song: Song) {
   const flying =
     `<g visibility="hidden"><set attributeName="visibility" to="visible" begin="${sec(f.start)}"/><set attributeName="visibility" to="hidden" begin="${sec(boomAt(song))}"/>` +
     `<animateMotion path="${path}" begin="${sec(f.start)}" dur="${sec(f.dur)}" rotate="auto" calcMode="linear" keyTimes="${keyTimes}" keyPoints="${keyPoints}" fill="freeze"/>` +
-    `<use href="#codiceRocket"/></g>`
+    `<use href="#codiceAstronaut" transform="translate(-18 -19) scale(${RIDER})"/><use href="#codiceRocket"/></g>`
   // Puffs of smoke left behind where the rocket was, each fading where it is.
   let smoke = ''
   for (let t = 0.1; t < f.dur - 0.1; t += 0.14) {
     const p = at(f, t)
     const begin = sec(f.start + t)
     smoke +=
-      `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="0" fill="#d8d3e8" opacity="0">` +
-      `<animate attributeName="r" from="2" to="7" begin="${begin}" dur="1.1s" fill="freeze"/>` +
-      `<animate attributeName="opacity" values="0.55;0" begin="${begin}" dur="1.1s" fill="freeze"/></circle>`
+      `<circle cx="${n1(p.x)}" cy="${n1(p.y)}" r="2" opacity="0"><animate attributeName="r" to="7" begin="${begin}" dur="1.1s"/>` +
+      `<animate attributeName="opacity" values="0.55;0" begin="${begin}" dur="1.1s"/></circle>`
   }
-  return smoke + standing + flying
+  return `<g fill="#d8d3e8">${smoke}</g>${standing}${flying}`
 }
 
-// The rocket hits the board: a flash, a ring, and pieces flying out.
+// The rocket hits the board: a flash, a ring, and its notes flying out over
+// the band, down to the floor.
 function boom(song: Song) {
   const t = sec(boomAt(song))
   const r = random(41)
-  const colors = ['#ffd166', '#ff6f91', '#7dd3fc', '#a7f3d0', '#c4b5fd', '#ff7b39']
   let pieces = ''
-  for (let i = 0; i < 16; i++) {
-    const angle = (i / 16) * 2 * Math.PI + r() * 0.3
-    const far = 28 + r() * 32
+  for (let i = 0; i < 15; i++) {
+    const far = 70 - i * 40
+    const up = 10 + r() * 50
     pieces +=
-      `<rect x="-3" y="-2" width="6" height="4" fill="${colors[i % colors.length] ?? '#ffd166'}" opacity="0">` +
-      `<animateTransform attributeName="transform" type="translate" from="0 0" to="${n1(Math.cos(angle) * far)} ${n1(Math.sin(angle) * far + 14)}" begin="${t}" dur="1.1s" fill="freeze"/>` +
-      `<animate attributeName="opacity" values="1;1;0" keyTimes="0;0.6;1" begin="${t}" dur="1.1s" fill="freeze"/></rect>`
+      `<rect x="-6" y="-5" width="${n1(8 + r() * 5)}" height="${n1(6 + r() * 4)}" fill="${NOTE_COLORS[i % NOTE_COLORS.length] ?? '#ffd166'}" opacity="0">` +
+      `<animateTransform attributeName="transform" type="translate" values="0 0;${n1(far * 0.6)} ${n1(-up)};${n1(far)} ${n1(90 + r() * 70)}" keyTimes="0;0.3;1" begin="${t}" dur="${n1(1.6 + r())}s"/>` +
+      `<animate attributeName="opacity" values="1;1;0" keyTimes="0;0.7;1" begin="${t}" dur="1.6s"/></rect>`
   }
   return (
     `<g transform="translate(${TO.x} ${TO.y})">` +
@@ -350,5 +498,6 @@ export const CODICE: Scenery = {
   wall: board,
   prop: monitor,
   gadget: { pixels: MUG, colors: MUG_COLORS },
-  overlay: song => rocket(song) + boom(song),
+  backdrop: song => typed(song) + stamp(song, 'fatto', 1, 'FATTO!', 236, 74, -7, 116) + stamp(song, 'pronto', 1, 'PRONTO!', 853, 64, 6, 146) + night(song),
+  overlay: song => friend(song) + rocket(song) + boom(song),
 }

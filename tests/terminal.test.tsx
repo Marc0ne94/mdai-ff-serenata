@@ -1,0 +1,292 @@
+import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
+
+import { climaxAt } from '../hooks/chaos'
+import { SCENERIES } from '../hooks/sets'
+import type { Song } from '../hooks/song'
+import { SONGS, partsOf, songOf } from '../hooks/song'
+import type { Fit } from '../hooks/terminal'
+import { barAt, encode, fit, frameAt, mouthAt, rowsOf, textOf } from '../hooks/terminal'
+
+const BAND = {
+  plugin: 'serenata',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: {
+    hasSurvey: false,
+    isCollapsed: false,
+    isWorking: false,
+    maxRows: 20,
+    bodyColumns: 120,
+    scroll: { offset: 0, bodyRows: 19 },
+    view: {},
+  },
+  viewport: { columns: 125, rows: 40, isFullscreen: true },
+} as const
+
+const GOLD = 0xffcc66
+// The singer's colour: the rest of the band stands in a little less light.
+const SKIN = 0xcc7755
+
+// A command as the person types it at the prompt.
+const typed = (command: string, args = '') => ({
+  command,
+  args,
+  origin: { kind: 'composer' },
+  presentation: { isFullscreen: false, columns: 80 },
+}) as const
+
+// Records each frame painted, as the terminal takes it, or refuses it while `isUp` says so.
+function painter(on: On, isUp = () => true) {
+  const blits: { key: string; cells: string }[] = []
+  on('ui.blit', (_, e) => {
+    if ('cells' in e) blits.push({ key: e.key, cells: String(e.cells) })
+
+    return { value: isUp() ? {} : { deny: 'not mounted' } }
+  })
+
+  return blits
+}
+
+// A clock, a store and a player that never ends, as a session has them.
+function session(on: On) {
+  mock.store(on)
+  on('audio.play', () => new Promise(() => {}))
+
+  return mock.clock(on, { now: 1000 })
+}
+
+// The band mounted and singing, its first frame up.
+async function singing($: Engine, clock: { advance: (ms: number) => Promise<unknown> }, site: object = BAND) {
+  const ui = await $.ui.mount(site as typeof BAND)
+  await ui.press({ key: 'sing' })
+  await clock.advance(1300)
+
+  return ui
+}
+
+// The letters of a row painted in one colour.
+function lettersIn(song: Song, second: number, color: number) {
+  const { cells, columns } = frameAt(song, second, sized(120, 3))
+
+  return Array.from({ length: columns }, (_, x) => (cells[3 * x + 1] === color ? String.fromCharCode(cells[3 * x] ?? 32) : ' ')).join('').trim()
+}
+
+// The size of the show where there is room for one.
+function sized(columns: number, maxRows: number) {
+  const size = fit(columns, maxRows)
+  if (!size) throw new Error('no room')
+
+  return size
+}
+
+// A frame as text, once it is seen to be one that the terminal takes.
+function taken(song: Song, second: number, size: Fit) {
+  const frame = frameAt(song, second, size)
+  const { cells } = frame
+  expect(cells).toHaveLength(3 * size.columns * size.rows)
+  const pairs = new Set<number>()
+  for (let i = 0; i < cells.length; i += 3) pairs.add((cells[i + 1] ?? 0) * 0x1000000 + (cells[i + 2] ?? 0))
+  // As many as a Raster may hold on screen at once.
+  expect(pairs.size).toBeLessThan(1025)
+  // Characters a cell wide, none that a terminal obeys.
+  const text = textOf(frame)
+  expect(/^[ -~À-ÿ…▀-█♥♪♫✓›\n]*$/.test(text)).toBe(true)
+
+  return text
+}
+
+// How many cells of the stage have this colour in them.
+function cellsIn(song: Song, second: number, size: Fit, color: number) {
+  const stage = frameAt(song, second, size).cells.subarray(0, 3 * size.columns * size.stage)
+
+  return stage.filter((word, i) => i % 3 > 0 && word === color).length
+}
+
+test('the terminal shows the stage while a song plays, and paints it as it goes', async ($, on) => {
+  const clock = session(on)
+  const blits = painter(on)
+  const quiet = await $.ui.mount(BAND)
+  // Quiet: the one row, and nothing moving.
+  expect(await quiet.find({ type: 'Raster' })).toBeUndefined()
+  await clock.advance(3000)
+  expect(blits).toHaveLength(0)
+  await quiet.unmount()
+
+  const ui = await singing($, clock)
+  const stage = await ui.find({ type: 'Raster' })
+  expect(stage?.props.columns).toBe(120)
+  expect(Number(stage?.props.rows)).toBeLessThan(20)
+  expect(await ui.find({ key: 'stop' })).toBeDefined()
+  expect(await ui.find({ key: 'song' })).toBeDefined()
+  // Nine or so frames a second, no more.
+  const before = blits.length
+  await clock.advance(5000)
+  expect(blits.length - before).toBeGreaterThan(20)
+  expect(blits.length - before).toBeLessThan(51)
+
+  // Stopped: the row alone again, and no frame more.
+  await ui.press({ key: 'stop' })
+  expect(await ui.find({ type: 'Raster' })).toBeUndefined()
+  const painted = blits.length
+  await clock.advance(5000)
+  expect(blits).toHaveLength(painted)
+  await ui.unmount()
+})
+
+test('with the band off nothing is painted', async ($, on) => {
+  const clock = session(on)
+  const blits = painter(on)
+  const ui = await singing($, clock)
+  await clock.advance(2000)
+  expect(blits.length).toBeGreaterThan(5)
+  await $.command.run(typed('serenata', 'off'))
+  const off = blits.length
+  await clock.advance(5000)
+  expect(blits).toHaveLength(off)
+  await ui.unmount()
+})
+
+test('behind a dialog the stage only tries now and then; it is back with it, and ends with the song', async ($, on) => {
+  const clock = session(on)
+  let isUp = true
+  const blits = painter(on, () => isUp)
+  const ui = await $.ui.mount(BAND)
+  await $.command.run(typed('canta', 'canzone-2'))
+  await clock.advance(1300)
+  const { duration } = songOf('canzone-2')
+  isUp = false
+  await clock.advance(2000)
+  const away = blits.length
+  await clock.advance(10_000)
+  expect(blits.length - away).toBeLessThan(21)
+  isUp = true
+  const back = blits.length
+  await clock.advance(3000)
+  expect(blits.length - back).toBeGreaterThan(12)
+
+  // Away again nearly to the end, then over: the row alone, and nothing running.
+  isUp = false
+  await clock.advance((duration - 17) * 1000)
+  isUp = true
+  await clock.advance(3000)
+  expect(await ui.find({ type: 'Raster' })).toBeUndefined()
+  expect(await ui.find({ key: 'sing' })).toBeDefined()
+  const over = blits.length
+  await clock.advance(5000)
+  expect(blits).toHaveLength(over)
+  await ui.unmount()
+})
+
+test('folded, too narrow or on the desktop there is no stage; with less motion only the words', async ($, on) => {
+  const clock = session(on)
+  const blits = painter(on)
+  let isCalm = false
+  on('settings.read', () => ({ value: { prefersReducedMotion: isCalm } }))
+  for (const site of [
+    { ...BAND, props: { ...BAND.props, isCollapsed: true } },
+    { ...BAND, props: { ...BAND.props, bodyColumns: 20 } },
+    { ...BAND, props: { ...BAND.props, maxRows: 1 } },
+    { ...BAND, surface: 'desktop' },
+  ]) {
+    const ui = await singing($, clock, site)
+    await clock.advance(3000)
+    expect(await ui.find({ type: 'Raster' })).toBeUndefined()
+    expect(blits).toHaveLength(0)
+    await ui.press({ key: 'stop' })
+    await ui.unmount()
+  }
+
+  isCalm = true
+  const ui = await singing($, clock)
+  expect((await ui.find({ type: 'Raster' }))?.props.rows).toBe(3)
+  await ui.unmount()
+})
+
+test('the stage takes the room there is, the words first', () => {
+  expect(fit(20, 20)).toBeNull()
+  expect(fit(120, 0)).toBeNull()
+  expect(fit(40, 20)).toEqual({ columns: 40, stage: 0, hasBar: true, hasNext: true, rows: 3 })
+  expect(fit(120, 20, false)?.stage).toBe(0)
+  expect(fit(400, 40)?.columns).toBe(140)
+  expect(fit(400, 40)?.stage).toBeGreaterThan(fit(80, 40)?.stage ?? 99)
+  for (const columns of [24, 49, 50, 69, 70, 103, 104, 140, 300]) {
+    for (let maxRows = 1; maxRows < 30; maxRows++) {
+      const size = fit(columns, maxRows)
+      expect(size?.rows).toBeLessThan(maxRows + 1)
+      expect(size?.columns).toBeLessThan(columns + 1)
+      // More rows never give a smaller stage.
+      expect(fit(columns, maxRows + 1)?.stage).toBeGreaterThan((size?.stage ?? 0) - 1)
+    }
+  }
+  expect(rowsOf([10, 10, 10], 30)).toBe(1)
+  expect(rowsOf([10, 10, 11], 30)).toBe(2)
+  expect(rowsOf([50, 50], 30)).toBe(2)
+})
+
+test('every song, at every size, is a frame the terminal takes', () => {
+  for (const [columns, maxRows] of [[140, 17], [75, 13], [75, 6], [50, 8], [24, 1]] as const) {
+    const size = sized(columns, maxRows)
+    for (const song of SONGS) {
+      for (const second of [-1, song.bloomAt, climaxAt(song) + 7, song.duration + 5]) taken(song, second, size)
+      expect(encode(frameAt(song, 30, size))).toBe(encode(frameAt(song, 30, size)))
+    }
+  }
+})
+
+test('the curtain has the title on it, is open before the first word and shut at the end', () => {
+  for (const size of [sized(115, 14), sized(75, 12)]) {
+    for (const song of SONGS) {
+      const first = song.lines[0]?.start ?? 0
+      for (const second of [0, song.duration]) {
+        expect(cellsIn(song, second, size, GOLD)).toBeGreaterThan(40)
+        expect(cellsIn(song, second, size, SKIN)).toBe(0)
+      }
+      // The last thing it uncovers is the name at the edge of the stage.
+      expect(taken(song, 2, size)).not.toContain('M2V-MDO')
+      expect(taken(song, first, size)).toContain('M2V-MDO')
+      expect(cellsIn(song, first, size, SKIN)).toBeGreaterThan(40)
+    }
+  }
+})
+
+test('the chaos has a sign of its own, in the last ten seconds of the last drop and no longer', () => {
+  const size = sized(115, 14)
+  for (const song of SONGS) {
+    const climax = climaxAt(song)
+    const end = partsOf(song, 'drop').at(-1)?.end ?? 0
+    const [sign] = SCENERIES[song.scenery].neon
+    expect(taken(song, climax - 0.1, size)).toContain(sign)
+    for (let second = climax + 0.1; second < end; second += 1.3) expect(taken(song, second, size)).not.toContain(sign)
+    expect(taken(song, end + 0.1, size)).toContain(sign)
+  }
+})
+
+test('the mouth and the gold letters go with the syllables', () => {
+  for (const song of SONGS) {
+    for (const line of song.lines) {
+      const [first, last] = [line.syls[0], line.syls.at(-1)]
+      if (!first || !last) continue
+      expect(mouthAt(song, first.start + 0.01)).toBeGreaterThan(0.3)
+      expect(mouthAt(song, first.end - 0.01)).toBe(0)
+    }
+    expect(mouthAt(song, song.duration)).toBe(0)
+  }
+  const song = songOf('serenata')
+  const line = song.lines[0]
+  const [first, second] = [line?.syls[0], line?.syls[1]]
+  if (!line || !first || !second) throw new Error('no words')
+  expect(lettersIn(song, first.start + 0.01, GOLD)).toBe(first.text.trim())
+  expect(lettersIn(song, second.start + 0.01, GOLD)).toBe((first.text + second.text).trim())
+  expect(lettersIn(song, line.end - 0.01, GOLD)).toBe(line.syls.map(s => s.text).join('').trim())
+})
+
+test('the bar is the whole row: the title, the song, the time', () => {
+  for (const song of SONGS) {
+    for (const columns of [24, 50, 120]) expect(barAt(song, 10, columns)).toHaveLength(columns)
+    const bar = barAt(song, 61, 120).map(l => l.text).join('')
+    expect(bar).toContain(song.title.slice(0, 20))
+    expect(bar).toContain(' / ')
+  }
+})
