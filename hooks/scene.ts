@@ -877,9 +877,9 @@ ${DEFS}${AMBIENCE.defs ?? ''}${SCENERY.defs ?? ''}
 <g clip-path="url(#stage)">
 ${shot(SONG, 'far', `${room()}
 ${SCENERY.backdrop ? `<g pointer-events="none">${SCENERY.backdrop(SONG)}</g>` : ''}${chaos?.back ? `<g pointer-events="none">${chaos.back}</g>` : ''}
-${neon()}${chaos ? chaosSign(SONG, chaos) : ''}
-${lights()}`)}
-${shot(SONG, 'mid', `${drummer()}
+${neon()}${chaos ? chaosSign(SONG, chaos) : ''}`)}
+${shot(SONG, 'mid', `${lights()}
+${drummer()}
 ${bassist()}
 ${keyboardist()}
 ${amp()}
