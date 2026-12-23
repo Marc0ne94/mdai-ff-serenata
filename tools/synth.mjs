@@ -560,6 +560,7 @@ const ORCHESTRA_BANDS = {
   dance: danceBand,
   rave: raveBand,
   metal: metalBand,
+  opera: operaBand,
 }
 
 // ---------- the pop orchestra: piano, pad, bass, drums, lead and bells ----------
@@ -2546,6 +2547,753 @@ function metalBand() {
   for (let n = slap; n < N; n++) {
     L[n] += voc[n - slap] * 0.1
     if (n >= other) Rt[n] += voc[n - other] * 0.08
+  }
+}
+
+// ---------- the opera orchestra: a night at the opera that turns hard ----------
+// The strings are bowed: on each note a few saws some cents apart, each with a
+// vibrato of its own, darkened by the wood; held, trembling, or bounced short
+// (spiccato). Plucked, they are the pizzicato, the harp and the harpsichord,
+// a burst of noise running round a delay line one period long. The brass is a
+// saw through a filter that opens as the note swells. The kettledrums are the
+// partials of a skin tuned to the chord. From the first drop on, but in the
+// breaks, there is a second band: a hardcore kick on every beat the band plays, a
+// bass off it, open hats, and all the rest ducking under each kick.
+// What the strings play in the drops is a figure on each chord: its fifth, the
+// note above, the fifth, the root, then the same and the third: five, six, five.
+// In the drops the Claudes sing the chorus with the singer: its own voice made
+// again at other pitches, an octave below, and in the last drop on the chord's
+// other notes and in unison besides.
+// Its arrangement on the form: the intro is the orchestra tuning to an A, three
+// taps of the baton, silence, a roll of the kettledrums. The verse before the
+// heartbeat bar is a recitative, the harpsichord rolling each chord over the
+// double bass (from the bass bar); from there the strings plucked in eighths,
+// the kettledrums on the beat; from the pad bar the figure in the bows, softly,
+// growing. A verse after a drop keeps the kick, rounder, and the brass answers in
+// the bars' empty ends. In the breaks the kick is out: a short one is strings
+// trembling up to the drop, struck with the voice in its last bar; a longer one
+// (from three bars) is a slow air, harp and held strings, the choir under it, and
+// only a roll at its end. In the last drop, when there are more, the brass doubles
+// the tune, a cannon fires on each bar and the figure goes an octave up besides.
+// The outro ends more than once: every chord of it is struck by all, short, the
+// last one held; and the house claps, a few hands at the first silence, more at
+// the next, all of them at the end, somebody shouting for more.
+function operaBand() {
+  const isBreak = bar => partOf(bar) === 'break'
+  const LAST_BAR = TOTAL_BARS - 1
+  const LAST_DROP = DROPS[DROPS.length - 1]
+  const isLastDrop = bar => DROPS.length > 1 && bar >= LAST_DROP.from && bar < LAST_DROP.to
+  const sectionOf = bar => SECTIONS.find(s => bar >= s.from && bar < s.to) ?? SECTIONS[0]
+  const STEP = PULSE / 2
+  const pulses = Math.round(BAR / PULSE)
+  // How loud each plays, set so that the band sits against the voice as the
+  // rave band does (see bandByLine).
+  const KICK = 0.5
+  const BASS = 0.32
+  const FIGURE = 0.22
+  const HELD = 0.034
+  const PLUCK = 0.32
+  const HARPSICHORD = 0.4
+  const BRASS = 0.05
+  const KETTLE = 0.26
+  const CHOIR = 0.013
+  const CLAUDES = 0.05
+  const HAT = 0.075
+  const CLASH = 0.1
+
+  const chordOf = name => {
+    const [r, iv] = CHORD[name]
+    return { r, iv, third: iv[1], fifth: iv[2] }
+  }
+  const chordAt = t => {
+    let seg = SEGMENTS[0]
+    for (const s of SEGMENTS) if (s.t0 <= t + 1e-9) seg = s
+    return chordOf(seg.name)
+  }
+  // The chord's first three tones within an octave from `lo`, low to high.
+  const voiced = ({ r, iv }, lo) =>
+    iv
+      .slice(0, 3)
+      .map(x => {
+        let m = r + x
+        while (m < lo) m += 12
+        while (m >= lo + 12) m -= 12
+        return m
+      })
+      .sort((a, b) => a - b)
+  // The note above another in the scale of a section: the nearest its chords have.
+  const scales = new Map()
+  const above = (midi, section) => {
+    if (!scales.has(section)) scales.set(section, new Set(SEGMENTS.filter(s => s.bar >= section.from && s.bar < section.to).flatMap(({ name }) => chordOf(name).iv.map(x => (chordOf(name).r + x) % 12))))
+    const scale = scales.get(section)
+    return midi + ([1, 2].find(k => scale.has((midi + k) % 12)) ?? 2)
+  }
+  const panOf = p => [Math.cos(((clamp(p, -1, 1) + 1) * Math.PI) / 4), Math.sin(((clamp(p, -1, 1) + 1) * Math.PI) / 4)]
+  const softly = f => 1 - Math.exp((-2 * Math.PI * f) / SR)
+  // A saw with its corners rounded (polyBLEP), so it does not alias: `ph` and its step, in turns.
+  const sawAt = (ph, dt) => {
+    let s = 2 * ph - 1
+    if (ph < dt) {
+      const x = ph / dt
+      s -= x + x - x * x - 1
+    } else if (ph > 1 - dt) {
+      const x = (ph - 1) / dt
+      s -= x * x + x + x + 1
+    }
+    return s
+  }
+
+  // What ducks under the kick: every part but the kick and the dry voice.
+  const busL = new Float32Array(N)
+  const busR = new Float32Array(N)
+  const busSend = new Float32Array(N)
+  const toBus = (n, l, r, wet) => {
+    if (n < 0 || n >= N) return
+    busL[n] += l
+    busR[n] += r
+    busSend[n] += ((l + r) / 2) * wet
+  }
+
+  // A section of strings on one note, `dur` long: the bows a few cents apart
+  // across `width` of the stage. `attack` and `release`, in seconds, make it held
+  // or bounced; `cut` is how bright; `tremble` strokes a second; `slide` semitones
+  // it climbs by its end; `swell` how loud it starts, of what it ends at.
+  function bowed(t0, dur, midi, gain, pan, { attack = 0.12, release = 0.18, cut = 2400, tremble = 0, slide = 0, swell = 1, bows = 4, width = 0.5 } = {}) {
+    const start = Math.round(t0 * SR)
+    const len = Math.round((dur + 5 * release) * SR)
+    const a = softly(cut)
+    const loud = gain / Math.sqrt(bows)
+    for (let b = 0; b < bows; b++) {
+      const apart = bows > 1 ? (2 * b) / (bows - 1) - 1 : 0
+      const f0 = mtof(midi) * Math.pow(2, (apart * 9 + (rand() - 0.5) * 4) / 1200)
+      const [gl, gr] = panOf(pan + apart * width)
+      const [wob, rate] = [rand() * 6, 5 + rand()]
+      let ph = rand()
+      let y1 = 0
+      let y2 = 0
+      for (let n = 0; n < len; n++) {
+        const t = n / SR
+        const u = Math.min(1, t / dur)
+        const vib = 0.0035 * Math.sin(2 * Math.PI * rate * t + wob) * clamp((t - 0.12) / 0.3)
+        const dt = (f0 * (1 + vib) * (slide ? Math.pow(2, (slide * u) / 12) : 1)) / SR
+        ph += dt
+        if (ph >= 1) ph -= 1
+        y1 += a * (sawAt(ph, dt) - y1)
+        y2 += a * (y1 - y2)
+        let env = smoothstep(clamp(t / attack)) * (t > dur ? Math.exp(-(t - dur) / release) : 1) * (swell + (1 - swell) * u * u)
+        if (tremble) env *= 0.35 + 0.65 * Math.abs(Math.sin(Math.PI * tremble * t + wob))
+        const s = (y2 * 0.75 + (y1 - y2) * 0.5) * env * loud
+        toBus(start + n, s * gl, s * gr, 0.45)
+      }
+    }
+  }
+  // Bounced off the string, short, with the bite of the bow.
+  function bounced(t0, midi, gain, pan, cut) {
+    bowed(t0, 0.035, midi, gain, pan, { attack: 0.004, release: 0.045, cut, bows: 3, width: 0.35 })
+  }
+
+  // A string plucked: a burst of noise, softened by `dark` (0 to 1), running
+  // round a delay line one period long, a little duller at each pass, for `ring`
+  // seconds; its wood hums under it.
+  function plucked(t0, midi, gain, pan, { ring = 0.5, dark = 0.5, wood = 0.8, wet = 0.4 } = {}) {
+    const f = mtof(midi)
+    const period = SR / f
+    const len = Math.round((ring + 0.05) * SR)
+    const y = new Float32Array(len)
+    const burst = Math.ceil(period)
+    let soft = 0
+    let mean = 0
+    for (let n = 0; n < burst && n < len; n++) {
+      soft += (1 - dark) * (rand() * 2 - 1 - soft)
+      y[n] = soft
+      mean += soft / burst
+    }
+    for (let n = 0; n < burst && n < len; n++) y[n] -= mean
+    const loss = Math.pow(0.001, 1 / (f * ring))
+    const D = period - 0.5
+    for (let n = burst; n < len; n++) {
+      const i = Math.floor(n - D)
+      const fr = n - D - i
+      const at = (y[i] ?? 0) * (1 - fr) + (y[i + 1] ?? 0) * fr
+      const before = (y[i - 1] ?? 0) * (1 - fr) + (y[i] ?? 0) * fr
+      y[n] = loss * 0.5 * (at + before)
+    }
+    const r = Math.exp((-Math.PI * 90) / SR)
+    const b1 = 2 * r * Math.cos((2 * Math.PI * 260) / SR)
+    let w1 = 0
+    let w2 = 0
+    const start = Math.round(t0 * SR)
+    const [gl, gr] = panOf(pan)
+    for (let n = 0; n < len; n++) {
+      const hum = (1 - r) * y[n] + b1 * w1 - r * r * w2
+      w2 = w1
+      w1 = hum
+      const s = (y[n] + hum * wood) * gain * clamp(n / (0.0015 * SR)) * clamp((len - n) / (0.04 * SR))
+      toBus(start + n, s * gl, s * gr, wet)
+    }
+  }
+  // The harpsichord: two bright strings to a key, the second an octave up; a
+  // chord is rolled, low to high.
+  const harpsichord = (t0, midis, gain, gap = 0.028) =>
+    midis.forEach((midi, i) => {
+      const pan = clamp((midi - 62) / 40, -0.35, 0.35)
+      plucked(t0 + i * gap, midi, gain, pan, { ring: 1.5, dark: 0.05, wood: 0.3, wet: 0.3 })
+      plucked(t0 + i * gap + 0.004, midi + 12, gain * 0.5, pan, { ring: 1, dark: 0.05, wood: 0, wet: 0.3 })
+    })
+
+  // The brass: two horns a hair apart, a saw through a filter that opens as the
+  // note swells, wider the harder it is blown (`blow`, 0 to 1).
+  function brass(t0, dur, midi, gain, pan, blow = 1) {
+    const start = Math.round(t0 * SR)
+    const len = Math.round((dur + 0.25) * SR)
+    for (const side of [-1, 1]) {
+      const f0 = mtof(midi) * Math.pow(2, (side * 5) / 1200)
+      const [gl, gr] = panOf(pan + side * 0.25)
+      let ph = rand()
+      let low = 0
+      let band = 0
+      for (let n = 0; n < len; n++) {
+        const t = n / SR
+        let env = smoothstep(clamp(t / 0.03)) * (0.75 + 0.25 * Math.exp(-t * 7))
+        if (t > dur) env *= Math.exp(-(t - dur) / 0.05)
+        const dt = (f0 * Math.pow(2, (-45 * Math.exp(-t / 0.025) + 9 * Math.sin(2 * Math.PI * 5.2 * t) * clamp((t - 0.25) / 0.4)) / 1200)) / SR
+        ph += dt
+        if (ph >= 1) ph -= 1
+        const k = 2 * Math.sin((Math.PI * Math.min(7000, f0 * (1.5 + 7 * blow * env * env))) / SR)
+        low += k * band
+        band += k * (sawAt(ph, dt) - low - 0.9 * band)
+        const s = low * env * gain
+        toBus(start + n, s * gl, s * gr, 0.4)
+      }
+    }
+  }
+
+  // A kettledrum: the partials of a skin over a copper bowl, [ratio, level,
+  // decay], sliding down as it settles, and the felt of the stick.
+  const SKIN = [[1, 1, 3.4], [1.5, 0.6, 4.6], [1.99, 0.35, 6.5], [2.44, 0.2, 9], [2.9, 0.12, 12]]
+  function kettledrum(t0, midi, gain, short = 1) {
+    const start = Math.round(t0 * SR)
+    const f0 = mtof(midi)
+    const phases = new Float64Array(SKIN.length)
+    const felt = softly(900)
+    let soft = 0
+    const [gl, gr] = panOf(0.15)
+    for (let n = 0; n < (1.1 / short) * SR; n++) {
+      const t = n / SR
+      const f = f0 * (1 + 0.06 * Math.exp(-t * 28))
+      soft += felt * (rand() * 2 - 1 - soft)
+      let s = soft * 2 * Math.exp(-t * 90)
+      SKIN.forEach(([ratio, level, decay], i) => {
+        phases[i] += (2 * Math.PI * f * ratio) / SR
+        s += level * Math.sin(phases[i]) * Math.exp(-t * decay * short)
+      })
+      s *= gain * clamp(t / 0.002) * clamp((1.1 / short - t) / 0.05)
+      toBus(start + n, s * gl, s * gr, 0.3)
+    }
+  }
+  // A kettledrum is tuned: the note of a chord it can give, between C and B flat.
+  const kettleOf = r => (r < 36 ? r + 12 : r > 46 ? r - 12 : r)
+  // Two sticks on it from `t0` to `t1`, from a whisper to a thunder.
+  function thunder(t0, t1, midi, gain, from = 0.12) {
+    const strokes = Math.round((t1 - t0) * 15)
+    for (let k = 0; k < strokes; k++) {
+      const u = k / strokes
+      kettledrum(t0 + (k / strokes) * (t1 - t0) + rand() * 0.008, midi, gain * (from + (1 - from) * u * u), 2.2)
+    }
+  }
+
+  // Noise with its lows taken out: `decay` short for a hat, long for the plates
+  // clashed; `swell` seconds it takes to come up.
+  function hiss(t0, gain, decay, pan, wet, swell = 0) {
+    const start = Math.round(t0 * SR)
+    const [gl, gr] = panOf(pan)
+    let p1 = 0
+    let p2 = 0
+    for (let n = 0; n < (swell + decay * 6) * SR; n++) {
+      const t = n / SR
+      const w = rand() * 2 - 1
+      const d1 = w - p1
+      const d2 = d1 - p2
+      p1 = w
+      p2 = d1
+      const ring = decay > 0.3 ? 0.8 + 0.2 * Math.sin(2 * Math.PI * 3.1 * t) : 1
+      const env = t < swell ? (t / swell) ** 3 : Math.exp(-(t - swell) / decay) * clamp(t / 0.001)
+      const s = (decay > 0.3 ? d1 * 0.8 + d2 * 0.3 : d2) * env * ring * gain
+      toBus(start + n, s * gl, s * gr, wet)
+    }
+  }
+  const clash = (t0, gain) => {
+    hiss(t0, gain, 0.75, -0.35, 0.4)
+    hiss(t0 + 0.006, gain * 0.8, 0.6, 0.4, 0.4)
+  }
+  // The side drum: its skin and its wires.
+  function snare(t0, gain) {
+    const start = Math.round(t0 * SR)
+    const [gl, gr] = panOf(-0.12)
+    let prev = 0
+    for (let n = 0; n < 0.15 * SR; n++) {
+      const t = n / SR
+      const w = rand() * 2 - 1
+      const s = ((w - prev) * 0.55 * Math.exp(-t * 32) + Math.sin(2 * Math.PI * 210 * t) * 0.35 * Math.exp(-t * 40)) * gain
+      prev = w
+      toBus(start + n, s * gl, s * gr, 0.35)
+    }
+  }
+  // What is struck and rings: wood, for the baton on its stand.
+  function tapped(t0, gain) {
+    const start = Math.round(t0 * SR)
+    for (let n = 0; n < 0.12 * SR; n++) {
+      const t = n / SR
+      const s = Math.sin(2 * Math.PI * 1480 * t) * Math.exp(-t * 85) + 0.6 * Math.sin(2 * Math.PI * 2310 * t) * Math.exp(-t * 110) + (rand() * 2 - 1) * 0.6 * Math.exp(-t * 500)
+      toBus(start + n, s * gain * 0.75, s * gain * 0.65, 0.5)
+    }
+  }
+  // The cannon, out in the square: a thud that sinks, and its smoke.
+  function cannon(t0, gain) {
+    const start = Math.round(t0 * SR)
+    let ph = 0
+    let y1 = 0
+    let y2 = 0
+    for (let n = 0; n < 1.5 * SR; n++) {
+      const t = n / SR
+      ph += (2 * Math.PI * (31 + 65 * Math.exp(-t * 14))) / SR
+      const a = softly(180 + 1500 * Math.exp(-t * 9))
+      y1 += a * (rand() * 2 - 1 - y1)
+      y2 += a * (y1 - y2)
+      const s = (Math.sin(ph) * 0.8 * Math.exp(-t * 3.2) + y2 * 2.6 * Math.exp(-t * 3)) * gain * clamp(t / 0.002)
+      toBus(start + n, s, s, 0.5)
+    }
+  }
+
+  // The hardcore kick of the rave band, its tail tuned to the chord: a sine
+  // swept down, driven into a square by `drive`, its fizz softened.
+  const kicks = []
+  function kick(t0, gain, ring, drive) {
+    kicks.push(t0)
+    let tail = mtof(chordAt(t0).r)
+    while (tail > 60 * Math.SQRT2) tail /= 2
+    while (tail < 60 / Math.SQRT2) tail *= 2
+    const start = Math.round(t0 * SR)
+    const soft = softly(5000)
+    let ph = 0
+    let last = 0
+    let dc = 0
+    let s = 0
+    for (let n = 0; n < (ring + 0.12) * SR; n++) {
+      const t = n / SR
+      ph += (2 * Math.PI * tail * (1 + 5 * Math.exp(-t * 30))) / SR
+      const body = Math.sin(ph) * (0.4 + 0.6 * Math.exp(-t * 6)) + (rand() * 2 - 1) * Math.exp(-t * 350) * 0.5
+      const x = Math.tanh(body * drive + 0.25) - Math.tanh(0.25)
+      dc = x - last + 0.998 * dc
+      last = x
+      s += soft * (dc - s)
+      addStereo(start + n, s * clamp(t / 0.001) * (t < ring ? 1 : Math.exp(-(t - ring) / 0.03)) * gain, 0, 0.03)
+    }
+  }
+  // The bass between the kicks: a saw and its octave, darkened, short.
+  function bass(t0, midi, gain) {
+    const start = Math.round(t0 * SR)
+    const a = softly(850)
+    const steps = [mtof(midi) / SR, mtof(midi + 12) / SR]
+    const phases = [0, 0.3]
+    let y1 = 0
+    let y2 = 0
+    for (let n = 0; n < 0.2 * SR; n++) {
+      const t = n / SR
+      let x = 0
+      steps.forEach((dt, i) => {
+        phases[i] += dt
+        if (phases[i] >= 1) phases[i] -= 1
+        x += sawAt(phases[i], dt) * (i ? 0.4 : 1)
+      })
+      y1 += a * (x - y1)
+      y2 += a * (y1 - y2)
+      const s = y2 * clamp(t / 0.003) * Math.exp(-t / 0.09) * gain
+      toBus(start + n, s * 0.7, s * 0.7, 0.05)
+    }
+  }
+
+  // The vowel "ah" as a choir sings it: four resonances, how loud each is.
+  const AH = { F: [750, 1150, 2600, 3300], B: [90, 110, 140, 180], G: [1, 0.55, 0.25, 0.15] }
+  function choir(t0, t1, midis, gain) {
+    const start = Math.round(t0 * SR)
+    const end = Math.min(N, Math.round((t1 + 1) * SR))
+    for (const midi of midis) {
+      for (const cents of [-6, 6]) {
+        const f0 = mtof(midi) * Math.pow(2, cents / 1200)
+        const H = Math.floor(4500 / f0)
+        const amps = []
+        for (let h = 1; h <= H; h++) amps.push(AH.F.reduce((sum, f, k) => sum + AH.G[k] / (1 + ((h * f0 - f) / AH.B[k]) ** 2), 0) / Math.pow(h, 0.3))
+        const phases = new Float64Array(H)
+        const wob = rand() * 6
+        const [gl, gr] = panOf(cents < 0 ? -0.6 : 0.6)
+        for (let n = start; n < end; n++) {
+          const t = (n - start) / SR
+          const f = f0 * Math.pow(2, (9 * Math.sin(2 * Math.PI * 4.7 * t + wob)) / 1200)
+          let s = 0
+          for (let h = 0; h < H; h++) {
+            phases[h] += (2 * Math.PI * (h + 1) * f) / SR
+            s += Math.sin(phases[h]) * amps[h]
+          }
+          s *= smoothstep(clamp(t / 0.35)) * (n / SR > t1 ? Math.exp(-(n / SR - t1) / 0.2) : 1) * gain
+          toBus(n, s * gl, s * gr, 0.65)
+        }
+      }
+    }
+  }
+
+  // Words in the singer's own voice (see the voice above), at any pitch: each
+  // [spelling, length in seconds, the pitch at a moment of it, in Hz].
+  function voices(t0, words, gain, pan, wet) {
+    const [gl, gr] = panOf(pan)
+    let at = t0
+    for (const [sing, dur, pitch] of words) {
+      const segs = plan(phonemes(sing), dur)
+      const buf = synthSyllable(segs, dur, pitch)
+      const held = segs.find(s => s.isNucleus)
+      let ss = 0
+      let count = 0
+      for (let i = Math.round(held.t0 * VSR); i < Math.round(held.t1 * VSR) && i < buf.length; i++) {
+        ss += buf[i] ** 2
+        count++
+      }
+      const level = gain * Math.min(4, 1 / (Math.sqrt(ss / Math.max(1, count)) + 1e-9))
+      const start = Math.round(at * SR)
+      for (let n = 0; n < dur * SR; n++) {
+        const x = (n * VSR) / SR
+        const i = Math.floor(x)
+        const s = ((buf[i] ?? 0) * (1 - x + i) + (buf[i + 1] ?? 0) * (x - i)) * level
+        toBus(start + n, s * gl, s * gr, wet)
+      }
+      at += dur
+    }
+  }
+  // The Claudes on the chorus: each syllable of a drop's lines an octave below,
+  // twice, a little late and out of tune as a crowd is; in the last drop also on
+  // the chord's note under the tune, on the one over it, and in unison.
+  for (const syl of syllables) {
+    const bar = Math.floor(syl.start / BAR + 1e-6)
+    if (!isDrop(bar)) continue
+    const tones = midi => {
+      const { r, iv } = chordAt(syl.notes[syl.notes.length - 1].start)
+      const all = iv.slice(0, 3).flatMap(x => [0, 12, 24, 36, 48].map(o => r + x + o)).sort((a, b) => a - b)
+      return [all.findLast(m => m < midi - 2) ?? midi - 12, all.find(m => m > midi + 2) ?? midi + 12]
+    }
+    const parts = [() => -12, () => -12, ...(isLastDrop(bar) ? [midi => tones(midi)[0] - midi, midi => tones(midi)[1] - midi, () => 0] : [])]
+    parts.forEach((part, k) => {
+      const [late, cents] = [0.006 + rand() * 0.02, (rand() - 0.5) * 24]
+      const dur = syl.soundEnd - syl.start
+      const pitch = t => {
+        const note = syl.notes.findLast(x => syl.start + t >= x.start) ?? syl.notes[0]
+        return mtof(note.midi + part(note.midi)) * Math.pow(2, (cents + 14 * Math.sin(2 * Math.PI * (5 + k * 0.2) * t + k)) / 1200)
+      }
+      voices(syl.start + late, [[syl.sing, dur, pitch]], CLAUDES * (k > 1 ? 0.8 : 1), [-0.75, 0.75, -0.4, 0.45, 0][k] ?? 0, 0.5)
+    })
+  }
+
+  // ---------- before the voice ----------
+  // The orchestra tunes: one oboe gives the A, the strings find it, each from its
+  // own side, then their other strings, and little runs; it all dies away as the
+  // baton is raised: three taps, silence, and the kettledrums.
+  {
+    const stop = 1.25 * BAR
+    const oboe = t0 => {
+      const start = Math.round(t0 * SR)
+      const phases = new Float64Array(12)
+      const [gl, gr] = panOf(0.1)
+      for (let n = 0; n < (stop - t0) * SR; n++) {
+        const t = n / SR
+        const f = mtof(69) * (1 + 0.002 * Math.sin(2 * Math.PI * 5 * t) * clamp((t - 0.4) / 0.5))
+        let s = 0
+        for (let h = 1; h <= 11; h++) {
+          phases[h] += (2 * Math.PI * h * f) / SR
+          s += (Math.sin(phases[h]) / Math.pow(h, 0.8)) * (1 + 1.6 * Math.exp(-(((h * f - 1300) / 500) ** 2)))
+        }
+        s *= 0.08 * smoothstep(clamp(t / 0.12)) * clamp((stop - t0 - t) / 0.9)
+        toBus(start + n, s * gl, s * gr, 0.5)
+      }
+    }
+    oboe(0.1)
+    const strings = [[69, -0.5], [57, 0.4], [69, -0.1], [76, -0.7], [62, 0.15], [50, 0.7], [45, 0.6], [55, -0.3], [38, 0.5], [43, 0.8]]
+    strings.forEach(([midi, pan], i) => {
+      let t = 0.55 + i * 0.16
+      // Each comes to its note from a little off it, two or three strokes of the bow.
+      for (let k = 0; t < stop - 0.5; k++) {
+        const dur = 0.45 + rand() * 0.6
+        const off = (k === 0 ? 1 : 0.35) * (rand() - 0.5) * 1.2
+        bowed(t, Math.min(dur, stop - 0.3 - t), midi + off, 0.13 * clamp((stop - t) / 1.2), pan, { attack: 0.08, release: 0.12, cut: 2000, slide: -off, bows: 2, width: 0.1 })
+        t += dur * 0.95
+      }
+    })
+    // Somebody warms up on a run of the song itself.
+    ;[67, 68, 67, 72, 67, 68, 67, 63].forEach((midi, i) => bounced(1.75 + i * 0.13, midi + 12, 0.1, -0.55, 3600))
+    ;[60, 64, 67, 72, 76].forEach((midi, i) => plucked(2.5 + i * 0.09, midi, 0.12, 0.75, { ring: 0.8 }))
+    for (const beat of [5.5, 5.75, 6]) tapped(beat * BEAT, 0.34)
+    thunder(6.6 * BEAT, INTRO_BARS * BAR, kettleOf(chordAt(0).r), KETTLE * 0.9, 0.35)
+    hiss(6.6 * BEAT, 0.05, 0.25, 0.2, 0.5, INTRO_BARS * BAR - 6.6 * BEAT)
+  }
+
+  // ---------- the form ----------
+  // The figure on a chord, step by step: its fifth, the note above it, the fifth,
+  // and the root over them; then the same, and the third under them.
+  const figure = (chord, section) => {
+    const [root, third, fifth] = [chord.r, chord.r + chord.third, chord.r + chord.fifth].map(m => m % 12)
+    let five = 60 + fifth
+    while (five < 65) five += 12
+    while (five >= 77) five -= 12
+    const under = pc => five - ((five - pc) % 12 || 12)
+    const six = above(five, section)
+    return [five, six, five, under(root) + 12, five, six, five, under(third)]
+  }
+  const steps = Math.round(BAR / STEP)
+  for (let bar = INTRO_BARS; bar < OUTRO_BAR; bar++) {
+    const t0 = bar * BAR
+    const section = sectionOf(bar)
+    const drop = isDrop(bar)
+    const biggest = isLastDrop(bar)
+    const after = section.part === 'verse' && bar > DROPS[0].from
+    const recitative = section.part === 'verse' && bar < HEARTBEAT_BAR
+    const segs = SEGMENTS.filter(s => s.bar === bar)
+    const sung = t => syllables.some(s => t >= s.start - 0.01 && t < s.end - 0.01)
+
+    if (recitative) {
+      // The harpsichord rolls each chord, over the double bass held.
+      for (const { name, beats, t0: at } of segs) {
+        const chord = chordOf(name)
+        harpsichord(at, [chord.r + 12, ...voiced(chord, 58), voiced(chord, 58)[0] + 12], HARPSICHORD)
+        if (bar >= BASS_BAR) {
+          bowed(at, beats * BEAT - 0.1, chord.r, HELD * 4, 0.35, { cut: 900, width: 0.15 })
+          bowed(at, beats * BEAT - 0.1, chord.r + 12, HELD * 2.2, 0.2, { cut: 1300, width: 0.2 })
+        }
+      }
+      continue
+    }
+
+    if (isBreak(bar)) {
+      const slow = section.to - section.from > 2
+      const lastBar = bar === section.to - 1
+      const u = (bar - section.from) / (section.to - section.from)
+      for (const { name, beats, t0: at } of segs) {
+        const chord = chordOf(name)
+        const end = at + beats * BEAT
+        if (slow) {
+          // The slow air: the harp climbs and comes back, the strings hold.
+          const [a, b, c] = voiced(chord, 58)
+          const way = [a - 12, b - 12, c - 12, a, b, c, a + 12, b + 12, c + 12, b + 12, a + 12, c, b, a, c - 12, b - 12]
+          for (let k = 0; k < beats * 4; k++) plucked(at + (k * BEAT) / 4, way[k % 16], PLUCK * 0.62 * (k % 4 ? 0.8 : 1), clamp(((way[k % 16] ?? 60) - 64) / 24, -0.6, 0.6), { ring: 1.6, dark: 0.35, wood: 0.5, wet: 0.6 })
+          for (const m of voiced(chord, 55)) bowed(at, beats * BEAT - 0.05, m, HELD * (0.7 + 0.5 * u), clamp((m - 60) / 14, -0.7, 0.7), { attack: 0.35, release: 0.3, cut: 1700 })
+          bowed(at, beats * BEAT - 0.05, chord.r, HELD * 1.5, 0.3, { attack: 0.25, cut: 800 })
+          choir(at, end, voiced(chord, 60), CHOIR * (0.45 + 0.5 * u))
+        } else {
+          for (const m of [...voiced(chord, 62), voiced(chord, 62)[0] + 12]) bowed(at, beats * BEAT - 0.02, m, HELD * (0.8 + 0.8 * u), clamp((m - 68) / 12, -0.7, 0.7), { attack: 0.05, release: 0.06, cut: 2600, tremble: 13, swell: 0.5 })
+          bowed(at, beats * BEAT - 0.02, chord.r, HELD * 2, 0.3, { cut: 900, tremble: 13, swell: 0.5 })
+        }
+      }
+      if (lastBar) {
+        // Up to the drop: the kettledrums, the side drum quicker and quicker, a
+        // string climbing an octave; and, in a short one, all of them on the
+        // words that are struck.
+        const { r } = chordAt(t0)
+        thunder(t0, t0 + BAR - 0.02, kettleOf(r), KETTLE * 0.95)
+        for (let t = t0 + (slow ? BAR / 2 : 0); t < t0 + BAR - 1e-6; ) {
+          const p = (t - t0) / BAR
+          snare(t, 0.07 + 0.2 * p)
+          t += PULSE / (p < 0.5 ? 2 : p < 0.75 ? 4 : 8)
+        }
+        for (const [up, pan] of [[0, -0.6], [12, 0.6]]) bowed(t0 + BEAT, BAR - BEAT - 0.03, r + 24 + up, HELD * 1.5, pan, { attack: 0.3, release: 0.02, cut: 3400, tremble: 15, slide: 12, swell: 0.15 })
+        hiss(t0 + BAR / 2, 0.075, 0.12, 0, 0.5, BAR / 2 - 0.01)
+        if (!slow) {
+          for (const beat of [0, 1, 2]) {
+            const chord = chordAt(t0)
+            for (const m of voiced(chord, 55)) brass(t0 + beat * BEAT, 0.16, m, BRASS * (0.6 + 0.2 * beat), 0.3, 0.6 + 0.2 * beat)
+            kettledrum(t0 + beat * BEAT, kettleOf(chord.r), KETTLE * (0.6 + 0.2 * beat))
+          }
+        }
+      }
+      continue
+    }
+
+    // The strings plucked in eighths: root, chord, fifth, chord. In a verse after
+    // a drop the brass answers where nobody sings.
+    if (!drop) {
+      for (const { name, beats, t0: at } of segs) {
+        const chord = chordOf(name)
+        const [a, b, c] = voiced(chord, 60)
+        for (let k = 0; k < beats * 2; k++) {
+          const t = at + (k * BEAT) / 2
+          const low = k % 4 === 0 ? chord.r + 12 : chord.r + chord.fifth
+          if (k % 2 === 0) plucked(t, low, PLUCK * 1.25, 0.3, { ring: 0.5, dark: 0.6 })
+          else for (const m of [a, b, c]) plucked(t + rand() * 0.006, m, PLUCK * 0.55, clamp((m - 66) / 10, -0.6, 0.6), { ring: 0.35, dark: 0.45 })
+        }
+      }
+      if (after) {
+        for (let k = 0; k < 8; k += 1) {
+          const t = t0 + (k * BEAT) / 2
+          if (sung(t) || k < 5) continue
+          const [a, b, c] = voiced(chordAt(t), 67)
+          ;[a, b, c].forEach(m => brass(t, 0.09, m, BRASS * 0.75, 0.35, 0.8))
+        }
+      }
+    }
+    // The kettledrums on the beat from the heartbeat bar, twice as many from the
+    // drums bar, louder and louder up to the break; a verse with the kick has none.
+    if (!drop && !after) {
+      const grow = (bar - HEARTBEAT_BAR + 1) / (section.to - HEARTBEAT_BAR)
+      const strokes = bar >= DRUMS_BAR ? 8 : 4
+      for (let k = 0; k < strokes; k++) kettledrum(t0 + (k * BAR) / strokes, kettleOf(chordAt(t0 + (k * BAR) / strokes).r), KETTLE * (0.35 + 0.5 * grow) * (k % 2 ? 0.7 : 1), 1.5)
+    }
+    // The double bass, walking under the plucked strings.
+    if (!drop && bar >= BASS_BAR) for (const { name, beats, t0: at } of segs) bowed(at, beats * BEAT - 0.08, chordOf(name).r, HELD * 1.8, 0.3, { attack: 0.05, cut: 1000, width: 0.15 })
+
+    // The figure, from the pad bar: softly in a verse, growing; in the drops with
+    // the whole section, two octaves of it, and three in the last.
+    if (bar >= PAD_BAR) {
+      const grow = after ? 0.45 : drop ? 1 : 0.25 + (0.4 * (bar - PAD_BAR + 1)) / (section.to - PAD_BAR)
+      for (let k = 0; k < steps; k++) {
+        const t = t0 + k * STEP
+        const seg = segs.findLast(s => s.t0 <= t + 1e-9) ?? segs[0]
+        const into = Math.round((t - seg.t0) / STEP)
+        const midi = figure(chordOf(seg.name), section)[into % 8]
+        const loud = FIGURE * grow * (into % 4 === 0 ? 1.15 : 0.9)
+        bounced(t, midi, loud, -0.35, drop ? 5200 : 3200)
+        if (drop) {
+          bounced(t, midi + 12, loud * 0.75, -0.6, 6500)
+          bounced(t, midi - 12, loud * 0.8, 0.45, 3600)
+          if (biggest && into % 2 === 0) bounced(t, midi + 24, loud * 0.35, -0.2, 8000)
+        }
+      }
+    }
+
+    // The second band: the kick on every beat, rounder in a verse, driven harder
+    // in the last drop and rolling at the end of every second bar; the bass off
+    // it; the hats.
+    if (drop || after) {
+      const rolls = biggest && (bar - section.from) % 2 === 1 && bar < section.to - 1
+      for (let i = 0; i < pulses; i++) {
+        const t = t0 + i * PULSE
+        if (rolls && i >= pulses - 2) {
+          kick(t, KICK * 1.1, 0.07, 9)
+          kick(t + PULSE / 2, KICK * 1.1, 0.07, 9)
+          continue
+        }
+        kick(t, KICK * (biggest ? 1.12 : drop ? 1 : 0.8), drop ? 0.2 : 0.14, biggest ? 9 : drop ? 6.5 : 3)
+        bass(t + PULSE / 2, chordAt(t + PULSE / 2).r, BASS * (drop ? 1 : 0.8))
+        hiss(t + PULSE / 2, HAT * (drop ? 1 : 0.6), 0.05, 0.25, 0.1)
+        if (drop) for (const q of [0.25, 0.75]) hiss(t + q * PULSE, HAT * (biggest ? 0.5 : 0.35), 0.014, -0.3, 0.1)
+        if (i % 2 === 1) snare(t, drop ? 0.2 : 0.11)
+      }
+    }
+    if (drop) {
+      for (const { name, beats, t0: at } of segs) {
+        const chord = chordOf(name)
+        // The brass strikes each chord, short and long, over the strings held.
+        for (const m of voiced(chord, 53)) {
+          brass(at, 0.2, m, BRASS * 1.1, 0.4)
+          brass(at + 1.5 * PULSE, beats * BEAT - 1.5 * PULSE - 0.06, m, BRASS * 0.8, 0.4, 0.8)
+        }
+        for (const m of voiced(chord, 67)) bowed(at, beats * BEAT - 0.04, m, HELD * (biggest ? 1.5 : 1.2), clamp((m - 72) / 12, -0.7, 0.7), { attack: 0.04, cut: 3600 })
+        kettledrum(at, kettleOf(chord.r), KETTLE * 0.7)
+        choir(at, at + beats * BEAT - 0.08, voiced(chord, biggest ? 64 : 60), CHOIR * (biggest ? 1.5 : 1))
+      }
+      if (biggest) cannon(t0, 0.8)
+      if (bar === section.from || (biggest && (bar - section.from) % 4 === 0)) clash(t0, CLASH)
+    }
+  }
+  // The brass on the tune of the last drop, an octave under the voice.
+  if (DROPS.length > 1) {
+    for (const syl of syllables) {
+      if (!isLastDrop(Math.floor(syl.start / BAR + 1e-6))) continue
+      for (const note of syl.notes) brass(note.start, Math.max(0.08, Math.min(note.dur, syl.soundEnd - note.start) - 0.04), note.midi - 12, BRASS * 0.9, -0.2, 0.9)
+    }
+  }
+
+  // ---------- the end, more than once ----------
+  // All of them at once on every chord of the outro: on the last with the kick,
+  // the cannon and a roll, on the others twice as hard, to be as loud as those.
+  const LAST_CHORD = SEGMENTS[SEGMENTS.length - 1]
+  for (const { name, beats, t0, bar } of SEGMENTS) {
+    if (bar < OUTRO_BAR) continue
+    const chord = chordOf(name)
+    const last = bar === LAST_BAR
+    const dur = last ? BAR + 0.6 : Math.min(beats * BEAT - 0.1, 0.42)
+    const hard = last ? 1 : 2
+    const top = voiced(chord, 67)
+    for (const m of [...voiced(chord, 48), ...voiced(chord, 60)]) brass(t0, dur, m, BRASS * 0.95 * hard, 0.35)
+    for (const m of [...top, top[0] + 12]) bowed(t0, dur, m, HELD * 1.9 * hard, clamp((m - 74) / 12, -0.7, 0.7), { attack: 0.01, release: last ? 0.3 : 0.09, cut: 4200, tremble: last ? 14 : 0 })
+    for (const m of [chord.r, chord.r + 12]) bowed(t0, dur, m, HELD * 2.4 * hard, 0.3, { attack: 0.01, release: last ? 0.3 : 0.09, cut: 1300 })
+    choir(t0, t0 + dur, [...voiced(chord, 60), top[0] + 12], CHOIR * 1.3)
+    kettledrum(t0, kettleOf(chord.r), KETTLE * 1.2 * hard)
+    clash(t0, CLASH)
+    if (last) {
+      thunder(t0 + 0.1, t0 + dur, kettleOf(chord.r), KETTLE * 0.6, 0.5)
+      kick(t0, KICK, 0.5, 5)
+      cannon(t0, 0.3)
+    }
+  }
+
+  // The house: `hands` people, each clapping at a pace of their own, from `t0`,
+  // more and more of them over `rise` seconds, to `t1`.
+  function applause(t0, t1, hands, rise, gain) {
+    for (let k = 0; k < hands; k++) {
+      const [pace, far, pan] = [0.19 + rand() * 0.12, 0.3 + 0.7 * rand(), rand() * 1.8 - 0.9]
+      const f = 1200 + rand() * 1800
+      const r = Math.exp((-Math.PI * 700) / SR)
+      const [b1, b2] = [2 * r * Math.cos((2 * Math.PI * f) / SR), -r * r]
+      const [gl, gr] = panOf(pan)
+      const until = t1 - rand() * rise * 0.6
+      for (let t = t0 + rand() * rise; t < until; t += pace * (0.92 + rand() * 0.16)) {
+        const start = Math.round(t * SR)
+        const loud = gain * far * (0.7 + 0.3 * rand())
+        let y1 = 0
+        let y2 = 0
+        for (let n = 0; n < 0.035 * SR; n++) {
+          const y = (1 - r) * (rand() * 2 - 1) + b1 * y1 + b2 * y2
+          y2 = y1
+          y1 = y
+          const s = y * Math.exp(-n / (0.007 * SR)) * loud
+          toBus(start + n, s * gl, s * gr, 0.5)
+        }
+      }
+    }
+  }
+  const shout = (t0, words, midi, gain, pan) =>
+    voices(t0, words.map(([sing, dur, up]) => [sing, dur, t => mtof(midi + up) * Math.pow(2, (-3 * clamp(t / dur)) / 12)]), gain, pan, 0.6)
+  // Where all of them stop, before the last chord: each silence is taken for the
+  // end, the first by a few, who are heard one by one, the next by more.
+  const silences = SEGMENTS.filter(s => s.bar >= OUTRO_BAR && s.bar < LAST_BAR && s.beats >= 2).map(s => s.t0 + 0.75 * BEAT)
+  silences.forEach((t, i) => applause(t, t + 1.1 * BEAT, 14 + 20 * i, 0.3, i ? 0.65 : 1.3))
+  if (silences.length) shout(silences[0] + 0.12, [['bra', 0.16, 0], ['vo', 0.3, 2]], 60, 0.07, 0.7)
+  const end = LAST_CHORD.t0 + 0.9
+  applause(end, DURATION, 90, 1.6, 0.75)
+  for (const [late, words, midi, pan] of [
+    [0.7, [['bra', 0.18, 0], ['vi', 0.4, 3]], 57, -0.8], [1.5, [['bis', 0.4, 0]], 64, 0.75], [2.1, [['bis', 0.4, 0]], 67, 0.6],
+    [2.6, [['bra', 0.18, 0], ['vo', 0.45, 2]], 55, -0.5], [3.2, [['bis', 0.45, 0]], 62, -0.85], [3.9, [['bra', 0.18, 0], ['vi', 0.4, 3]], 62, 0.4],
+  ]) shout(end + late, words, midi, 0.17, pan)
+
+  // The voice back from the boxes, a moment later, left and right.
+  {
+    const delay = Math.round(0.75 * PULSE * SR)
+    const [al, ar] = panOf(-0.7)
+    const [bl, br] = panOf(0.7)
+    for (let n = delay; n < N; n++) {
+      const first = voc[n - delay] * 0.16
+      const second = n >= 2 * delay ? voc[n - 2 * delay] * 0.09 : 0
+      toBus(n, first * al + second * bl, first * ar + second * br, 0.5)
+    }
+  }
+  // The pump: the bus dips under each kick and is back before the next.
+  kicks.sort((a, b) => a - b)
+  let last = -1
+  for (let n = 0; n < N; n++) {
+    const t = n / SR
+    while (last + 1 < kicks.length && kicks[last + 1] <= t) last++
+    const since = last >= 0 ? t - kicks[last] : Infinity
+    const bar = Math.floor(t / BAR)
+    const depth = isLastDrop(bar) ? 0.6 : isDrop(bar) ? 0.52 : 0.35
+    const duck = 1 - depth * clamp(since / 0.003) * Math.exp(-since / 0.075)
+    L[n] += busL[n] * duck
+    Rt[n] += busR[n] * duck
+    send[n] += busSend[n] * duck
   }
 }
 

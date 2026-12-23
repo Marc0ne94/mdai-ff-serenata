@@ -59,6 +59,26 @@ export const move = (type: Motion, values: string, dur: number, begin: number | 
 export const grow = (begin: number, dur: number) =>
   `<animateTransform attributeName="transform" type="scale" from="0" to="1" begin="${sec(begin)}" dur="${sec(dur)}" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.8 0.3 1"/>`
 
+// Where something is at each of its seconds of the song: straight from one to the next.
+type Point = readonly [at: number, value: string]
+export function through(type: Motion, points: readonly Point[], attrs = STAY) {
+  const from = points[0]?.[0] ?? 0
+  const took = (points.at(-1)?.[0] ?? 1) - from
+  return move(type, points.map(([, value]) => value).join(';'), took, from, ` keyTimes="${points.map(([at]) => Number(((at - from) / took).toFixed(3))).join(';')}"${attrs}`)
+}
+
+// The same for what goes by more than once, one run after another: it waits off
+// the stage where the next run starts, and stays at the last point of all.
+export const track = (...runs: (readonly Point[])[]) =>
+  through(
+    'translate',
+    runs.flatMap((run, i) => {
+      const before = runs[i - 1]?.at(-1)?.[0]
+      const start = run[0]?.[1]
+      return before === undefined || start === undefined ? run : [[before, start] as const, ...run]
+    }),
+  )
+
 // A step back and forth every `dur`, between `begin` and `end`, as pixel art moves.
 export const toggle = (attribute: string, values: string, dur: number, begin: number, end: number) =>
   `<animate attributeName="${attribute}" values="${values}" dur="${lap(dur)}" begin="${sec(begin)}" end="${sec(end)}" calcMode="discrete" repeatCount="indefinite"/>`
@@ -126,8 +146,8 @@ export function lineAt(song: Song, word: string, nth = 0) {
   return song.lines.filter(line => wordsOf(line).includes(word))[nth]?.start
 }
 
-// When `word` itself is sung (the nth time, from 0), or undefined.
-export function wordAt(song: Song, word: string, nth = 0) {
+// Every time `word` itself is sung; and the nth of them, from 0, or undefined.
+export function sung(song: Song, word: string) {
   const times: number[] = []
   for (const line of song.lines) {
     const words = wordsOf(line)
@@ -142,8 +162,9 @@ export function wordAt(song: Song, word: string, nth = 0) {
       }
     }
   }
-  return times[nth]
+  return times
 }
+export const wordAt = (song: Song, word: string, nth = 0) => sung(song, word)[nth]
 
 // A Claude of the extras: the band's own body, smaller, its feet at `feet`, its
 // middle at `x`, in cells of `u`. `walk`: its legs step, a step every `step`
@@ -163,10 +184,11 @@ export function extra({ x, feet, u, walk, front = '', arms }: { x: number; feet:
 // on the button's press and at the song's own moment (see chaos.ts).
 export type At = (offset: number) => string
 
-// The chaos of an album's place, ten seconds long: what the sign says, what
-// happens behind the band (over the room) and in front of it, both in the
-// stage's own frame. All of it is hidden before it starts and after it ends.
-export type Chaos = { sign: string; back?: string; front?: string }
+// The chaos of an album's place, ten seconds long: what the sign says, and for
+// how many seconds if not for all of them; what happens behind the band (over
+// the room) and in front of it, both in the stage's own frame. All of it is
+// hidden before it starts and after it ends.
+export type Chaos = { sign: string; signFor?: number; back?: string; front?: string }
 
 export const LEAF = 'M0 0 C -14 -16 -36 -18 -50 -8 C -36 4 -16 6 0 0 Z'
 
@@ -189,6 +211,9 @@ export type Scenery = {
   // What crosses the whole stage, over the band, in the stage's own frame
   // (1080 × 224); it takes no taps, which reach the singer beneath.
   overlay?: (song: Song) => string
+  // Where that puts the lights out but for a spot, what does so to the red
+  // button, which is drawn over it: an animation of its opacity.
+  dims?: (song: Song) => string
   // What 5 quick taps put in the singer's free hand: rows of 9 pixels, 15
   // rows, the hand at column 4 of the last rows; each letter a color, '.' none.
   gadget: { pixels: readonly string[]; colors: Readonly<Record<string, string>> }
@@ -209,10 +234,15 @@ export type Ambience = {
   sign?: { fill: string; stroke: string }
   // What each Claude wears on its head, in its own cells (8 wide, row 0 the top of its head).
   crown?: string
-  // The instruments the band plays: the club's, the ancient ones, or Rome's.
-  instruments?: 'band' | 'antica' | 'romana'
+  // How that swings in the drops, when it is not well fastened: rotations, over two beats.
+  flaps?: string
+  // The instruments the band plays: the club's, the ancient ones, Rome's, or the opera's.
+  instruments?: 'band' | 'antica' | 'romana' | 'opera'
   // The colours of the drummer's riser, its face and its top edge.
   riser?: { fill: string; edge: string }
+  // What hangs between the band and the singer (a curtain), in the stage's own
+  // frame; it takes no taps, which reach the band behind it.
+  curtain?: (song: Song) => string
   // What stands in front of the band, over it (a crowd), in the stage's own
   // frame; it takes no taps, which reach the singer beneath.
   front?: (song: Song) => string

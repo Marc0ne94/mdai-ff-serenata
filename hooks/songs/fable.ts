@@ -1,6 +1,6 @@
 // Written by tools/render.mjs from tools/songs/fable.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built cb9089074e4072f35804613fe28ea2b16c8f2e1461538acc516fd8584e7cb38a
+// built 8ebcc660d97f59c11873f2dbce4d1eaa22a7d5ccfdec15896c8eb5f039165361
 // source audio/fable.m4a 75d7814cc69ea656e31537664e88ce801a675b4c6a17030d7d5f90cf46585c0b 864291ace258757b5bbec921287ec5d17827a74bd62cca8a51653a56bd8e39b0
 import type { Sounds, Timing } from '../song'
 

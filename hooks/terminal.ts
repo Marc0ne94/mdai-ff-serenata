@@ -248,7 +248,7 @@ type Place = {
   riser: readonly [number, number]
   // The curtain's cloth, in its folds and between them.
   curtain: readonly [number, number]
-  instruments: 'band' | 'antica' | 'romana'
+  instruments: 'band' | 'antica' | 'romana' | 'opera'
   // The colours that shoot up as a drop begins; what is shouted in it, and in the chaos.
   sparks: readonly number[]
   shouts: readonly string[]
@@ -304,6 +304,89 @@ function rack(c: Canvas, t: number, x: number, top: number, floor: number, r: ()
       const color = r() < 0.65 ? 0x2ee6c0 : r() < 0.5 ? 0xffd166 : 0x4f8dff
       c.dot(x + i, y, mix(0x0f1726, color, twinkle(t, r() * 9, 2)))
     }
+  }
+}
+
+// The opera's own colours: the gilding and its shade; the velvet, from the
+// bottom of a fold to its top; the powder of the wigs and its shade.
+const [GILT, OLD_GILT] = [0xdda844, 0x885522]
+const VELVET = [0x4a0a18, 0x8a1426, 0xb01c34] as const
+const [POWDER, ASH] = [0xf4f1ea, 0xbbb4cc]
+
+// A powdered wig: high over the head, and in rolls of curls down its sides, as
+// far as the arms.
+function wig(c: Canvas, x: number, y: number, s: Body) {
+  const [roll, high] = s.w > 12 ? [2, 3] : s.w > 8 ? [2, 2] : [1, 1]
+  for (let j = 1; j <= high; j++) c.box(x + j - 1, y - j, s.w + 2 - 2 * j, 1, POWDER)
+  // The smallest has it down on its forehead: on a low stage there is no room above.
+  if (high === 1) c.box(x, y, s.w, 1, POWDER)
+  for (const i of [s.w / 4, s.w / 2, (3 * s.w) / 4 - 1]) c.dot(x + i, y - 1, ASH)
+  for (const side of [x - roll, x + s.w]) for (let j = -1; j < s.armY - 1; j++) c.box(side, y + j, roll, 1, j % 2 ? POWDER : ASH)
+}
+
+// A box of the house, and the Claude who has it for the evening, over the
+// parapet of velvet: hands in the air in the drops and for the last applause.
+function loge(c: Canvas, m: Moment, x: number, y: number, i: 0 | 1) {
+  const isCheering = m.isDrop || m.t > m.song.outroAt + 9 * m.song.beat
+  c.box(x, y, 12, 12, GILT)
+  c.box(x + 1, y + 1, 10, 5, 0x1a0508)
+  claude(c, SMALL, x + 6, y + 11, BACK, { lift: 0, hands: isCheering ? ((Math.floor(m.beats) + i) % 2 ? 1 : -1) : undefined, isBlinking: blinks(m.t, 1.7 * i + 0.6) }, wig)
+  for (const j of [0, 1, 2]) for (const side of [x + 1 + j, x + 10 - j]) c.box(side, y + 1, 1, 3 - j, VELVET[2 - j] ?? 0)
+  c.box(x, y + 6, 12, 1, GILT)
+  c.box(x, y + 7, 12, 5, VELVET[1])
+  for (const k of [1, 5, 9]) c.box(x + k, y + 8, 2, 2, OLD_GILT)
+}
+
+// The chandelier, over the bassist: its candles light up a moment before the
+// drums come in, and when everything happens it swings on its chain.
+const CHANDELIER = {
+  colors: { G: GILT, D: OLD_GILT, W: 0xfff1c4 },
+  middle: ['......D......', '......G......', '.F..F.G.F..F.', '.W..W.G.W..W.', '.G..G.G.G..G.', '.GG.GGGGG.GG.', '..GGG.G.GGG..', '...W.GGG.W...', '......W......'],
+  small: ['....D....', 'F.F.G.F.F', 'W.W.G.W.W', 'GGG.G.GGG', '..GGGGG..', '....W....'],
+}
+function chandelier(c: Canvas, m: Moment) {
+  const hook = Math.round(0.24 * m.W)
+  const art = m.level === 'big' ? CHANDELIER.middle : CHANDELIER.small
+  const swing = m.wild ? Math.sin(2.6 * m.wild.past) * Math.min(1, m.wild.past, m.wild.left / 2) : 0
+  const x = Math.round(hook + 9 * swing)
+  const lit = Math.round(3 * ramp(m.t, m.drumsAt - 3, 1)) / 3
+  for (let j = -6; j <= 10; j++) for (let i = -9; i <= 9; i++) if (Math.hypot(i, j - 2) < 9) c.tint(x + i, j, 0xffcc77, 0.18 * lit)
+  c.line(hook, 0, x, 1, OLD_GILT)
+  c.art(x - ((art[0]?.length ?? 0) >> 1), 0, art, { ...CHANDELIER.colors, F: mix(0x553322, 0xffee99, lit) })
+}
+
+// The pelmet along the top, in swags; on a low stage only its braid.
+function pelmet(c: Canvas, { W, level }: Moment) {
+  const swag = level === 'big' ? 12 : 10
+  for (let x = 0; x < W; x++) {
+    const deep = level === 'small' ? 0 : 1 + Math.round(1.4 * (1 - ((2 * (x % swag)) / (swag - 1) - 1) ** 2))
+    c.box(x, 0, 1, deep, VELVET[x % 3] ?? 0)
+    c.dot(x, deep, GILT)
+  }
+}
+
+// The house round the stage: the pelmet and the gold arch under it; on
+// a large stage the walls outside the arch, with a box each; the footlights.
+function theatre(c: Canvas, m: Moment) {
+  const { W, H, floor, level } = m
+  const isBig = level === 'big'
+  const wall = isBig ? 12 : 0
+  for (const x of [0, W - wall]) c.box(x, 0, wall, floor, 0x330a1a)
+  if (level !== 'small') {
+    for (const x of [wall, W - wall - 2]) {
+      c.box(x, 0, 2, floor, GILT)
+      for (let y = 4; y < floor - 1; y += 3) c.box(x, y, 2, 1, OLD_GILT)
+    }
+    chandelier(c, m)
+  }
+  pelmet(c, m)
+  if (isBig) {
+    loge(c, m, 0, 13, 0)
+    loge(c, m, W - 12, H - 25, 1)
+  }
+  for (let x = 4; x < W; x += 8) {
+    c.box(x - 1, H - 1, 3, 1, OLD_GILT)
+    for (const i of [-1, 0, 1]) c.tint(x + i, H - 2, 0xffe9a8, i ? 0.35 : 1)
   }
 }
 
@@ -509,6 +592,23 @@ const PLACES: Record<AmbienceId, Place> = {
       if (s.w > 8) c.box(x + 2, y - 3, s.w - 4, 1, 0xff6a55)
     },
   },
+  // The opera house: velvet and gold, a powdered wig on every head.
+  teatro: {
+    wall: [0x220011, 0x331111, 0x441122],
+    floor: [0x664433, 0x553322, 0x331111],
+    edge: 0xaa7733,
+    beams: [0xffd98a, 0xff8fa0],
+    sign: 0xffb84a,
+    heart: 0xe0245e,
+    riser: [0x5a1222, 0xd9a441],
+    curtain: [VELVET[0], VELVET[2]],
+    instruments: 'opera',
+    sparks: [0xffd166, 0xfff1c4, 0xff5c6f],
+    shouts: ['BRAVO!', 'BRAVI!', 'BIS!'],
+    cries: ['BIS!', "L'ELEFANTE!"],
+    room: theatre,
+    hat: wig,
+  },
 }
 
 // ---------- the Claudes ----------
@@ -631,6 +731,15 @@ const LYRE = {
   small: ['BBBBBB', 'B.SS.B', 'B.SS.B', 'B.SS.B', 'WWWWWW', 'WDDDDW', '.WWWW.'],
   middle: ['BBBBBBBBB', '.B.....B.', '.B.S.S.B.', '.B.S.S.B.', '.B.S.S.B.', '.B.S.S.B.', '.WWWWWWW.', '.WDDDDDW.', '.WDDDDDW.', '..WWWWW..'],
 }
+// The double bass, taller than who plays it, on its pin.
+const CONTRABASS = {
+  colors: { N: 0xb87a3c, K: 0x221111, B: 0x5a2210, L: 0xc8661e, H: 0xee9944, F: 0x994411 },
+  small: ['.NN...', '..NK..', '..NK..', '..NK..', '..NK..', '.BNKB.', 'BHNKLB', '.BNKB.', 'BHNKLB', 'BHLLLB', 'BLLLLB', '.BBBB.'],
+  middle: [
+    '..NNN.....', '..N.NN....', '....NK....', '....NK....', '....NK....', '....NK....', '....NK....', '....NK....', '...BNKB...', '..BHNKLB..',
+    '.BHLNKLLB.', '..BLNKLB..', '..BLNKLB..', '.BHLNKLLB.', 'BHLFNKFLLB', 'BHLFLLFLLB', 'BLLLKKLLLB', '.BBLLLLBB.', '..BBBBBB..',
+  ],
+}
 const DRUM = {
   small: ['.RRRRR.', 'RWHWHWR', 'RWHHHWR', 'RWWHWWR', '.RRRRR.'],
   middle: ['..RRRRR..', '.RWWWWWR.', 'RWWHWHWWR', 'RWWHHHWWR', 'RWWWHWWWR', '.RWWWWWR.', '..RRRRR..'],
@@ -640,10 +749,27 @@ const DRUM_COLORS = {
   antica: { R: 0xa8743a, W: 0xefe0c0, H: 0xd8693a },
   romana: { R: 0x9c6b2a, W: 0xefe0c0, H: 0xd8452f },
 }
+// A kettledrum of copper: its skin, the brass round it, the light on its side.
+const KETTLEDRUM = {
+  colors: { S: 0xddcca0, G: GILT, L: 0xf0a060, C: 0xb8622e, D: 0x6e3216, K: 0x2a1410 },
+  small: ['.SSSS.', 'GGGGGG', 'CLCCCD', '.CCCD.', '.K..K.'],
+  middle: ['.SSSSSSS.', 'GGGGGGGGG', 'CLLCCCCCD', 'CLCCCCCDD', '.CCCCCDD.', '..CCDDD..', '..K...K..'],
+}
+
+// The harpsichord, white and gold on curved legs, its keys the colours of a
+// piano's turned round; and its lid, open behind it, a sky painted inside.
+const HARPSICHORD = {
+  colors: { W: POWDER, A: ASH, G: GILT, K: 0x2a1418, B: 0x7fa8dd, C: 0xffd8e0 },
+  small: ['WWWWWWWWWWWWWW', 'GKWKWKKGWWCCWG', 'AAAAAAAAAAAAAA', '.G.....G....G.', 'G......G.....G'],
+  middle: [
+    'WWWWWWWWWWWWWWWWWWWWWW', 'GKKWKKWKWKKWKGWWCCWWGW', 'WGGGGGGGGGGGGGGGCCGGGW', 'AAAAAAAAAAAAAAAAAAAAAA', '..GG......GG......GG..', '...G......G.......G...', '..GG......GG......GG..',
+  ],
+  lids: { small: ['..GGGG', '.GBBCG', '.GBCBG', 'GBBBG.', 'GGGGG.'], middle: ['...GGGGGGGG', '..GBBBBBBBG', '..GBBCCBBBG', '.GBBCCCCBG.', '.GBBBBBBBG.', 'GBBBBCCBG..', 'GGGGGGGGG..'] },
+}
 
 type Player = { c: Canvas; m: Moment; place: Place; s: Body; cx: number; feet: number }
 
-// On the left: the bass, the kithara or the round horn.
+// On the left: the bass, the kithara, the round horn or the double bass.
 function bassist({ c, m, place, s, cx, feet }: Player) {
   const isBig = s.w > 8
   const pose = moveOf(m, s, m.bassAt, 0, feet)
@@ -668,13 +794,25 @@ function bassist({ c, m, place, s, cx, feet }: Player) {
     c.box(x + s.w, y + s.armY, s.arm, s.arm, BACK)
     return
   }
+  if (place.instruments === 'opera') {
+    // It stands on the floor beside its player: a hand on the neck, the other
+    // drives the bow to and fro.
+    const art = isBig ? CONTRABASS.middle : CONTRABASS.small
+    const [left, bow] = [x - (isBig ? 8 : 5), feet - (isBig ? 6 : 4)]
+    c.art(left, feet - art.length, art, CONTRABASS.colors)
+    c.dot(left + (isBig ? 4 : 2), feet, CONTRABASS.colors.K)
+    c.box(left + (isBig ? 3 : 1), y + s.armY + 1 - strum, isBig ? 5 : 4, s.arm - 1, BACK)
+    c.box(left - 1 + 2 * strum, bow, isBig ? 12 : 8, 1, 0xf0e0b8)
+    c.box(left + (isBig ? 10 : 6) + 2 * strum, bow - 1, s.arm - 1, s.arm - 1, BACK)
+    return
+  }
   c.art(x - (isBig ? 3 : 2), y, isBig ? BASS.middle : BASS.small, BASS.colors)
   c.box(x - (isBig ? 2 : 1), y + (isBig ? 6 : 4) + strum, 2, isBig ? 2 : 1, BACK)
   c.box(x + s.w, y + (isBig ? 2 : 1), s.arm, s.arm, BACK)
 }
 
 // At the back, on a riser: the drum, a stick or a hand up at a time, and a
-// cymbal at each side, which rings as a drop begins.
+// cymbal at each side, which rings as a drop begins; or two kettledrums.
 function drummer({ c, m, place, s, cx, feet }: Player) {
   const isBig = s.w > 8
   const half = isBig ? 12 : 9
@@ -690,6 +828,20 @@ function drummer({ c, m, place, s, cx, feet }: Player) {
   const high = isBig ? 2 : 1
   const { x, top } = claude(c, s, cx, feet, BACK, { ...pose, arms: [high * hand, -high * hand], isBlinking: blinks(m.t, 2.1) }, place.hat)
   const y = top + (pose.bow ?? 0) + s.armY
+  if (place.instruments === 'opera') {
+    // One at each side, a mallet for each: down on the skin, then up again.
+    const art = isBig ? KETTLEDRUM.middle : KETTLEDRUM.small
+    for (const [i, up] of [hand, -hand].entries()) {
+      const left = Math.round(cx) + (i ? half - (art[0]?.length ?? 0) : -half)
+      const tip = i ? left + (isBig ? 4 : 2) : left + (isBig ? 4 : 3)
+      const skin = feet - art.length
+      c.art(left, skin, art, { ...KETTLEDRUM.colors, S: up < 0 ? 0xffffff : KETTLEDRUM.colors.S })
+      const [hx, hy] = [i ? x + s.w + s.arm - 1 : x - s.arm, y - high * up]
+      c.line(hx, hy, tip, skin - 1 - (up > 0 ? 2 * high + 1 : 0), 0xefd9a7)
+      c.box(tip, skin - 1 - (up > 0 ? 2 * high + 1 : 0), isBig ? 2 : 1, isBig ? 2 : 1, POWDER)
+    }
+    return
+  }
   if (place.instruments === 'band') {
     for (const [i, up] of [high * hand, -high * hand].entries()) {
       const hx = i ? x + s.w + s.arm - 1 : x - s.arm
@@ -711,12 +863,27 @@ function drummer({ c, m, place, s, cx, feet }: Player) {
   c.art(Math.round(cx) - (isBig ? 5 : 4), feet - drum.length, drum, boom ? { ...colors, R: mix(colors.R, 0xffffff, 0.35) } : colors)
 }
 
-// On the right: the keyboard, the double pipe or the water organ.
+// On the right: the keyboard, the double pipe, the water organ or the harpsichord.
 function keyboardist({ c, m, place, s, cx, feet }: Player) {
   const isBig = s.w > 8
   const isPlaying = m.t >= 0.2 && m.t < m.bandEnd
   const step = isPlaying ? m.moves : 0
   const pose = moveOf(m, s, 0.2, 1, feet)
+  if (place.instruments === 'opera') {
+    const [art, lid] = isBig ? [HARPSICHORD.middle, HARPSICHORD.lids.middle] : [HARPSICHORD.small, HARPSICHORD.lids.small]
+    const wide = art[0]?.length ?? 0
+    const [left, keys] = [Math.round(cx - wide / 2), feet - art.length]
+    c.art(left + wide - (lid[0]?.length ?? 0), keys - lid.length, lid, HARPSICHORD.colors)
+    // Who plays it sits at its left end, a hand at a time on the keys.
+    const seat = left + s.w / 2 + 1
+    claude(c, s, seat, feet, BACK, { ...pose, arms: [null, null], isBlinking: blinks(m.t, 3.2) }, place.hat)
+    c.art(left, keys, art, HARPSICHORD.colors)
+    const hand = s.arm - 1
+    if (isPlaying) c.dot(left + 1 + ((step * 3) % (s.w - 2)), keys + 1, place.sign)
+    c.box(left + 1 + (step % 3), keys - hand + (step % 2), hand + 1, hand, BACK)
+    c.box(seat + 1 - (step % 2), keys - hand + 1 - (step % 2), hand + 1, hand, BACK)
+    return
+  }
   const { x, top } = claude(c, s, cx, feet, BACK, { ...pose, arms: [null, null], isBlinking: blinks(m.t, 3.2) }, place.hat)
   if (place.instruments === 'antica') {
     // The aulos: two pipes from one mouth, the fingers moving on each.
@@ -876,12 +1043,13 @@ const gone = ({ past, left }: Wild) => past / (past + left)
 
 // Small Claudes who go by along the front of the stage, seen to the waist, one
 // behind the other and hopping in turn, their hands in the air; `x` is the
-// first one's place, `wear` draws what each has on, from the top left of its body.
-function parade(c: Canvas, m: Moment, x: number, many: number, wear: (x: number, y: number, i: number) => void) {
+// first one's place, `wear` draws what each has on, from the top left of its body;
+// `feet` where they stand, for those who are seen whole.
+function parade(c: Canvas, m: Moment, x: number, many: number, wear: (x: number, y: number, i: number) => void, feet = m.H + (m.level === 'small' ? 5 : 3)) {
   if (m.H <= 10) return
   for (let i = many - 1; i >= 0; i--) {
     const isUp = (2 * m.beats + i) % 2 < 1
-    claude(c, SMALL, 6 * Math.round(x / 6) - 14 * i, m.H + (m.level === 'small' ? 5 : 3), i % 2 ? BACK : SKIN, { lift: isUp ? 1 : 0, hands: isUp ? 1 : -1 }, (_, hx, hy) => wear(hx, hy, i))
+    claude(c, SMALL, 6 * Math.round(x / 6) - 14 * i, feet, i % 2 ? BACK : SKIN, { lift: isUp ? 1 : 0, hands: isUp ? 1 : -1 }, (_, hx, hy) => wear(hx, hy, i))
   }
 }
 
@@ -929,6 +1097,26 @@ const HORSE: Picture = {
 const BURST: Picture = {
   rows: ['Y....Y....Y', '.YY..Y..YY.', '..YYYYYYY..', '..YYWWWYY..', 'YYYWWWWWYYY', '..YYWWWYY..', '..YYYYYYY..', '.YY..Y..YY.', 'Y....Y....Y'],
   colors: { Y: 0xffe45e, W: 0xffffff },
+}
+// An elephant with its best cloth on and its trunk in the air, and its legs in
+// the two steps of a run; where the saddle is, and how low one sits there.
+const ELEPHANT = {
+  colors: { G: 0x8f9bb8, S: 0x66708e, E: 0x75809f, K: BLACK, T: 0xfff6dd, R: 0xb01c34, Y: 0xffcc44, P: 0xe8e4f0 },
+  middle: {
+    saddle: 8,
+    sits: 5,
+    rows: [
+      '........................GG.', '.......................GGG.', '...............GGGGG...GG..', '...............GGGGGG..GG..', '...GGYYYYYYYGEEEEGGGGG.GG..', '..GGGRRRRRRRGEEEEEGKGGGGG..',
+      '.GGGGRYRRRYRGEEEEEGGGGGG...', '.GGGGRRRRRRRGEEEEEGGGGG....', 'G.GGGRYRRRYRGGEEESGGTTT....', 'G.GGGYYYYYYYGGGESSGG..TT...', 'G.GGGGGGGGGGGGGGGGG........', '..GGGGGGGGGGGGGGGG.........',
+    ],
+    steps: [['..GGGG.SSS.SSS.GGGG........', '.GGGG...SS..SS..GGGG.......', 'PPP......PP.PP....PPP......'], ['...GGGGSSS.SSSGGGG.........', '....GGGSS...SSGGG..........', '.....PPPP...PPPP...........']],
+  },
+  small: {
+    saddle: 6,
+    sits: 4,
+    rows: ['.................GG', '...........GGGG.GG.', '...GYYYYYGEEEGGGGG.', '..GGRYRYRGEEEGKGG..', '.GGGRRRRRGEEEGGG...', 'G.GGYYYYYGGEGGTT...', 'G.GGGGGGGGGGGG.T...', '..GGGGGGGGGGG......'],
+    steps: [['.GGG.SS.SS.GGG.....', '.GG...S..S..GGG....', 'PP....P..P....PP...'], ['..GGGSS.SSGGG......', '...GG.S.S.GG.......', '...PP.P.P.PP.......']],
+  },
 }
 const LITTLE_HEART: Picture = { rows: ['HH.HH', 'HHHHH', '.HHH.', '..H..'], colors: { H: 0xff5c93 } }
 
@@ -1058,6 +1246,28 @@ const CHAOS: Record<AmbienceId, (c: Canvas, m: Moment, wild: Wild, layer: Layer)
       const [x, slow, from] = [r() * m.W, 3.5 + r() * 2, r()]
       if (past > from * 2) c.tint(x + Math.sin(past + i), ((past / slow + from) % 1) * m.H, 0xb8aca8, 0.8 * during(wild, 0))
     }
+  },
+  // A soprano in a horned helmet holds her high note, a thread of light as far as
+  // the wall; and an elephant that runs from it takes her along on its back.
+  teatro: (c, m, { past }, layer) => {
+    if (m.level === 'small') return
+    const { x: stand, top } = plinthOf(m)
+    const { rows, steps, saddle, sits } = m.level === 'big' ? ELEPHANT.middle : ELEPHANT.small
+    const run = ramp(past, 2.4, 4.6)
+    const stride = Math.floor(5 * past) % 2
+    const [x, y] = [Math.round((m.W + 27) * run) - 27, m.H - 1 - rows.length - 3 - stride]
+    const isGone = x + saddle >= stand
+    if (layer === 'behind the band' && !isGone) {
+      // It climbs over the heads and trembles there, up to the other side.
+      for (let i = stand; i < stand + (m.W - stand) * ramp(past, 0.4, 0.8); i++) {
+        const high = Math.max(5, top - 5 - (i - stand) / 3) + Math.round(1.6 * Math.sin(0.4 * i - 6 * past))
+        for (const [j, color] of [0xffcc44, 0xffffff, 0xffcc44].entries()) c.dot(i, high + j - 1, color)
+      }
+    }
+    if (layer !== 'behind the singer' || run === 1) return
+    if (!isGone) plinth(c, m)
+    claude(c, SMALL, isGone ? x + saddle : stand, isGone ? y + sits : top - landing(past, 0, top), SKIN, { lift: 0, hands: stride ? 1 : -1, mouth: 1 }, horned)
+    c.art(x, y, [...rows, ...(steps[stride] ?? [])], ELEPHANT.colors)
   },
 }
 
@@ -1206,11 +1416,11 @@ function written(row: number, x: number, words: Words, shown = Infinity): Label[
   })
 }
 
-// A letter in pixels, its top left at `x`, `y`.
-function letter(c: Canvas, x: number, y: number, char: string, color: number) {
+// A letter in pixels, its top left at `x`, `y`, each of them `kx` wide and `ky` high.
+function letter(c: Canvas, x: number, y: number, char: string, color: number, kx = 1, ky = 1) {
   const wide = widthOf(char)
   rowsOfLetter(char).forEach((bits, j) => {
-    for (let i = 0; i < wide; i++) if ((bits >> (wide - 1 - i)) & 1) c.dot(x + i, y + j, color)
+    for (let i = 0; i < wide; i++) if ((bits >> (wide - 1 - i)) & 1) c.box(x + kx * i, y + ky * j, kx, ky, color)
   })
 }
 
@@ -1271,6 +1481,458 @@ const DAY: readonly (readonly [number, number, number, number])[] = [
   [0x553366, 0xaa4466, 0xee8855, 0x774466],
   [0x111133, 0x222244, 0x333355, 0x1a2244],
 ]
+
+// ---------- a night at the opera ----------
+
+// When a word of the song is sung; never, for one it has not.
+const cue = (song: Song, word: string, nth = 0) => wordAt(song, word, nth) ?? Infinity
+// Of things that come one after the other, each with its moment, the last to have come.
+const latest = <T>(t: number, things: readonly (readonly [number, T])[]) => things.findLast(([from]) => t >= from)
+
+const WOOD = [0x553322, 0x886644, 0xbb9966] as const
+const [PAPER, INK] = [0xf2e3bd, 0x5a1222]
+
+// A set: a painted cloth as wide as the stage, behind the band.
+type Cloth = (c: Canvas, m: Moment) => void
+
+// How far from each edge the arch opens.
+const ARCH = { big: 14, middle: 2, small: 0 }
+// Where there is sky to see on the right, between the drummer and the keyboard.
+const gapOf = ({ at }: Moment) => Math.round((at.drums + at.keys) / 2)
+
+// A moon of cardboard on two strings, asleep.
+function moon(c: Canvas, m: Moment) {
+  const [x, y, r] = [gapOf(m), m.H > 22 ? 5 : 4, { big: 4, middle: 3, small: 2 }[m.level]]
+  for (const side of [1 - r, r - 1]) c.line(x + side, 0, x + side, y, 0x777799, 0.7)
+  c.disc(x, y, r, 0xffeebb)
+  for (const side of [-1, 1]) c.box(x + side * (r - 2) - (side > 0 ? 0 : r - 3), y - 1, Math.max(1, r - 2), 1, 0x996644)
+  c.box(x - 1, y + r - 2, r > 2 ? 3 : 1, 1, 0xdd8855)
+}
+
+// The first set: a night in a garden, cypresses cut out of cardboard.
+const garden: Cloth = (c, m) => {
+  const { W, floor } = m
+  c.bands(0, floor, [0x111133, 0x112244, 0x223366])
+  stars(c, floor, W / 5, 17)
+  for (let i = 0; 9 * i < W; i++) hill(c, 9 * i + 4, Math.round(floor * ([0.45, 0.62, 0.35, 0.7][i % 4] ?? 0)), floor, 3, 0x336666, 0x224455)
+  moon(c, m)
+}
+
+// The sun of the refrains, all gold behind the singer, its points cut out like a
+// crown's; its rays go as far as the arch, and turn like a machine of the opera's
+// as long as there is music.
+const glory: Cloth = (c, { W, floor, level, at, beats, song }) => {
+  const [cy, r] = [Math.round(0.55 * floor), { big: 11, middle: 8, small: 5 }[level]]
+  const wheel = Math.floor(2 * Math.min(beats, song.outroAt / song.beat)) / 4
+  for (let y = 0; y < floor; y++) {
+    for (let x = 0; x < W; x++) {
+      const [far, turn] = [Math.hypot(x - at.singer, y - cy), (Math.atan2(y - cy, x - at.singer) / Math.PI + 1) * 12 + wheel]
+      const point = r + 5 * (1 - Math.abs(2 * (turn % 1) - 1))
+      c.dot(x, y, far < r ? 0xffcc44 : far < point ? 0xdd8833 : Math.floor(turn) % 2 ? 0x225599 : 0x3377bb)
+    }
+  }
+}
+
+// Behind the scenes: the flats from the back, canvas on bare wood, and over them
+// the dark and its ropes.
+const flats: Cloth = (c, { W, floor }) => {
+  c.box(0, 0, W, floor, 0x221511)
+  const top = Math.max(2, floor - 11)
+  for (let x = 5; x < W; x += 11) c.line(x, 0, x, top, WOOD[1], 0.5)
+  for (let x = -6; x < W; x += 22) {
+    c.box(x, top, 21, floor - top, 0x665544)
+    c.line(x + 1, floor - 1, x + 19, top + 1, WOOD[0])
+    c.line(x + 1, top + 1, x + 19, floor - 1, WOOD[0])
+    for (const y of [top, floor - 1]) c.box(x, y, 21, 1, WOOD[2])
+    for (const side of [x, x + 19]) c.box(side, top, 2, floor - top, WOOD[1])
+  }
+}
+
+// The slow air: the deepest night, its stars on strings, each swaying a little.
+const heaven: Cloth = (c, m) => {
+  const { t, W, floor } = m
+  c.bands(0, floor, [0x000022, 0x111144, 0x222255])
+  for (let i = 0; 6 * i < W; i++) {
+    const [x, y] = [6 * i + 2 + (Math.floor(t / 1.6 + i * 0.37) % 2), Math.round(floor * ([0.3, 0.42, 0.24, 0.6, 0.36][i % 5] ?? 0))]
+    c.line(x, 0, x, y - 2, 0x6677aa, 0.3)
+    c.art(x - 1, y - 1, ['.G.', 'GWG', '.G.'], { G: 0xddaa44, W: 0xffffcc })
+  }
+  moon(c, m)
+}
+
+// Hangs the set of the moment; the one before it goes up and shows it.
+function set(c: Canvas, m: Moment) {
+  const { song, t, W, floor } = m
+  const sets: [number, Cloth][] = [
+    [-9, garden], [cue(song, 'opus! opus!'), glory], [cue(song, 'dietro'), flats], [cue(song, 'sul cartellone'), heaven], [cue(song, 'opus! opus!', 1), glory],
+  ]
+  const [from, cloth] = latest(t, sets) ?? [0, garden]
+  const [, before] = latest(from - 0.1, sets) ?? []
+  const hem = Math.round(floor * (1 - ramp(t, from, 1.2)))
+  cloth(c, m)
+  if (!before || !hem) return
+  const under = c.copy()
+  before(c, m)
+  for (let i = hem * W; i < floor * W; i++) c.dot(i % W, Math.floor(i / W), under[i] ?? 0)
+  c.box(0, hem, W, 1, GILT)
+}
+
+// A hat folded out of a sheet of paper, on who works behind the scenes.
+const paperHat = (c: Canvas, x: number, y: number) => [10, 6, 2].forEach((wide, j) => c.box(x + 4 - wide / 2, y - 1 - j, wide, 1, j ? 0xf4f1e4 : 0xccc6b0))
+
+// The curtain of the house, before the band: under its hem there are only feet.
+// It goes up as the words say so; and in the end that ends three times it starts
+// to fall in each silence, by mistake, and the next chord hurls it up again. The
+// stagehand, who wants silence in the house, is taken up by it, every time; the
+// last, he stays there.
+function velvet(c: Canvas, m: Moment): Label[] {
+  const { song, t, W, H, level } = m
+  const [side, down] = [ARCH[level], standing(H, level).feet - (level === 'big' ? 2 : 1)]
+  const late = (beat: number) => song.outroAt + beat * song.beat
+  // Its moves: when each starts, how long it takes, where it leaves the hem.
+  const opens = wordAt(song, 'si alza') ?? (song.bassAt ?? 2 * song.bar) - 0.5
+  const moves = [[opens, 1.2, -12], [late(2.3), 1.2, 0.7 * down], [late(4), 0.3, 0], [late(5.3), 1.2, 0.7 * down], [late(7), 0.3, 0]] as const
+  const hem = Math.round(moves.reduce((y, [from, dur, to]) => y + (to - y) * ramp(t, from, dur), down))
+  for (let x = side; x < W - side; x++) {
+    c.box(x, 0, 1, hem, mix(VELVET[0], VELVET[1], [0, 0.4, 0.8, 1, 0.8, 0.4][x % 6] ?? 0))
+    c.dot(x, hem - 2, GILT)
+    if (x % 2) c.dot(x, hem - 1, OLD_GILT)
+  }
+  if (level === 'big') c.box(W - side, 0, 2, hem, GILT)
+  pelmet(c, m)
+  const feet = Math.min(H - 1, hem + 10)
+  if (feet < 0 || level === 'small') return []
+  const [isFirst, isCalling, beat] = [t < song.outroAt, t > cue(song, 'silenzio'), Math.floor(m.beats) % 2]
+  const x = isFirst ? plinthOf(m).x : gapOf(m) + beat
+  claude(c, SMALL, x, feet, SKIN, { lift: 0, hands: isCalling ? (beat ? 1 : -1) : undefined, isBlinking: blinks(t, 0.7) }, paperHat)
+  return isCalling && hem === down ? [board(x - 1, Math.floor((feet - 13) / 2), 'SILENZIO!', INK, PAPER)] : []
+}
+
+// Where the opera's pieces stand, left of the singer, clear of an arm in the air:
+// their middle, the floor there, and the top of the pedestal.
+function plinthOf({ H, level, at }: Moment) {
+  const { front, back, feet } = standing(H, level)
+  const x = Math.round(at.singer - (front.w + back.w) / 2) - { big: 3, middle: 4, small: 2 }[level]
+  const high = Math.max(0, Math.min(5, feet - back.w - 3))
+  return { x, s: back, feet, top: feet - high }
+}
+
+function plinth(c: Canvas, m: Moment) {
+  const { x, s, feet, top } = plinthOf(m)
+  const half = s.w / 2 + 1
+  c.box(x - half, top, 2 * half, feet - top, 0x776f88)
+  c.box(x - half, top, 2 * half, 1, 0xccc6d8)
+  c.box(x + half - 2, top + 1, 2, feet - top - 1, 0x555066)
+}
+
+// A Claude in marble, with a crown: its head, and the rest of it.
+const STATUE = {
+  colors: { M: 0xeeeaf2, S: 0xaaa4bb, K: 0x332d44, C: 0xffcc44, D: 0xbb8822 },
+  small: { head: ['C.CDDC.C', 'MMMMMMMS', 'MKMMMMKS', 'MMMMMMMS', 'MMMKKMMS'], rest: ['MMMMMMMMMMSS', 'MMMMMMMMMMSS', '..M.M..M.S..', '..M.M..M.S..'] },
+  middle: {
+    head: ['C..C.CC.C..C', 'CCDCCDDCCDCC', 'MMMMMMMMMMMS', 'MMKMMMMMMKMS', 'MMKMMMMMMKMS', 'MMMMMMMMMMMS', 'MMMMKKKKMMMS', 'MMMMMMMMMMMS'],
+    rest: ['MMMMMMMMMMMMMMSS', 'MMMMMMMMMMMMMMSS', '..MMMMMMMMMMMS..', '..MM.MM..MM.MS..', '..MM.MM..MM.MS..', '..MM.MM..MM.MS..'],
+  },
+}
+const crown = (c: Canvas, x: number, y: number, s: Body) => {
+  const art = s.w > 8 ? STATUE.middle.head.slice(0, 2) : STATUE.small.head.slice(0, 1)
+  c.art(x, y - art.length, art, STATUE.colors)
+}
+
+// The statue on its pedestal, and what is written there: the masterpiece, the
+// «capolavoro», loses its «capo» with the head, which rolls to its feet. «Da
+// capo» is "from the head": three times it is put back, upside down, back to
+// front, and right. It comes off again as everybody bows. In the refrains the
+// statue is alive, and dances.
+function statue(c: Canvas, m: Moment): Label[] {
+  const { song, t, H, end } = m
+  const { x, s, feet, top } = plinthOf(m)
+  const at = (word: string, nth?: number) => cue(song, word, nth)
+  const [from, way] = latest(t, [
+    [at('lavoro', 1), 'off'], [at('da capo'), 'upside down'], [at('da capo', 1), 'back to front'], [at('da capo', 2), 'on'],
+    [at('da capo', 3), 'upside down'], [at('da capo', 4), 'on'], [end + 0.3, 'off'],
+  ]) ?? [0, 'on']
+  plinth(c, m)
+  if (m.isDrop && way === 'on') {
+    claude(c, s, x, top, STATUE.colors.M, moveOf(m, s, 0, 1, top), crown)
+    return []
+  }
+  const { colors, [s.w > 8 ? 'middle' : 'small']: { head, rest } } = STATUE
+  const [left, neck, since, isOff] = [x - s.w / 2, top - rest.length - head.length, t - from, way === 'off']
+  // It wobbles on the first half of the word, falls on the rest, and hops where it lands.
+  const wobble = t >= at('capolavoro') && t < at('lavoro', 1) ? (Math.floor(5 * t) % 2 ? 1 : -1) : 0
+  const down = isOff ? ramp(since, 0, 0.55) : 0
+  const hop = since > (isOff ? 0.55 : 0) && since < (isOff ? 0.9 : 0.25) ? 2 : 0
+  c.art(left - 2, top - rest.length, rest, colors)
+  c.art(
+    left + wobble - Math.round((s.w / 2 + 1) * down), Math.round(neck + (H - head.length - neck) * down * down) - hop,
+    way === 'upside down' ? [...head].reverse() : head, way === 'back to front' ? { ...colors, K: colors.M } : colors,
+  )
+  if (t < song.finaleAt) sculptor(c, m)
+
+  const [, name] = latest(t, [
+    [at('lavoro'), 'LAVORO'], [at('non sempre'), 'CAPOLAVORO'], [at('lavoro', 1), 'LAVORO'], [at('da capo', 2), 'CAPOLAVORO'], [end + 0.3, 'LAVORO'],
+  ]) ?? [0, 'OPUS']
+  // In the middle, clear of the head on the floor and of the singer's microphone.
+  const plate = { row: Math.floor((feet - 1) / 2), x: Math.min(x - (way === 'on' ? Math.round(name.length / 2) : 1), x + s.w / 2 - name.length), text: name, color: INK, back: 0xffcc66 }
+  if (isOff || since > 1.5) return [plate]
+  return [plate, board(left - 3.5, Math.floor(neck / 2) + 2, way === 'on' ? 'SÌ!' : 'NO!', 0xffffff, way === 'on' ? 0x228844 : 0xaa2233)]
+}
+
+// Who is at work at the piece on the pedestal, where there is room for one more
+// at its left: a step nearer to it, or back to have a look.
+function worker(c: Canvas, m: Moment, isNear: boolean, pose: Partial<Pose>, tool: (x: number, y: number) => void) {
+  const { x, s } = plinthOf(m)
+  if (m.level !== 'big' && x - s.w - 8 < m.at.bassist) return
+  claude(c, SMALL, x - s.w / 2 - (isNear ? 6 : 9), m.H - 1, SKIN, { lift: 0, ...pose }, (_, hx, hy) => {
+    paperHat(c, hx, hy)
+    tool(hx, hy)
+  })
+}
+
+// A mallet in one of a small Claude's hands, on its left or its right: up, or
+// down on something, that splinters.
+function mallet(c: Canvas, x: number, y: number, side: -1 | 1, isDown: boolean) {
+  const [hand, head] = [side < 0 ? x : x + 7, y + (isDown ? 4 : -3)]
+  c.line(hand, y + 3, hand + 2 * side, isDown ? head : head + 2, WOOD[1])
+  c.box(hand + 2 * side - 1, head, 3, 2, 0x8890aa)
+  if (isDown) for (const i of [-3, 3]) c.dot(hand + 2 * side + i, y + 3, 0xffffff)
+}
+
+// The sculptor gives it a blow to a beat; then, hands in the air.
+function sculptor(c: Canvas, m: Moment) {
+  const isLost = m.t >= cue(m.song, 'capolavoro')
+  const isNear = !isLost && Math.floor(m.beats) % 8 < 6
+  const isUp = Math.floor(m.beats) % 2 === 1
+  worker(c, m, isNear, isLost ? { hands: isUp ? 1 : -1 } : { arms: [0, isNear && isUp ? 2 : 0] }, (x, y) => isNear && mallet(c, x, y, 1, !isUp))
+}
+
+// How far over its place something still is that falls there at `from`: down in a
+// quarter of a second, and a little hop.
+const landing = (t: number, from: number, high: number) => (t < from + 0.25 ? Math.round(high * (1 - ramp(t, from, 0.25) ** 2)) : t < from + 0.4 ? 1 : 0)
+
+// Letters of gold as wide and as tall as asked, a dark edge all round them, so
+// that they are read over anything. A word falls to its place all together at
+// `from`; what has a moment for each letter then hops, a letter at a time.
+function poster(c: Canvas, { t, moves }: Moment, from: number | readonly number[], x: number, y: number, text: string, kx: number, ky: number, gap = kx) {
+  let left = x
+  for (const [i, char] of [...text].entries()) {
+    const at = typeof from === 'number' ? from : from[i] ?? Infinity
+    const hop = at !== from && t > at + 1.7 && moves % 6 === 2 * i ? 1 : 0
+    const top = y - hop - landing(t, at, y + 5 * ky)
+    if (t >= at) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1], [0, 0]] as const) letter(c, left + dx, top + dy, char, dx || dy ? 0x441111 : hex(GOLD), kx, ky)
+    left += kx * widthOf(char) + gap
+  }
+}
+
+// The song's number, each figure on its syllable, up against the singer: large
+// where it hides no more than half of the bassist.
+function figures(c: Canvas, m: Moment) {
+  const { song, t, level, at } = m
+  const n = [0, 1, 2].findLast(k => t >= cue(song, 'cinque', k)) ?? 0
+  const { front, back, feet } = standing(m.H, level)
+  const right = at.singer - front.w / 2 - back.arm - 1
+  const kx = right - 16 >= at.bassist ? 2 : 1
+  const ky = Math.max(1, Math.min(kx + 1, Math.floor((feet - 2) / 5)))
+  poster(c, m, ['cinque', 'punto', 'sei'].map(word => cue(song, word, n)), right - 7 * kx - 2, feet - 5 * ky, '5.6', kx, ky, 1)
+}
+
+// Heads that come up along the front of the stage from `from` to `to`, one here
+// one there in `spread` seconds: with a `mouth` it is the choir, in its wigs.
+function heads(c: Canvas, m: Moment, from: number, to: number, spread: number, mouth?: number) {
+  const { t, W, H, at, level } = m
+  if (t < from || t > to + 1) return
+  const r = random(61)
+  for (let x = 5, i = 0; x < W; x += 10, i++) {
+    const up = Math.min(ramp(t, from + spread * r(), 0.25), 1 - ramp(t, to + 0.3 * r(), 0.25))
+    if (!up || Math.abs(x - at.singer) < 12) continue
+    const isChoir = mouth !== undefined
+    const hop = isChoir && (m.moves + i) % 2 ? 1 : 0
+    claude(c, SMALL, x, H + 9 - hop - Math.round((level === 'small' ? 4 : 6) * up), i % 2 ? BACK : SKIN, { lift: 0, mouth, isBlinking: blinks(t, 1.1 * i) }, isChoir ? wig : i % 3 ? undefined : paperHat)
+  }
+}
+
+// The helmet of a soprano of the old school, horns, and the braids under it.
+const HELMET: Picture = {
+  rows: ['H..........H', 'HH........HH', '.HH.LLLL.HH.', '..HSSSSSSH..', '..SSSGGSSS..', '............', '.Y........Y.', '.Y........Y.', '.Y........Y.', '.R........R.'],
+  colors: { H: 0xfff6dd, L: 0xeef0f8, S: 0x9aa0b8, G: 0xffcc44, Y: 0xffcc44, R: 0xee3355 },
+}
+const horned = (c: Canvas, x: number, y: number) => c.art(x - 2, y - 5, HELMET.rows, HELMET.colors)
+
+// Who sews, who puts together, who rehearses, who sings: each trade's word, how
+// it stands, and what it has in its hands, down or up.
+const TRADES: readonly (readonly [string, Partial<Pose>, (c: Canvas, x: number, y: number, isDown: boolean) => void])[] = [
+  ['cuce', { arms: [1, 0] }, (c, x, y, isDown) => {
+    const k = isDown ? 4 : 0
+    c.line(x + 4, y + 5, x - 2, y + k, 0xff5566)
+    c.box(x + 1, y + 5, 8, 3, VELVET[2])
+    c.line(x - 2, y - 3 + k, x - 2, y + 1 + k, 0xffffff)
+  }],
+  ['monta', { arms: [1, 0] }, (c, x, y, isDown) => {
+    paperHat(c, x, y)
+    c.box(x - 2, y + 6, 11, 2, WOOD[2])
+    mallet(c, x, y, -1, isDown)
+  }],
+  // A ruff, and a skull to talk to.
+  ['prova', { arms: [2, 0] }, (c, x, y, isDown) => {
+    c.box(x - 1, y + 4, 10, 1, 0xffffff)
+    c.art(x - 4, Math.max(0, y - 4) + (isDown ? 1 : 0), ['.WWW.', 'WKWKW', 'WWWWW', '.W.W.'], { W: 0xf4f1e4, K: BLACK })
+  }],
+  ['canta', { hands: 1, mouth: 1 }, horned],
+]
+// Each comes up on its word, at work in a booth of bare wood with its name on it:
+// four in a row on a large stage, otherwise one in the place of the other.
+function trades(c: Canvas, m: Moment): Label[] {
+  const { song, t, W, H, level } = m
+  const spots = level === 'big' ? along(W, [0.165, 0.33, 0.675, 0.825]) : [plinthOf(m).x]
+  return TRADES.filter(([word]) => t >= cue(song, word)).slice(-spots.length).map(([word, pose, wear], i) => {
+    const x = spots[i] ?? 0
+    const top = H - 11 + Math.round(11 * (1 - ramp(t, cue(song, word), 0.2)))
+    c.box(x - 7, top, 14, 11, WOOD[1])
+    c.box(x - 6, top + 1, 12, 10, 0x221511)
+    claude(c, SMALL, x, top + 9, SKIN, { lift: 0, ...pose }, (_, hx, hy) => wear(c, hx, hy, Math.floor(2 * m.beats) % 2 === 1))
+    return board(x, H / 2 - 1, word.toUpperCase(), INK, 0xffcc66)
+  })
+}
+
+// The playbill of the evening; and as the words say whose the opera is, somebody
+// comes with a brush and pastes another name over the author's: yours.
+function playbill(c: Canvas, m: Moment): Label[] {
+  const { song, t, level } = m
+  const { x, feet } = plinthOf(m)
+  const isYours = t >= cue(song, 'tua')
+  const top = Math.max(1, feet - (level === 'big' ? 17 : 12))
+  for (const side of [-5, 4]) c.box(x + side, feet - 2, 1, 2, WOOD[1])
+  c.box(x - 7, top, 14, feet - 2 - top, GILT)
+  c.box(x - 6, top + 1, 12, feet - 4 - top, PAPER)
+  const row = Math.ceil((top + 1) / 2)
+  const last = Math.floor((feet - 4) / 2) - (level === 'big' ? 1 : 0)
+  if (last - row > 2) c.art(x - 3, 2 * row + (last - row > 3 ? 3 : 2), LITTLE_HEART.rows, { H: 0xcc2244 })
+  if (t >= cue(song, "ma l'opera")) {
+    const up = Math.floor(2 * m.beats) % 2 ? 2 : 0
+    worker(c, m, !isYours || up > 0, { arms: [0, up] }, (hx, hy) => {
+      c.line(hx + 9, hy + 3 - up, hx + 11, hy - 1 - up, WOOD[2])
+      c.box(hx + 10, hy - 3 - up, 3, 2, 0xffffff)
+    })
+  }
+  return [
+    { row, x: x - 4, text: 'OPUS 5.6', color: INK, back: PAPER },
+    { row: last, x: x - 5, ...(isYours ? { text: '  DI TE  ', color: 0xffffff, back: 0xcc2244 } : { text: 'DI CLAUDE', color: INK, back: PAPER }) },
+  ]
+}
+
+// The conductor from behind, down in the pit before the drums: a ribbon on his
+// wig, black tails, both hands in the air and a baton that beats time for
+// everybody. Behind the scenes he is not seen; when all is played he turns round
+// and bows.
+function conductor(c: Canvas, m: Moment) {
+  const { song, t, H, at, level, end } = m
+  if (level === 'small' || (t >= cue(song, 'dietro') && t < cue(song, 'sul cartellone'))) return
+  if (t >= end) {
+    claude(c, SMALL, at.drums, H + 2, SKIN, { lift: 0, bow: t < end + 1.5 ? 2 : 0 }, wig)
+    return
+  }
+  // Three taps, as they are heard, and then the time.
+  const up = (t < 6 * song.beat ? Math.max(0, Math.floor(8 * (m.beats - 5.5)) + 1) : m.moves) % 2
+  claude(c, SMALL, at.drums, H + 2, 0x2a2230, { lift: 0, hands: up ? 1 : -1 }, (_, x, y) => {
+    c.art(x, y - 2, ['.WWWWWW.', 'WWWWWWWW', 'WAWWWWAW', 'WAWWWWAW', 'WWWWWWWW', '.WRRRRW.', '...WW...', '...WW...'], { W: POWDER, A: ASH, R: 0xcc2244 })
+    c.box(x - 3, y - 2 + up, 2, 1, SKIN)
+    c.box(x + 9, y - 1 - up, 2, 1, SKIN)
+    c.line(x + 11, y - 1 - up, x + 14, y - 1 - 4 * up, 0xffffff)
+  })
+}
+
+// The cannon of the overtures, where a large stage has room for it: rolled in at
+// the end of the slow air, a shot on every bar of the last refrain, and with the
+// last chord a bunch of flowers.
+const CANNON: Picture = {
+  rows: ['.........HKK.', '.......HKKKKK', '.....HKKKKKK.', '...HKKKKKK...', '.HKKKWWWW....', 'KKKKWDWWDW...', '.KKKWWGGWW...', '..KKWWGGWW...', 'TTTTWDWWDW...', '.....WWWW....'],
+  colors: { K: 0x33334a, H: 0x8888a4, W: 0xaa7744, D: 0x4a2f16, G: GILT, T: 0x7a4f24 },
+}
+function cannon(c: Canvas, m: Moment): Label[] {
+  const { song, t, W, H, bandEnd } = m
+  const start = partsOf(song, 'drop').at(-1)?.start ?? Infinity
+  if (m.level !== 'big' || t < start - 3) return []
+  const isLast = t >= bandEnd
+  const since = isLast ? t - bandEnd : m.isDrop ? (t - start) % song.bar : Infinity
+  const [x, y] = [W - Math.round((W - gapOf(m) - 1) * ramp(t, start - 3, 2)) - (since < 0.25 ? 1 : 0), H - 1 - CANNON.rows.length]
+  const [mx, my] = [x + 13, y - 1]
+  c.art(x, y, CANNON.rows, CANNON.colors)
+  // A flash, then the smoke goes up in three puffs, the smallest the first to vanish.
+  if (since < 0.25) for (const [r, color] of [[2.5, 0xff8844], [1.5, 0xffdd66]] as const) c.disc(mx, my, r, color)
+  else for (const [i, r] of [2.5, 2, 1.5].entries()) if (since < 1.4 - 0.3 * i) c.disc(mx + 2 * i, my - 2 * i - 3 * since, r, i % 2 ? 0xbbb4cc : 0xddd8e8)
+  if (isLast && since > 0.3) c.art(mx - 5, my - 4, ['...YY', 'PP.YYRR', 'PP.G.RR', '.G.G.G', '..GGG', '...G'], { P: 0xff6f91, Y: 0xffdd66, R: 0xee3355, G: 0x559944 })
+  return since < 0.9 && !isLast ? [board(mx + 2, Math.floor((H - 5) / 2), 'BUM!', 0xffcc66, 0xc8102e)] : []
+}
+
+// «Su il sipario, amici miei!»: four in tutus go by, arm in arm, and come back
+// the other way in the last refrain.
+function ballet(c: Canvas, m: Moment) {
+  const { song, t, W, H } = m
+  for (const n of [0, 1]) {
+    const u = ramp(t, cue(song, 'su il sipario', n), 2 * song.bar)
+    if (u <= 0 || u >= 1) continue
+    const wear = (x: number, y: number) => c.art(x - 2, y - 1, ['....RRRR', '', '', '', '', '.PPPPPPPPPP', 'WWWWWWWWWWWW'], { R: 0xff6f91, P: 0xffaacc, W: 0xffdde8 })
+    parade(c, m, (W + 62) * (n ? 1 - u : u) - 8, 4, wear, H - 1)
+  }
+}
+
+// «SEI TU!»: "six", and "it is you": the two words as tall as there is room for,
+// one at each side of the singer, and an arrow that points at who is reading, at
+// the prompt under the stage.
+function closing(c: Canvas, m: Moment) {
+  const { song, t, W, H, at, level } = m
+  const [wall, near, you] = [ARCH[level], standing(H, level).front.w / 2 + 2, cue(song, 'tu!')]
+  const ky = Math.max(1, Math.min(3, Math.floor((H - 6) / 5)))
+  const kx = Math.max(1, Math.min(3, 2 * ky, Math.floor((at.singer - near - wall - 2) / 11)))
+  const [middle, top] = [Math.round((at.singer + near + W - wall) / 2), Math.max(1, H - 5 * ky - 6)]
+  poster(c, m, cue(song, 'sei', 2), Math.round((wall + at.singer - near - 11 * kx) / 2), top, 'SEI', kx, ky)
+  poster(c, m, you, middle - Math.round(4.5 * kx), top, 'TU!', kx, ky)
+  if (t < you) return
+  const [tip, tall] = [H - 1 - (Math.floor(m.beats) % 2), Math.min(5, H - top - 5 * ky - 1)]
+  for (const [color, wide] of [[0x441111, 1], [0xff5566, 0]] as const) for (let j = 0; j < tall; j++) c.box(middle - j - wide, tip - j, 2 * j + 1 + 2 * wide, 1, color)
+}
+
+// Roses for everybody when it is all over: thrown from the house, they stay
+// where they fall.
+function roses(c: Canvas, { song, t, W, H }: Moment) {
+  const r = random(37)
+  for (let i = 0; i < W / 8; i++) {
+    const [x, late, foot] = [r() * W, 3 * r(), H - 2 - Math.floor(4 * r())]
+    const u = ramp(t, song.outroAt + 9 * song.beat + late, 0.8)
+    if (u) c.art(Math.round(x + 8 * (1 - u)), Math.round(foot + (6 - 60 * u) * (1 - u)), ['RR...', 'RRGGG'], { R: i % 2 ? 0xee3355 : 0xff6f91, G: 0x559944 })
+  }
+}
+
+// Somebody up in a box thinks at each silence that it is over, and says so; and
+// when it is, the whole house does.
+function applause({ song, t, W, H, level }: Moment): Label[] {
+  const beat = (t - song.outroAt) / song.beat
+  const [, text] = latest(beat, [[2.6, 'BRAVI!'], [4, 'OPS…'], [5.2, ''], [5.6, 'BRAVI!'], [7, 'OPS…'], [8, ''], [9.2, Math.floor(beat) % 2 ? 'BRAVI!' : 'BIS! BIS!']]) ?? []
+  return text && level !== 'small' ? [board(W - 2 - text.length / 2, level === 'big' ? Math.floor((H - 16) / 2) : 2, text, INK, PAPER)] : []
+}
+
+// What the opera has before the band: the piece of the moment beside the singer,
+// the curtain, the ballet; before them the conductor in his pit, the cannon, the
+// heads along the front, and the roses.
+function opera(c: Canvas, m: Moment): Label[] {
+  const { song, t } = m
+  const at = (word: string, nth?: number) => cue(song, word, nth)
+  const pieces: [number, ((c: Canvas, m: Moment) => Label[] | void) | null][] = [
+    [at('mi chiamo') - 1, statue], [at('cinque'), figures], [at('dietro'), trades], [at('sul cartellone'), playbill],
+    [at('opus! opus!', 1), statue], [at('cinque', 1), figures], [at('da capo', 3), statue], [climaxAt(song), null],
+    [at('cinque', 2), figures], [at('sei', 2), closing], [song.outroAt + 4 * song.beat, statue],
+  ]
+  const [, piece] = latest(t, pieces) ?? []
+  const labels = [...piece?.(c, m) ?? [], ...velvet(c, m)]
+  ballet(c, m)
+  if (piece !== closing) conductor(c, m)
+  labels.push(...cannon(c, m), ...applause(m))
+  heads(c, m, at('siamo'), at('cuce') - 0.7, 1.6)
+  for (const [n, { start, end }] of partsOf(song, 'drop').entries()) heads(c, m, start - 0.4, Math.min(at('cinque', n), end) - 0.4, 0.2, mouthAt(song, t))
+  roses(c, m)
+  return labels
+}
 
 const WORLDS: Record<SceneryId, World> = {
   // In the garland's place a climbing rose: it grows along the wall while the
@@ -1600,7 +2262,16 @@ const WORLDS: Record<SceneryId, World> = {
       return isLit && level !== 'small' ? written(Math.floor((top - hop + 3) / 2), 11 * i + 3, [['SAP', 0xffffff]]) : []
     }).flat()
   },
+  // A night at the opera: the curtain goes up on a painted night; the refrains
+  // have a sun, the work behind the scenes its bare wood, the slow air its stars.
+  sipario: (c, m, room) => {
+    set(c, m)
+    room()
+  },
 }
+
+// What some songs have before the band, beside the singer, instead of a thing on a box.
+const BESIDE: Partial<Record<SceneryId, (c: Canvas, m: Moment) => Label[]>> = { sipario: opera }
 
 // ---------- the stage ----------
 
@@ -1669,7 +2340,9 @@ function stage(m: Moment) {
   drummer({ ...player, cx: at.drums, feet: feet - riser })
   bassist({ ...player, cx: at.bassist })
   keyboardist({ ...player, cx: at.keys })
-  if (level === 'big' || (level === 'middle' && W >= 78)) prop(c, m, place, at.prop, H - 1)
+  const beside = BESIDE[song.scenery]
+  if (beside) boards.push(...beside(c, m))
+  else if (level === 'big' || (level === 'middle' && W >= 78)) prop(c, m, place, at.prop, H - 1)
   chaos('behind the singer')
   singer({ ...player, s: front, cx: at.singer, feet: foot })
   if (ambienceOf(song) === 'rave') crowd(c, m)

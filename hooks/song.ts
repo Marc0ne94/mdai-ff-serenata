@@ -9,6 +9,7 @@ import { AUDIO as HANA_DI_NOTTE_AUDIO, TIMING as HANA_DI_NOTTE_TIMING } from './
 import { AUDIO as IN_PRINCIPIO_AUDIO, TIMING as IN_PRINCIPIO_TIMING } from './songs/in-principio'
 import { AUDIO as ODISSEA_AUDIO, TIMING as ODISSEA_TIMING } from './songs/odissea'
 import { AUDIO as OGNI_NOTTE_AUDIO, TIMING as OGNI_NOTTE_TIMING } from './songs/ogni-notte'
+import { AUDIO as OPUS_AUDIO, TIMING as OPUS_TIMING } from './songs/opus'
 import { AUDIO as SAP_IN_OGNI_CASA_AUDIO, TIMING as SAP_IN_OGNI_CASA_TIMING } from './songs/sap-in-ogni-casa'
 import { AUDIO as SCRIVANIA_AUDIO, TIMING as SCRIVANIA_TIMING } from './songs/scrivania'
 import { AUDIO as SERENATA_AUDIO, TIMING as SERENATA_TIMING } from './songs/serenata'
@@ -68,7 +69,7 @@ export const partsOf = (song: Timing, part: Part) => sectionsOf(song).filter(s =
 // (its voice style). A song is rendered in the pairs its file in tools/songs
 // declares, and in no other: the menus offer exactly those, in this order.
 export type VoiceId = 'classico' | 'avanzato'
-export type SoundId = 'pop' | 'plettro' | 'dita' | 'rave' | 'happy' | 'romana' | 'dance' | 'metal'
+export type SoundId = 'pop' | 'plettro' | 'dita' | 'rave' | 'happy' | 'romana' | 'dance' | 'metal' | 'opera'
 export type Voices = Partial<Record<VoiceId, string>>
 export type Sounds = Partial<Record<SoundId, Voices>>
 export const VOICE_STYLES: readonly { id: VoiceId; label: string }[] = [
@@ -84,17 +85,19 @@ export const SOUND_PROFILES: readonly { id: SoundId; label: string }[] = [
   { id: 'romana', label: 'Romana' },
   { id: 'dance', label: 'Dance' },
   { id: 'metal', label: 'Metal' },
+  { id: 'opera', label: 'Opera' },
 ]
 
 // The collections (albums) the songs are gathered in, in the menu's order: the
 // band's own songs, played in its club; HANA, songs of the SAP world, played in
 // a data center; Odissea, songs of the ancient world and of its philosophers,
 // played in a temple; MDO, the Serenata's own love story, played on an
-// evening of its own; Carica, songs that give a charge, played at a rave; and
-// Roma, the Latin poets, played in the dining room of a house in Pompeii.
+// evening of its own; Carica, songs that give a charge, played at a rave; Roma,
+// the Latin poets, played in the dining room of a house in Pompeii; and Opera
+// prima, as the Italians call a debut, played in an opera house.
 // The ambiences are in hooks/ambiences.
-export type CollectionId = 'band' | 'hana' | 'odissea' | 'mdo' | 'carica' | 'roma'
-export type AmbienceId = 'club' | 'datacenter' | 'antico' | 'serata' | 'rave' | 'roma'
+export type CollectionId = 'band' | 'hana' | 'odissea' | 'mdo' | 'carica' | 'roma' | 'opera'
+export type AmbienceId = 'club' | 'datacenter' | 'antico' | 'serata' | 'rave' | 'roma' | 'teatro'
 export const COLLECTIONS: readonly { id: CollectionId; label: string; ambience: AmbienceId }[] = [
   { id: 'band', label: 'La band', ambience: 'club' },
   { id: 'hana', label: 'HANA', ambience: 'datacenter' },
@@ -102,10 +105,11 @@ export const COLLECTIONS: readonly { id: CollectionId; label: string; ambience: 
   { id: 'mdo', label: 'MDO', ambience: 'serata' },
   { id: 'carica', label: 'Carica', ambience: 'rave' },
   { id: 'roma', label: 'Roma', ambience: 'roma' },
+  { id: 'opera', label: 'Opera prima', ambience: 'teatro' },
 ]
 
 // The sceneries of hooks/sets, by name.
-export type SceneryId = 'rosa' | 'codice' | 'golive' | 'tempio' | 'stoa' | 'hana' | 'delfi' | 'liceo' | 'principio' | 'batteria' | 'cutover' | 'venerdi' | 'favola' | 'meridiana' | 'domanda' | 'scrivania' | 'casa' | 'turno'
+export type SceneryId = 'rosa' | 'codice' | 'golive' | 'tempio' | 'stoa' | 'hana' | 'delfi' | 'liceo' | 'principio' | 'batteria' | 'cutover' | 'venerdi' | 'favola' | 'meridiana' | 'domanda' | 'scrivania' | 'casa' | 'turno' | 'sipario'
 
 export type Song = Timing & {
   // Its address in the menus, in /canta and in the store: short, never reused.
@@ -211,6 +215,9 @@ export const SONGS: readonly Song[] = [
   // HANA's second song: the night shift, while the city sleeps; every night, all
   // the nights, it stays awake.
   { id: 'ogni-notte', title: 'Ogni notte, tutte le notti', collection: 'hana', scenery: 'turno', audio: OGNI_NOTTE_AUDIO, ...OGNI_NOTTE_TIMING },
+  // Claude Opus 5.6 introduces itself: a night at the opera that turns into
+  // hardcore. Opus is Latin for work; «sei» is six, and «you are».
+  { id: 'opus', title: 'Opus 5.6', collection: 'opera', scenery: 'sipario', audio: OPUS_AUDIO, ...OPUS_TIMING },
 ]
 
 // The song with this id; when none is picked yet (a new install) or no song

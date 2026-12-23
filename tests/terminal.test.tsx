@@ -3,6 +3,7 @@ import type { Engine } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 
 import { climaxAt } from '../hooks/chaos'
+import { wordAt } from '../hooks/draw'
 import { SCENERIES } from '../hooks/sets'
 import type { Song } from '../hooks/song'
 import { SONGS, partsOf, songOf } from '../hooks/song'
@@ -355,6 +356,47 @@ test('each song has a stage of its own: no two look the same in their verses', (
     return [...cells.subarray(3 * 115 + 3 * 13, 3 * 115 + 3 * 45)].join()
   })
   expect(new Set(looks).size).toBe(SONGS.length)
+})
+
+test('at the opera the curtain, the masterpiece, 5 . 6 and SEI TU! come on their words, and nothing covers who sings', () => {
+  const song = songOf('opus')
+  const { beat, outroAt, duration } = song
+  const at = (word: string, nth = 0) => wordAt(song, word, nth) ?? NaN
+  // The folds of its curtain, in the light.
+  const VELVET = 0x881122
+  // Each size with the singer's place: the middle, half of its body, the rows of the sign over it.
+  for (const [columns, maxRows, middle, half, sign] of [[120, 17, 60, 8, 2], [75, 13, 38, 6, 1], [75, 6, 30, 4, 0], [55, 6, 22, 4, 0]] as const) {
+    const size = sized(columns, maxRows)
+    // How many cells of the singer are seen there; and no word is written over it.
+    const singerAt = (second: number) => {
+      const { cells } = frameAt(song, second, size)
+      let [seen, letters] = [0, '']
+      for (let row = sign; row < size.stage; row++) {
+        for (let k = 3 * (row * columns + middle - half); k < 3 * (row * columns + middle + half); k += 3) {
+          letters += String.fromCharCode(cells[k] ?? 0)
+          if (cells[k + 1] === SKIN || cells[k + 2] === SKIN) seen++
+        }
+      }
+      expect(/^[ ▀▄]*$/.test(letters)).toBe(true)
+
+      return seen
+    }
+    const first = singerAt(at('signore'))
+    for (let second = 3; second < duration - 2; second += 1.1) expect(singerAt(second)).toBeGreaterThan(0.8 * first)
+
+    // How much more of a colour there is at a moment than at another.
+    const more = (color: number, then: number, other: number) => cellsIn(song, then, size, color) - cellsIn(song, other, size, color)
+    // The curtain goes up on its word; it falls again in each silence of the end, and the next chord hurls it up.
+    const falls = [4, 7].map(chord => [outroAt + (chord - 0.1) * beat, outroAt + (chord + 0.6) * beat] as const)
+    for (const [shut, open] of [[at('si alza') - 0.1, at('si alza') + 1.5] as const, ...falls]) expect(more(VELVET, shut, open)).toBeGreaterThan(columns / 6)
+    // The «capolavoro» loses its «capo», the head, as it is sung, and has it back at the third «da capo!».
+    for (const [second, isWhole] of [[at('lavoro', 1) - 0.1, true], [at('lavoro', 1) + 0.1, false], [at('da capo', 1), false], [at('da capo', 2) + 0.1, true]] as const) {
+      expect(taken(song, second, size).includes('CAPOLAVORO')).toBe(isWhole)
+    }
+    // A figure on each syllable, in gold; and at the end two words as large as there is room for.
+    for (const word of ['cinque', 'punto', 'sei']) expect(more(GOLD, at(word) + 0.4, at(word) - 0.1)).toBeGreaterThan(0)
+    for (const second of [at('sei', 2), at('tu!')]) expect(more(GOLD, second + 0.4, second - 0.1)).toBeGreaterThan(columns / 6)
+  }
 })
 
 test('the bar is the whole row: the title, the song, the time', () => {

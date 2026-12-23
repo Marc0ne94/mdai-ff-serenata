@@ -1,6 +1,6 @@
 import { chaosAt } from '../chaos'
 import type { Scenery } from '../draw'
-import { beatOf, dropLights, EVER, FONT, GOLD, inTurn, lap, lineAt, list, MONO, move, ORANGE, sec, STAY, wordAt } from '../draw'
+import { beatOf, dropLights, EVER, FONT, GOLD, inTurn, lap, lineAt, list, MONO, move, ORANGE, sec, STAY, sung, track, wordAt } from '../draw'
 import type { Song } from '../song'
 import { partsOf } from '../song'
 
@@ -89,28 +89,7 @@ const DEFS = `<defs>
 <g id="favolaWords">${page(1)}<path stroke="${INK}" stroke-width="4" opacity=".45" d="M14 354h96m-96 14h96m-96 14h96m-96 14h96m-96 14h60"/></g>
 </defs>`
 
-// ---------- how things move, here and in «Venerdì» ----------
-
-// Every time a word is sung.
-export function sung(song: Song, word: string) {
-  const times: number[] = []
-  for (let t = wordAt(song, word); t !== undefined; t = wordAt(song, word, times.length)) times.push(t)
-  return times
-}
-
-// Where something is at each of its moments, one run after another: it goes
-// straight from a point to the next, waits off the stage where the next run
-// starts, and stays at the last point of all.
-export function track(...runs: (readonly (readonly [number, string])[])[]) {
-  const points = runs.flatMap((run, i) => {
-    const before = runs[i - 1]?.at(-1)?.[0]
-    const start = run[0]?.[1]
-    return before === undefined || start === undefined ? run : [[before, start] as const, ...run]
-  })
-  const from = points[0]?.[0] ?? 0
-  const took = (points.at(-1)?.[0] ?? 1) - from
-  return move('translate', points.map(([, at]) => at).join(';'), took, sec(from), ` keyTimes="${points.map(([t]) => Number(((t - from) / took).toFixed(3))).join(';')}"${STAY}`)
-}
+// ---------- what is said, here and in «Venerdì» ----------
 
 // A text seen only from each of its moments to the end of it.
 export const during = (text: string, from: readonly number[], to: readonly number[], look = '') =>
@@ -255,7 +234,7 @@ function castle(song: Song) {
   const tower = (x: number, y: number) => `<use href="#favolaTower" x="${x}" y="${y}"/>`
   // The king and the princess wave from their tower, and hop in the drops; a
   // heart beats over them when they are told to live happily ever after. They
-  // duck behind the battlements while the chaos has a saucer over their heads.
+  // duck behind the battlements while a wrecking ball swings over their heads.
   const happy = lineAt(song, 'vissero')
   const royals =
     `<g>${move('translate', '0 0;0 -6;0 0', 4 * beat, lit.on, ` end="${lit.off}"${EVER}`)}${move('translate', '0 0;0 52;0 52;0 0', 7.4, chaosAt(song)(1), ' keyTimes="0;.05;.94;1"')}<g transform="translate(130 64) scale(4.5)"><use href="#favolaClaude"/><use href="#favolaClaude" x="11"/>` +

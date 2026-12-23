@@ -1,6 +1,6 @@
 // Written by tools/render.mjs from tools/songs/sap-in-ogni-casa.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 5396492879723b4361e1b99ad4485ce5029e0a9aa876c0fcab8b525c2354dc58
+// built b8a26deaec1de5522cef24f775a43e08a037fe0c19f041d97a81ed0b0ea569ad
 // source audio/sap-in-ogni-casa.m4a 1fbcb315144f965c239cb6a62d2ee750efd203165a603d14ca6b54da34059b9c a3e747b6e136aca08a9f6d99cf2d85f9c5166bf8ac7bfa688aa3ff93e501c2c3
 import type { Sounds, Timing } from '../song'
 

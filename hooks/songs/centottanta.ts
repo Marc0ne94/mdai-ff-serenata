@@ -1,6 +1,6 @@
 // Written by tools/render.mjs from tools/songs/centottanta.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 46eba01cfc809f6284bd28e4f6f27f7e2ed8786bbbf4017980191d1bf3cad497
+// built 5c671c3f12b2df91670faa44d705ee01284675c72d9966bd7c72749cb08d92d0
 // source audio/centottanta.m4a 3d80850c36c9c12ce5049bb6c4fe0c3dd83ec18523e37ac8917f0a0543653b63 8d41bf8afbb0ab44bfe90c1bb8cdd7cb09163207c24b2ba8865565f8dab1f2dd
 import type { Sounds, Timing } from '../song'
 

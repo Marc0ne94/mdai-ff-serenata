@@ -1,9 +1,11 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
+import { AMBIENCES } from '../hooks/ambiences'
 import { framesOf, pivotOf } from '../hooks/camera'
 import { CHAOS, climaxAt } from '../hooks/chaos'
-import { sec } from '../hooks/draw'
+import { lineAt, sec, wordAt } from '../hooks/draw'
+import { castOf } from '../hooks/extras'
 import { register } from '../hooks/register'
 import { band, STAGE } from '../hooks/scene'
 import type { Song } from '../hooks/song'
@@ -571,6 +573,16 @@ test('nothing large on a stage flashes', SLOW, () => {
   expect(broken(noFlash)).toEqual([])
 })
 
+test('every place takes a song it does not know: one with no build of its own, and one drop', SLOW, () => {
+  const faults = [...new Set(SONGS.map(song => song.collection))].flatMap(collection => {
+    const song: Song = { ...SONGS[0]!, id: `prova-${collection}`, collection }
+    const stage = { song, run: 0, ...readBack(band(0, song)) }
+
+    return [stage.fault, ...wellTimed(stage), ...idsMeet(stage), ...noFlash(stage)].filter(Boolean).map(fault => `${collection}: ${fault}`)
+  })
+  expect(faults).toEqual([])
+})
+
 test('the red button is on every stage, and what it starts comes by itself too, and ends', SLOW, () => {
   expect(broken(redButton)).toEqual([])
 })
@@ -587,6 +599,47 @@ test('the camera never looks past an edge of the stage', () => {
     }),
   )
   expect(past).toEqual([])
+})
+
+// ---------- a night at the opera ----------
+
+test('at the opera each thing comes on its word, one set at a time, and at the end all is dark but for SEI TU!', () => {
+  const song = SONGS.find(({ id }) => id === 'opus')!
+  const { svg, pieces } = readBack(band(0, song))
+  const at = (word: string, nth = 0) => wordAt(song, word, nth) ?? NaN
+  const isSeen = (id: string, t: number) => {
+    let seen: number | undefined
+    for (let piece = pieces.find(({ attrs }) => attrs.id === id); piece && seen === undefined; piece = piece.inside) seen = valueAt(piece, 'seen', t)
+
+    return seen !== 0
+  }
+  // The masterpiece, from when the curtain is up; behind the scenes it is not there; then for the finale.
+  const [curtain, behind, finale] = [lineAt(song, 'sipario') ?? NaN, at('dietro'), at('opus! opus!', 1)]
+  expect([1, curtain + 1, behind - 1, behind + 1, at('canta!'), finale + 1].map(t => isSeen('siparioStatue', t))).toEqual([false, true, true, false, false, true])
+  expect([1, behind - 1, behind + 1, at('canta!'), finale + 1].map(t => isSeen('siparioBack', t))).toEqual([false, false, true, true, false])
+  // 5, the point and 6 land on their syllables, both times and once more; then the 6 is the word SEI, and a hand says who.
+  for (const word of ['cinque', 'punto', 'sei']) {
+    expect(svg, word).toContain(`begin="${sec(at(word) - 0.36)};${sec(at(word, 1) - 0.36)}"`)
+    expect(svg, word).toContain(`begin="${sec(at(word, 2) - 0.36)}"`)
+  }
+  expect(svg).toContain(`to="#siparioSei" begin="${sec(at('sei', 2) + song.beat / 2)}"`)
+  expect(svg).toContain(`begin="${sec(at('tu!') - 0.36)}"`)
+  expect(svg).toContain('SEI TU!')
+  // By then the board of the chaos is gone, the red button is as dark as the house, and nobody turns his back.
+  expect(climaxAt(song) + (AMBIENCES.teatro.chaos?.(song, () => '0s').signFor ?? CHAOS)).toBeLessThan(at('cinque', 2))
+  const button = pieces.find(({ attrs, moves }) => attrs.values === undefined && moves.opacity?.some(move => move.attrs.values === '1;.35;.35;1'))
+  expect([at('nome mio'), at('tua'), at('da capo', 3), at('tu!')].map(t => valueAt(button!, 'opacity', t) ?? 1)).toEqual([1, 0.35, 1, 0.35])
+  const turning = pieces.filter(({ attrs }) => attrs.values?.startsWith('1 1;.15 1;')).flatMap(({ attrs }) => moments(attrs.begin).map(seconds).filter(t => t > 0))
+  expect(turning.length).toBeGreaterThan(0)
+  expect(turning.filter(t => t >= song.lines.at(-1)!.start)).toEqual([])
+})
+
+test('at the opera a gag comes on only behind the scenes, and never in front of who sings', () => {
+  const song = SONGS.find(({ id }) => id === 'opus')!
+  const seen = Array.from({ length: 60 }, (_, run) => castOf(song, run)).flat()
+  expect(seen.length).toBeGreaterThan(0)
+  const [from = 0, to = 0] = [wordAt(song, 'dietro'), wordAt(song, 'cuce')]
+  expect(seen.filter(({ name, start }) => start < from - 0.5 || start > to || /conga|ducklings|consultant|pizza/.test(name))).toEqual([])
 })
 
 test('each rule catches what it is there for, and lets the rest be', () => {

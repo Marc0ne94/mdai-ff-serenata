@@ -1,6 +1,6 @@
 // Written by tools/render.mjs from tools/songs/scrivania.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 249fa6de3c1614aae0679422666de86a6be9e0cdfd7420ac74d3a45ddff30a47
+// built 38d36ddcef28d70c845d1a02ae62eb3c1f7ee3927ed15156f62713e6777f38b1
 // source audio/scrivania.m4a 67b49f8e1ff6d5ccc6c717668f92185ee0e3b79d31e736ab04a5b3954f0d2ead 01ac00fe2c919a13f961f5d94e71001a9e9f15a8976befee4002aa8a6e5b1277
 import type { Sounds, Timing } from '../song'
 

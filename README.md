@@ -7,7 +7,8 @@ band of Claudes plays bass, drums and keys, the lead Claude sings, and every
 song brings its own scenery: a rose that blooms, a monitor that turns into a
 rocket, a go-live countdown, a voyage at sunset, a storm that passes, a
 battery charging at a rave, a sundial whose shadow runs ahead, a heart that
-fills up under a mirror ball, a desk on a screen on a desk, a house with SAP on its roof.
+fills up under a mirror ball, a desk on a screen on a desk, a house with SAP on its roof, an opera whose
+curtain will not come down.
 
 Once in every song, and whenever somebody presses the red button marked **NON
 TOCCARE** ("do not touch"), the place goes wild for ten seconds: the data center
@@ -78,8 +79,8 @@ nothing at all, press ▶ Canta.
 - `/canta` ("sing") starts the song, and turns the band on if it was off
 - `/canta 2` or `/canta serenata` picks a song first, by its number or its name
 - under the stage, on the desktop, the subtitles: the line being sung turns gold a syllable at a time, the next one shows under it
-- on the stage, on the desktop, things answer to a click: the red button, the singer (three clicks
-  get you a flower), the bassist, the keyboardist, the amplifier, and the drummer, who dozes off until it is his turn
+- on the stage, on the desktop, things answer to a click: the red button, the singer (five quick clicks
+  put something in its free hand), the bassist, the keyboardist, the amplifier, and the drummer, who dozes off until it is his turn
 - in the terminal the stage opens above the row of buttons while a song plays, and closes when it ends.
   It needs a window about 50 columns wide, and gets richer in a wider one; with less room, or if you have
   asked Claude Code for less motion, only the words show
@@ -92,8 +93,10 @@ nothing at all, press ▶ Canta.
   *Venerdì* (Friday at six, happy hardcore that turns hard halfway and explodes at the end)
   and *Fable 5.2* (for the day Claude Fable 5.2 came out, told as a fable at 200, the band dancing in the drops;
   the song a new install starts on),
-  or *Roma*: the Latin poets in a house in Pompeii, on the instruments Rome played: *Carpe diem*
-  (Horace's ode, its refrain in his Latin))
+  *Roma*: the Latin poets in a house in Pompeii, on the instruments Rome played: *Carpe diem*
+  (Horace's ode, its refrain in his Latin),
+  or *Opera prima*, a debut in an opera house: *Opus 5.6* (Claude Opus 5.6 introduces itself:
+  a recitative and an air, then hardcore at 168; *opus* is Latin for work, and *sei* is both six and "you are"))
   and the **Canzone** menu with the songs of that collection; picking one while
   the band plays starts it at once (once a song has ended, it waits for Canta)
 - at the right of the band, **⚙ Impostazioni** shows the settings of the song:
@@ -146,20 +149,22 @@ claude plugin marketplace remove mdai-serenata
 - `hooks/extras.ts`: the gags a run of the song picks from
 - `hooks/terminal.ts`: the stage in a terminal, drawn in half blocks
 - `hooks/sets/`: the scenery of each song (what stands around the band)
-- `hooks/ambiences/`: the ambience of each album (the room, the lights, how the Claudes look and what they play): the club for *La band*, a data center for *HANA*, a temple for *Odissea*, a wine-red evening with rose petals for *MDO*, a rave with lasers and a crowd for *Carica* (no flashing across the stage: only small lights blink), the dining room of a house in Pompeii for *Roma*
+- `hooks/ambiences/`: the ambience of each album (the room, the lights, how the Claudes look and what they play): the club for *La band*, a data center for *HANA*, a temple for *Odissea*, a wine-red evening with rose petals for *MDO*, a rave with lasers and a crowd for *Carica* (no flashing across the stage: only small lights blink), the dining room of a house in Pompeii for *Roma*, an opera house on a gala night for *Opera prima*
 - `hooks/songs/`: the timing of every syllable and the audio of each song, written by `tools/render.mjs`
 - `tools/songs/`: the songs themselves (tempo, chords, melody, words, their profiles and voices,
   and their form: intro, verses, breaks, drops and outro, 16 bars unless a song declares its own)
 - `tools/synth.mjs`: the engine that records a song (Node.js, no dependencies),
-  with six orchestras: the band (piano, pad, bass, drums), the dance one (eurodance: a
+  with seven orchestras: the band (piano, pad, bass, drums), the dance one (eurodance: a
   kick on every beat, the bass off it, an organ riff, strings), the metal one (two
   distorted guitars, plucked strings through an amp, a bass, drums with a double kick,
   a lead guitar for the solo), the ancient one
   (lyre, reed, frame drums, choir), the Roman one (the hydraulis, a water organ; the
   cithara; the cornu, a round horn that plays only the harmonics of its tube; the tibia;
-  tympanum, scabellum and cymbala) and the rave one (a distorted kick on every
+  tympanum, scabellum and cymbala), the rave one (a distorted kick on every
   beat, an acid line, stabs, the hoover; or played happy, with a bouncing bass, a
-  bright piano and a supersaw, turning hard from a bar a song names); `tools/profiles.mjs` defines its sound profiles
+  bright piano and a supersaw, turning hard from a bar a song names) and the opera's
+  (strings bowed and plucked, a harpsichord, brass, kettledrums, a cannon and a chorus,
+  over the rave's kick from the first drop on); `tools/profiles.mjs` defines its sound profiles
   and voice styles
 - `tools/render.mjs`: records a song in every profile and voice it declares into
   `audio/`, skips songs that have not changed, and checks `audio/` against all songs
@@ -173,8 +178,9 @@ piccolo palco in pixel art, una band di Claude suona, il Claude cantante canta
 e ogni canzone porta la sua scenografia. Le canzoni sono raccolte in *La band* (le sue, e *Dimmi cos'è*, dance anni Novanta),
 *HANA* (il mondo SAP: *HANA di notte* e *Ogni notte, tutte le notti*, il suo turno di notte), *Odissea* (il mondo antico e i suoi filosofi), *MDO*
 (la storia d'amore della Serenata, e due canzoni rock metal: *La mia scrivania ha una scrivania* e *SAP in ogni casa*), *Carica* (hardcore techno a 180 BPM, per
-quando serve la carica) e *Roma* (i poeti latini in una casa di Pompei, con gli
-strumenti che suonava Roma: *Carpe diem*, da Orazio). `/serenata on` e `/serenata off`
+quando serve la carica), *Roma* (i poeti latini in una casa di Pompei, con gli
+strumenti che suonava Roma: *Carpe diem*, da Orazio) e *Opera prima* (una serata di
+gala in un teatro d'opera: *Opus 5.6*, dal recitativo all'hardcore). `/serenata on` e `/serenata off`
 accendono e spengono la band, `/canta` fa partire la canzone scelta; sotto il palco, sul desktop, i sottotitoli seguono le parole. Musica,
 voce e grafica sono generate dal codice di questo repository.
 

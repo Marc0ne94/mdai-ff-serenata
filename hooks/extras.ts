@@ -1,6 +1,6 @@
 import { AMBIENCES } from './ambiences'
 import { CHAOS, chaosAt, climaxAt } from './chaos'
-import { extra, FONT, GOLD, ORANGE, random, sec, WIDTH } from './draw'
+import { extra, FONT, GOLD, HEIGHT, ORANGE, random, sec, WIDTH } from './draw'
 import type { AmbienceId, Song } from './song'
 import { ambienceOf, sectionsOf } from './song'
 
@@ -283,7 +283,7 @@ const GAGS: Record<string, Gag> = {
   piano: {
     place: 'surprise',
     takes: ['floor', 'exit'],
-    cue: /piano|pom|dorm/,
+    cue: /piano|pom|dorm|quinte/,
     draw: c => {
       c.walk(0, 1.4)
       c.walk(5.8, 8)
@@ -363,7 +363,12 @@ const SCENES: Partial<Record<Song['scenery'], readonly Scene[]>> = {
   scrivania: [[/./, 'wall'], [/ventola/, 'floor']],
   casa: [[/./, 'wall'], [/lavatrice|mutuo/, 'floor', 'front']],
   turno: [[/./, 'wall'], [/savepoint/, 'band'], [/città|ufficio|macchine|backup|dormi|occhio/, 'floor', 'front']],
+  sipario: [[/./, 'wall', 'band', 'front'], [/silenzio|sipario|lavoro|da capo|cuce|cartellone|opera/, 'floor', 'exit']],
 }
+
+// In a theatre the first rows of the stalls sit before the corners of the stage:
+// who comes on does it behind them, and stops so much further on, in full view.
+const STALLS = { free: `M153 0V172H162V184H168V${HEIGHT}H${WIDTH}V0z`, aside: 80 } as const
 
 // The jokes a place makes by itself, in its chaos or in its scenery.
 const TOLD: Partial<Record<AmbienceId | Song['scenery'], string>> = { club: 'conga', codice: 'bug', domanda: 'bug', liceo: 'copies' }
@@ -424,7 +429,8 @@ export function extras(song: Song, runId: number) {
     const art = c.during(0, BEATS, GAGS[name]!.draw(c))
     walks.push(...c.walks)
     return art
-  })
+  }).join('')
+  const seen = ambienceOf(song) === 'teatro' ? `<clipPath id="extrasStage"><path d="${STALLS.free}"/></clipPath><g clip-path="url(#extrasStage)">${at(STALLS.aside, 0, gags)}</g>` : gags
   const walk = { step: beat / 6, begin: walks.map(([from]) => sec(from)).join(';'), end: walks.map(([, to]) => sec(to)).join(';') }
   const body = extra({ x: 0, feet: 0, u: 1, front: AMBIENCES[ambienceOf(song)].crown ?? '', ...(walks.length ? { walk } : {}) })
   // A run has little room: its cells of one colour in one piece, its numbers short.
@@ -435,6 +441,6 @@ export function extras(song: Song, runId: number) {
   return (
     `<defs><g id="extrasClaude">${claudeArt}</g></defs>` +
     `<g font-family="${FONT}" font-weight="700" font-size="14" text-anchor="middle" stroke-linecap="round" fill="#213">` +
-    `<animate attributeName="opacity" values="1;0;0;1" keyTimes="0;.04;.96;1" dur="${CHAOS}s" begin="${chaosAt(song)(0)}"/>${gags.join('')}</g>`
+    `<animate attributeName="opacity" values="1;0;0;1" keyTimes="0;.04;.96;1" dur="${CHAOS}s" begin="${chaosAt(song)(0)}"/>${seen}</g>`
   )
 }

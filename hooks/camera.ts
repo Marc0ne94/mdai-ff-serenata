@@ -8,9 +8,9 @@ import { ambienceOf, partsOf, sectionsOf } from './song'
 // amount of its own, so a move has depth. The song opens close and the camera
 // pulls back through the intro; it closes in on the singer through each verse,
 // goes over to the bassist while nobody sings, drifts towards the drums in a
-// long break, and pulls back just before the drop, whose downbeat gives it a
-// knock, as the red button does. In the drops and in the outro it is at rest,
-// the planes aligned.
+// long break, or to a playbill, and pulls back just before the drop, whose
+// downbeat gives it a knock, as the red button does. In the drops and in the
+// outro it is at rest, the planes aligned.
 export type Plane = 'far' | 'mid' | 'near'
 
 // How much of a move each plane takes. The room hardly any, or the sign in its
@@ -24,11 +24,15 @@ export const pivotOf = (plane: Plane) => ({ x: 540, y: plane === 'near' ? 200 : 
 // and on the singer or in a drift.
 const CLOSE = 0.15
 const VERSE = 0.1
+// In an opera house half as much, or its columns would slide over the boxes.
+const reachOf = (song: Song) => (ambienceOf(song) === 'teatro' ? 0.5 : 1)
 // And at most this much for each second it has, so a short move is a small one.
 const PACE = 0.025
 // How far to one side it goes, of the 540 that would show a plane's edge.
 const BASSIST = 440
 const DRUMS = -200
+// All the way, to who pastes a strip on the playbill of «Opus 5.6».
+const PLAYBILL = -540
 // The knock, gone in a beat: the band and the room jump, not what stands in front.
 const KNOCK = [1.015, 1.005, 1] as const
 
@@ -41,9 +45,10 @@ type Pose = { at: number; closer: number; aside: number }
 function poses(song: Song): Pose[] {
   const { bar, beat, lines } = song
   const sections = sectionsOf(song)
+  const reach = reachOf(song)
   // The time it takes to go over or to come back: a bar, or one and a half where bars are short.
   const turn = bar < 2 ? 1.5 * bar : bar
-  const out: Pose[] = [{ at: 0, closer: CLOSE, aside: 0 }]
+  const out: Pose[] = [{ at: 0, closer: CLOSE * reach, aside: 0 }]
   const go = (at: number, closer = 0, aside = 0) => out.push({ at, closer, aside })
   const lasts = (s: Section, time: number) => s.end - s.start > time - 0.01
   const sung = (s: Section) => lines.some(line => line.start < s.end - beat && line.end > s.start + beat)
@@ -57,9 +62,11 @@ function poses(song: Song): Pose[] {
       const solo = between.find(s => s.part === 'verse' && lasts(s, 2 * turn) && !sung(s))
       const aside = solo ?? between.find(s => s.part === 'break' && lasts(s, 4 * bar))
       const until = aside?.start ?? back
-      if (until - from > bar - 0.01) go(until, Math.min(VERSE, PACE * (until - from)))
-      if (solo) go(solo.start + turn, VERSE, BASSIST)
-      if (aside) go(Math.min(back, aside.end), solo ? CLOSE : VERSE, solo ? BASSIST : DRUMS)
+      const bill = !solo && song.scenery === 'sipario'
+      if (until - from > bar - 0.01) go(until, reach * Math.min(VERSE, PACE * (until - from)))
+      if (solo) go(solo.start + turn, reach * VERSE, BASSIST)
+      if (aside && bill) go(aside.start + turn, reach * VERSE, PLAYBILL)
+      if (aside) go(Math.min(back, aside.end), reach * (solo ? CLOSE : VERSE), solo ? BASSIST : bill ? PLAYBILL : DRUMS)
       go(start)
     }
     from = end
@@ -70,7 +77,7 @@ function poses(song: Song): Pose[] {
 }
 
 // Where each pose puts a plane: its scale, and how far aside it is moved, which
-// is less than what the scale takes out of the stage at that side. The room only
+// is at most what the scale takes out of the stage at that side. The room only
 // comes closer: sideways it would move too little to be seen.
 export const framesOf = (song: Song, plane: Plane) =>
   poses(song).map(({ at, closer, aside }) => {

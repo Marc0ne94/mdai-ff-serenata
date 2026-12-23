@@ -23,19 +23,23 @@ export const chaosAt = (song: Song): At => offset => `casino.click+${offset.toFi
 // What starts at once, with the press or at the song's moment.
 const onPress = (song: Song) => `begin="casino.click;${sec(climaxAt(song))}"`
 
+// The moments of what lasts `dur` seconds, as shares of it.
+const shares = (dur: number, ...at: readonly number[]) => at.map(t => Number((t / dur).toFixed(3))).join(';')
+
 // The song's own sign goes out while the board of the chaos hangs in its place.
-export const signOut = (song: Song) => `<animate attributeName="opacity" values="1;0;0;1" keyTimes="0;0.04;0.95;1" dur="${CHAOS}s" ${onPress(song)}/>`
+export const signOut = (song: Song, hangs = CHAOS) =>
+  `<animate attributeName="opacity" values="1;0;0;1" keyTimes="${shares(hangs, 0, 0.4, hangs - 0.5, hangs)}" dur="${hangs}s" ${onPress(song)}/>`
 
 // The sign over the stage while it lasts, in the colours of the song's own: a
 // board let down on two ropes, a lamp running at each side of its words; it
 // sways, and is pulled up again at the end. It is as long as what it says, but
 // never reaches the drums. Its glow is a stroke, not the stage's filter, as it moves.
-export function chaosSign(song: Song, text: string, { fill, stroke }: NonNullable<Ambience['sign']>) {
+export function chaosSign(song: Song, text: string, { fill, stroke }: NonNullable<Ambience['sign']>, hangs = CHAOS) {
   const begin = onPress(song)
   const words = Math.min(8 * text.length, 104)
   const half = words + 44
   return (
-    `<g transform="translate(${CX} -75)"><animateTransform attributeName="transform" type="translate" values="${[-75, 6, 0, 0, -75].map(y => `${CX} ${y}`).join(';')}" keyTimes="0;0.04;0.06;0.95;1" dur="${CHAOS}s" ${begin}/>` +
+    `<g transform="translate(${CX} -75)"><animateTransform attributeName="transform" type="translate" values="${[-75, 6, 0, 0, -75].map(y => `${CX} ${y}`).join(';')}" keyTimes="${shares(hangs, 0, 0.4, 0.6, hangs - 0.5, hangs)}" dur="${hangs}s" ${begin}/>` +
     `<g><animateTransform attributeName="transform" type="rotate" values="0;1.5;0;-1.5;0" dur="2.5s" ${begin} repeatCount="4"/>` +
     `<path d="M-70 20V-70M70 20V-70" stroke="#8a8794" stroke-width="2"/>` +
     `<rect x="${-half}" y="19" width="${2 * half}" height="38" rx="5" fill="#0b0812" stroke="${stroke}" stroke-width="2"/>` +
@@ -55,8 +59,9 @@ const FLOOR = 218
 // it and sends a wave over the whole stage; while the chaos lasts it stays down
 // and lit, and the box says it had said so. For the ten seconds before the song's
 // own moment a glass bell covers it, so one chaos never runs into the next,
-// until a small Claude takes it off and does what nobody should.
-export function button(song: Song) {
+// until a small Claude takes it off and does what nobody should. `dims` is the
+// scenery's own, where it puts the lights out.
+export function button(song: Song, dims = '') {
   const climax = climaxAt(song)
   const closed = Math.max(0, climax - CHAOS)
   const pressed = onPress(song)
@@ -64,7 +69,7 @@ export function button(song: Song) {
   const label = (y: number, text: string) => `<text y="${y}" textLength="58" lengthAdjust="spacingAndGlyphs">${text}</text>`
   return (
     `<defs><radialGradient id="casinoGlow"><stop stop-color="#ff4a3c"/><stop offset="1" stop-color="#ff4a3c" stop-opacity="0"/></radialGradient></defs>` +
-    `<g transform="translate(${BUTTON_X} ${FLOOR})"><g pointer-events="none" font-family="${NEON}" font-weight="800" font-size="14" text-anchor="middle"><ellipse rx="44" ry="3" opacity="0.4"/>` +
+    `<g transform="translate(${BUTTON_X} ${FLOOR})"><g pointer-events="none" font-family="${NEON}" font-weight="800" font-size="14" text-anchor="middle">${dims}<ellipse rx="44" ry="3" opacity="0.4"/>` +
     `<ellipse cy="-48" rx="54" ry="40" fill="url(#casinoGlow)"><animate attributeName="opacity" values="0.2;0.8;0.2" dur="2.4s" repeatCount="indefinite"/><animate attributeName="opacity" values="0.4;1;0.4" dur="1s" ${pressed} repeatCount="${CHAOS}"/></ellipse>` +
     `<g><animateTransform attributeName="transform" type="scale" values="1;1.15 0.7;0.95 1.1;1" dur="0.6s" ${pressed}/>` +
     box(-32, -40, 64, 5, '#2b2833') + box(-38, -36, 76, 36, '#ffc928') +

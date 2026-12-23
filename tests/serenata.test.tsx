@@ -1,6 +1,7 @@
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 
+import { AMBIENCES } from '../hooks/ambiences'
 import { GOLD, lap } from '../hooks/draw'
 import { LYRICS, lyrics, lyricSpans, TITLE_GAP } from '../hooks/lyrics'
 import { band } from '../hooks/scene'
@@ -146,7 +147,7 @@ test('the menus list the collections and the songs of the picked one, beside Can
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const collection = await ui.find({ key: 'collection' })
   expect(collection?.type).toBe('Select')
-  expect((collection?.props.options as { value: string }[]).map(o => o.value)).toEqual(['band', 'hana', 'odissea', 'mdo', 'carica', 'roma'])
+  expect((collection?.props.options as { value: string }[]).map(o => o.value)).toEqual(['band', 'hana', 'odissea', 'mdo', 'carica', 'roma', 'opera'])
   expect(collection?.props.value).toBe('carica')
   const quiet = await ui.find({ key: 'song' })
   expect(quiet?.type).toBe('Select')
@@ -340,6 +341,10 @@ test('every scenery fits the stage, and each song draws its own', () => {
     }
     // Its own ids start with its name, so two sceneries never clash.
     for (const [, id] of (scenery.defs ?? '').matchAll(/id="([^"]+)"/g)) expect(id?.startsWith(name)).toBe(true)
+  }
+  // And so do an ambience's.
+  for (const [name, { defs = '' }] of Object.entries(AMBIENCES)) {
+    for (const [, id] of defs.matchAll(/ id="([^"]+)"/g)) expect(id?.startsWith(name), `${name} has #${id}`).toBe(true)
   }
   const stageOf = (id: string) => band(1, SONGS.find(song => song.id === id) ?? SONGS[0]!)
   expect(stageOf('serenata')).toContain('CLAUDE CANTA')
@@ -686,9 +691,9 @@ test('a band hidden in an earlier session stays hidden', async ($, on) => {
   await ui.unmount()
 })
 
-test('each album plays in its own ambience: the band in its club, HANA in a data center, Odissea in a temple, MDO on an evening of its own, Carica at a rave, Roma in a house in Pompeii', () => {
+test('each album plays in its own ambience: the band in its club, HANA in a data center, Odissea in a temple, MDO on an evening of its own, Carica at a rave, Roma in a house in Pompeii, Opera prima in an opera house', () => {
   const stageOf = (id: string) => band(1, SONGS.find(song => song.id === id)!)
-  const expected = { band: 'club', hana: 'datacenter', odissea: 'antico', mdo: 'serata', carica: 'rave', roma: 'roma' } as const
+  const expected = { band: 'club', hana: 'datacenter', odissea: 'antico', mdo: 'serata', carica: 'rave', roma: 'roma', opera: 'teatro' } as const
   for (const song of SONGS) expect(ambienceOf(song)).toBe(expected[song.collection])
   // The data center: its wall, teal beams, headsets; the band's own instruments.
   const hana = stageOf('hana-di-notte')
@@ -741,6 +746,10 @@ test('each album plays in its own ambience: the band in its club, HANA in a data
     expect(stage).toContain('#6f9a3f')
     expect(stage.length).toBeLessThan(131072)
   }
+  // The opera house: its walls and beams, the kettledrums, a wine riser edged with gold.
+  const opera = stageOf('opus')
+  for (const piece of ['url(#teatroWall)', 'url(#teatroBeamGold)', 'href="#teatroDrum"', 'fill="#5a1222"']) expect(opera).toContain(piece)
+  expect(opera).not.toContain('url(#beamPurple)')
 })
 
 test('Centottanta is played in double time: the band and the stage move on every kick, twice a beat', () => {
@@ -748,8 +757,8 @@ test('Centottanta is played in double time: the band and the stage move on every
   // Written at 90, played at 180: the form keeps its beat, the band plays half of it.
   expect(song.bpm).toBe(90)
   expect(near(song.pulse ?? 0, song.beat / 2)).toBe(true)
-  // Every song of Carica is played in double time, and no other.
-  for (const other of SONGS) expect(other.pulse === undefined).toBe(other.collection !== 'carica')
+  // Every song of Carica is played in double time, and the opera that turns into hardcore.
+  for (const other of SONGS) expect(other.pulse !== undefined).toBe(other.collection === 'carica' || other.id === 'opus')
   // Played by the rave band only, in the one voice its words need: nothing to set.
   expect(soundsOf(song)).toEqual(['rave'])
   expect(voicesOf(song, 'rave')).toEqual(['classico'])
@@ -1098,6 +1107,32 @@ test('Ogni notte, tutte le notti is the second song of HANA: the night shift, a 
   expect(stage).toContain(`to="#20264a" begin="${(lineWith('luce').start + song.beat).toFixed(2)}s"`)
   expect(stage).toContain(`values="0;144" dur="${(2 * song.bar).toFixed(2)}s" begin="${song.lines[0]!.start.toFixed(2)}s"`)
   expect(stage).toContain(`>BACKUP<set attributeName="fill" to="#ffd166" begin="${lineWith('backup').start.toFixed(2)}s" fill="freeze"/>`)
+})
+
+test('Opus 5.6 is the first song of Opera prima: an opera that turns into hardcore, its number a word too', () => {
+  const song = SONGS.find(s => s.id === 'opus')!
+  // Added after all the others: every song before it keeps its number in /canta, and a new install still starts on Fable 5.2.
+  expect(songsIn('opera').map(s => s.id)).toEqual(['opus'])
+  expect(SONGS.findIndex(s => s.id === 'opus')).toBe(18)
+  expect(songOf(null).id).toBe('fable')
+  expect(ambienceOf(song)).toBe('teatro')
+  // Written at 84 and played at 168 by the opera's orchestra, sung in the advanced voice: nothing to set.
+  expect([song.bpm, Math.round(60 / (song.pulse ?? 1))]).toEqual([84, 168])
+  expect(soundsOf(song)).toEqual(['opera'])
+  expect(voicesOf(song, 'opera')).toEqual(['avanzato'])
+  expect(hasSettings(song, 'opera')).toBe(false)
+  // The double bass with the first words, the kettledrums four bars later.
+  expect([song.bassAt, song.drumsAt]).toEqual([+(2 * song.bar).toFixed(3), +(6 * song.bar).toFixed(3)])
+  expect(sectionsOf(song).map(s => s.part)).toEqual(['intro', 'verse', 'break', 'drop', 'verse', 'break', 'drop', 'outro'])
+  expect(song.lines).toHaveLength(15)
+  // «Da capo», three times, brings the first refrain; both refrains open on the
+  // number, and at the end the six is «you are».
+  const words = song.lines.map(line => line.syls.map(s => s.text).join('').trim())
+  const drops = partsOf(song, 'drop')
+  const at = (time: number) => words[song.lines.findIndex(line => line.start >= time - 0.001)]
+  expect(words.filter(w => /da capo! da capo! da capo!$/i.test(w))).toHaveLength(1)
+  for (const drop of drops) expect(at(drop.start)).toBe('Opus! Opus! Cinque punto sei!')
+  expect(words.at(-1)).toBe('Opus! Cinque punto… SEI TU!')
 })
 
 test('the subtitles: a strip of their own under the stage, the line being sung turning gold, the next one under it, the title in between', async ($, on) => {

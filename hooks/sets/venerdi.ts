@@ -1,8 +1,8 @@
 import type { Scenery } from '../draw'
-import { beatOf, dropLights, EVER, inTurn, kickSpans, lineAt, list, MONO, move, n1, NEON, ORANGE, random, sec, STAY, wordAt } from '../draw'
+import { beatOf, dropLights, EVER, inTurn, kickSpans, lineAt, list, MONO, move, n1, NEON, ORANGE, random, sec, STAY, sung, track, wordAt } from '../draw'
 import type { Song } from '../song'
 import { partsOf } from '../song'
-import { during, firstDrop, says, sung, track } from './favola'
+import { during, firstDrop, says } from './favola'
 
 // The scenery of «Venerdì»: the last half hour in a grey office, rain on its
 // windows and a Claude asleep at the desk. The clock says what the words say,

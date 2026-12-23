@@ -1,6 +1,6 @@
 // Written by tools/render.mjs from tools/songs/carpe-diem.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built c246d848e8e1426f50d6a2c8849157eb6c3cf0aa51e1651bfe2b3824bb3ee760
+// built 665a9d14a42244f554d12a0c2ebc07cff0a33503eebba1782ad34fdf7f3cc8ac
 // source audio/carpe-diem.m4a da488b8709118a8686bf4e0edf1ca623b00804edb5944f8e457811f72bafa4c2 a95a38ac28ab7b8c59614653cec5d2cf6d0a914f7bba5a7dc925cc2ea0fc62b4
 import type { Sounds, Timing } from '../song'
 

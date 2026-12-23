@@ -12,7 +12,9 @@
 // round horn of natural notes; the tibia; tympanum, scabellum and cymbala); or
 // `dance`, eurodance (the kick on every beat, the bass off it, an organ riff,
 // strings, claps and hats); or `metal`, rock and heavy metal (two distorted
-// guitars, a bass, drums with a double kick, a lead guitar for the solo).
+// guitars, a bass, drums with a double kick, a lead guitar for the solo); or
+// `opera`, an opera house that turns hard (strings, harpsichord, harp, brass,
+// kettledrums and choir, over a hardcore kick from the first drop on).
 export const PROFILES = {
   pop: { orchestra: 'pop' },
   plettro: { orchestra: 'antica', lyre: 'plettro' },
@@ -22,6 +24,7 @@ export const PROFILES = {
   romana: { orchestra: 'romana' },
   dance: { orchestra: 'dance' },
   metal: { orchestra: 'metal' },
+  opera: { orchestra: 'opera' },
 }
 
 // `classico`, the first voice, which sings the letters it knows and skips
