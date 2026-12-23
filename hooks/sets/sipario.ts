@@ -206,15 +206,15 @@ function crowd(c: Cues) {
 // the players; the forty duck behind the flats to leave them the stage.
 function backstage(c: Cues) {
   const place = (x: number, y: number, art: string) => `<g transform="translate(${x} ${y})">${art}</g>`
-  // Who sews a tutu, on its stand, with a needle as large as a sword.
+  // The one who sews a tutu, on its stand, with a needle as large as a sword.
   const sews =
     `<path stroke="#ca6" d="M28 0V-20M14 0H42"/><use href="#siparioTutu" transform="translate(28 -4)scale(5)"/><path fill="#f9b" d="M14-54h8l6 6 6-6h8l-4 24H18z"/>${claude(-22, 0, 5)}` +
     `<g>${move('translate', '0 0;0 22;0 0', c.beat, c.sews, times(9))}<path fill="none" stroke="#f34" stroke-width="3" d="M4-118Q62-134 44-38"/><path fill="none" stroke="#dee" d="M6-42V-104q-9-14 0-22 9 8 0 22"/><path fill="${ORANGE}" d="M-7-66H11v8H-2v26h-5z"/></g>`
-  // Who builds, high on a scaffold: the 6 goes up again, a blow on every beat.
+  // The one who builds, high on a scaffold: the 6 goes up again, a blow on every beat.
   const builds =
     `<path stroke="#c96" d="M-52 2H58M-44 0V50M50 0V50M-44 50L50 4"/><use href="#sipario6" fill="none" transform="translate(40 -26)scale(.85)"/>${claude(-22, 0, 4.8)}` +
     `<path fill="#fc2" d="M-46-36h46q-2-15-22-15t-20 11z"/><use href="#siparioMallet" transform="translate(2 -20)rotate(45)scale(4.6)"/>`
-  // Who tries on one hat after the other, at the mirror with the bulbs.
+  // The one who tries on one hat after the other, at the mirror with the bulbs.
   const tries =
     `<path fill="#8bd" stroke="#a62" stroke-width="10" d="M-30-72h60V0h-60z"/><path fill="none" stroke="#ffd" stroke-width="6" stroke-dasharray="0 12" d="M-30-72h60V0h-60z"/><path stroke="#def" d="M-22-42L-6-60M-22-26L8-60"/>${claude(0, -1, 5)}` +
     `<path transform="translate(0 -40)">${drawn('#fc3;#213;#c23', 3 * c.beat, c.sews, 3, 'fill')}${drawn('M-16 0V-14l8 6 8-9 8 9 8-6V0z;M-22 0v-4h9v-18h26v18h9v4z;M-26 4Q-16-24 0-24T26 4Q0-8-26 4z', 3 * c.beat, c.sews, 3)}</path>`

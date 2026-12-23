@@ -195,7 +195,7 @@ function momentOf(song: Song, t: number, size: Fit): Moment {
   const H = 2 * size.stage
   const isDrop = part === 'drop'
   // The song's own beat, also in the songs that play in double time: a frame
-  // every tenth of a second would lose the faster one. In the fastest rock, two of its beats.
+  // every tenth of a second would lose the faster one. In the two rock songs, the fastest, two beats are one.
   const beats = t / (song.beat < 0.45 ? 2 * song.beat : song.beat)
   return {
     song,

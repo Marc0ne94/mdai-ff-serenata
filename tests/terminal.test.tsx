@@ -155,27 +155,38 @@ test('in a terminal the first song starts at once, its row in words that a narro
   await narrow.unmount()
 })
 
-test('where a desktop shows the band too, the first song waits for it', async ($, on) => {
-  mock.store(on)
-  const clock = mock.clock(on, { now: 1000 })
-  painter(on)
-  let played = 0
-  on('audio.play', () => {
-    played++
+// The first song of a session gives a desktop the time to get ready, also one that
+// came while the band was off; a terminal alone is ready at once.
+for (const [who, hasDesktop, isOff] of [
+  ['a desktop', true, false],
+  ['a desktop that came while the band was off', true, true],
+  ['nobody, in a terminal alone with the band off', false, true],
+] as const) {
+  test(`the first song waits for ${who}`, async ($, on) => {
+    mock.store(on)
+    const clock = mock.clock(on, { now: 1000 })
+    painter(on)
+    let played = 0
+    on('audio.play', () => {
+      played++
 
-    return new Promise(() => {})
+      return new Promise(() => {})
+    })
+    if (!hasDesktop) await $.command.run(typed('serenata', 'off'))
+    const terminal = await $.ui.mount(BAND)
+    if (hasDesktop && isOff) await $.command.run(typed('serenata', 'off'))
+    const desktop = hasDesktop ? await $.ui.mount({ ...BAND, surface: 'desktop' }) : null
+    if (isOff) await $.command.run(typed('canta'))
+    else await desktop?.press({ key: 'sing' })
+    await clock.advance(1000)
+    expect(played).toBe(hasDesktop ? 0 : 1)
+    await clock.advance(300)
+    expect(played).toBe(1)
+    await terminal.press({ key: 'stop' })
+    await desktop?.unmount()
+    await terminal.unmount()
   })
-  const terminal = await $.ui.mount(BAND)
-  const desktop = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await desktop.press({ key: 'sing' })
-  await clock.advance(1000)
-  expect(played).toBe(0)
-  await clock.advance(300)
-  expect(played).toBe(1)
-  await desktop.press({ key: 'stop' })
-  await desktop.unmount()
-  await terminal.unmount()
-})
+}
 
 test('with the band off nothing is painted', async ($, on) => {
   const clock = session(on)

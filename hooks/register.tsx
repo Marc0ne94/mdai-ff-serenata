@@ -36,10 +36,10 @@ const showSettings = atom({ plugin: 'serenata', key: 'showSettings' } as const, 
 // What plays now; a reload starts these over, and its audio ends on its own.
 let playing: AbortController | null = null
 let timers: { cancel: () => void }[] = []
-// Whether a song has started since the module loaded, and the surfaces the band
-// has been drawn on (see sing).
+// Whether a song has started since the module loaded, and the surfaces that have
+// asked for the band, shown or not (see sing).
 let isWarm = false
-const drawnOn = new Set<string>()
+const askedOn = new Set<string>()
 // The stage in a terminal, while one is drawn there, and what paints its frames.
 type Screen = { requestId: string; key: string; id: number; song: Song; size: Fit; cells: string; refused: number }
 let screen: Screen | null = null
@@ -77,7 +77,7 @@ async function sing($: EngineInterface) {
   // The surface takes a while to set up its first drawing of a session, while
   // the audio starts at once: the first song waits for the quiet band's badge.
   // A terminal draws at once: where the band is on nothing else, no song waits.
-  const isInstant = drawnOn.size === 1 && drawnOn.has('terminal')
+  const isInstant = askedOn.size === 1 && askedOn.has('terminal')
   const wait = isWarm || isInstant ? 150 : 1200
   isWarm = true
   timers.push($.clock.after(wait, () => void start($, controller, song, asset)))
@@ -478,8 +478,8 @@ export const register: Register = on => {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    askedOn.add(e.surface)
     if (e.props.hasSurvey || !(await read($, isShown))) return next(e)
-    drawnOn.add(e.surface)
     const current = await read($, run)
     const p = await picked($)
 
