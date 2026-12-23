@@ -80,7 +80,7 @@ export function button(song: Song, dims = '') {
     `<path transform="translate(0 -220)" d="M-34 -37v-8a34 28 0 0 1 68 0v8zM-4 -73a5 5 0 1 1 8 0" fill="#d8f0ff" fill-opacity="0.2" stroke="#eaf7ff" stroke-width="2"><animateTransform attributeName="transform" type="translate" values="0 -220;0 0;0 0;30 -220" keyTimes="0;0.04;0.95;1" dur="${sec(climax - 0.6 - closed)}" begin="${sec(closed)}"/></path>` +
     culprit(climax) +
     `<g transform="translate(0 -46)" fill="none"><g transform="scale(0)"><animateTransform attributeName="transform" type="scale" values="1;50" dur="1.3s" ${pressed}/><circle r="21.2" stroke="#ff5a45" stroke-opacity="0.22" stroke-width="1.4"/><circle r="22" stroke="${GOLD}" stroke-width="0.25"/></g></g></g>` +
-    `<rect id="casino" x="-40" y="-64" width="80" height="66" opacity="0" cursor="pointer"><title>Non toccare!</title><set attributeName="visibility" to="hidden" begin="casino.click;${sec(closed)};${sec(climax)}" dur="${CHAOS}s"/></rect></g>`
+    `<rect id="casino" x="-40" y="-64" width="80" height="66" opacity="0" style="cursor:pointer"><title>Non toccare!</title><set attributeName="visibility" to="hidden" begin="casino.click;${sec(closed)};${sec(climax)}" dur="${CHAOS}s"/></rect></g>`
   )
 }
 

@@ -269,7 +269,8 @@ function set(song: Song) {
 
 // Its last words, in front of the band, all lights down but a spot on the singer:
 // 5, the point and the 6 land once more, each on its syllable, and the 6 turns into
-// the word SEI, you are; then an old theatre's hand comes down to say who, pointing
+// the word SEI, you are (two drawings, one seen after the other: the desktop app lets
+// no animation change an href); then an old theatre's hand comes down to say who, pointing
 // at the prompt under the stage. When the song is over the lights go down again, and
 // this is what stays; the red button puts them on for as long as its chaos lasts.
 function you(song: Song) {
@@ -279,12 +280,13 @@ function you(song: Song) {
   const [, [from, until]] = darkness(c)
   const turns = six + c.beat / 2
   const veil = [[from, 0], [from + 0.7, 1], [until - 0.7, 1], [until, 0], [over - 1.5, 0], [over, 0.8]] as const
+  const flip = move('scale', '1 1;0 1;1 1', 0.3, turns - 0.15)
   const last = (id: string, x: number, at: number, more = '') => `<g transform="translate(${x} 92)scale(1.15)">${lands(id, 0, 0, [at], 3, STAY, more)}</g>`
   return (
     `<path fill="url(#siparioSpot)" opacity="0" d="M0-390H1080V690H0z"><animate attributeName="opacity" values="${veil.map(([, dark]) => dark).join(';')}" keyTimes="${veil.map(([t]) => short((t - from) / (over - from), 3)).join(';')}" dur="${sec(over - from)}" begin="${sec(from)}"${STAY}/>` +
     `<animate attributeName="opacity" values="0;-1;-1;0" keyTimes="0;.04;.95;1" dur="${CHAOS}s" begin="${chaosAt(song)(0)}" additive="sum"/></path>` +
     `<g fill="none" stroke-linecap="round">${last('sipario5', 366, five)}${last('siparioDot', 401, c.point[2])}` +
-    last('sipario6', 440, six, `${move('scale', '1 1;0 1;1 1', 0.3, turns - 0.15)}<set attributeName="href" to="#siparioSei" begin="${sec(turns)}" fill="freeze"/>`) +
+    last('sipario6', 440, six, flip + seen('hidden', turns)) + last('siparioSei', 440, six, flip + seen('hidden', 0, turns)) +
     `${lands('siparioHand', 638, 0, [c.tu], 3, STAY, move('translate', '0 0;0 7;0 0', 2 * c.beat, c.tu + 1, EVER))}</g>`
   )
 }

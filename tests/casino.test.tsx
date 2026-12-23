@@ -183,9 +183,9 @@ const named = (move: Piece) => `${move.text.slice(0, 200)} in ${move.inside?.tex
 // ---------- the rules ----------
 
 // It moves with SMIL alone: the radio draws the stage a second of the song at a
-// time, so nothing may need a script, a style, or another animation's end. The
-// only events are presses, of a piece on the stage that takes them (a double
-// press too: it puts the singer's flower away).
+// time, so nothing may need a script, a style (but for the hand over what takes a
+// press), or another animation's end. The only events are presses, of a piece on the
+// stage that takes them (a double press too: it puts the singer's flower away).
 const takesPresses = (piece: Piece | undefined): boolean =>
   !piece || (piece.attrs['pointer-events'] ? piece.attrs['pointer-events'] !== 'none' : takesPresses(piece.inside))
 const onlySmil: Rule = ({ pieces }) => {
@@ -193,7 +193,7 @@ const onlySmil: Rule = ({ pieces }) => {
 
   return [
     ...pieces.filter(({ tag }) => /^(style|script|image|foreignObject|mask)$/i.test(tag)).map(({ text }) => `not SMIL: ${text}`),
-    ...pieces.filter(({ attrs }) => Object.keys(attrs).some(name => /^(on\w+|style|class)$/i.test(name))).map(({ text }) => `a script or a style: ${text}`),
+    ...pieces.filter(({ attrs }) => Object.entries(attrs).some(([name, value]) => /^(on\w+|style|class)$/i.test(name) && `${name}:${value}` !== 'style:cursor:pointer')).map(({ text }) => `a script or a style: ${text}`),
     ...pieces.filter(isMove).flatMap(move =>
       [...moments(move.attrs.begin), ...moments(move.attrs.end)]
         .filter(moment => Number.isNaN(seconds(moment)) && !pressable.has(pressedIn(moment) ?? '-'))
@@ -201,6 +201,28 @@ const onlySmil: Rule = ({ pieces }) => {
     ),
   ]
 }
+
+// It gets to the desktop app whole: the app cleans a drawing before it shows it, and
+// drops in silence the tags and the attributes it does not know (`cursor` is one) and
+// the name of what an animation moves when that is an href. These are the ones the
+// stages use, each seen to get through: look at a new one in the app before adding it.
+const TAGS = new Set(
+  'animate animateMotion animateTransform circle clipPath defs ellipse feGaussianBlur feMerge feMergeNode filter g line linearGradient marker mpath path pattern polygon polyline radialGradient rect set stop svg text title tspan use'.split(' '),
+)
+const NAMES = new Set(
+  (
+    'accumulate additive attributeName begin by calcMode clip-path clip-rule color cx cy d dur dy end fill fill-opacity fill-rule filter font-family font-size font-style font-weight from gradientUnits height href id in ' +
+    'keyPoints keySplines keyTimes lengthAdjust letter-spacing marker-end marker-mid marker-start markerHeight markerUnits markerWidth offset opacity overflow paint-order path pathLength patternUnits pointer-events points ' +
+    'r repeatCount repeatDur restart result rotate rx ry shape-rendering spreadMethod stdDeviation stop-color stop-opacity stroke stroke-dasharray stroke-dashoffset stroke-linecap stroke-linejoin stroke-opacity stroke-width style ' +
+    'text-anchor text-rendering textLength to transform type values viewBox visibility width x x1 x2 xmlns y y1 y2'
+  ).split(' '),
+)
+const keptWhole: Rule = ({ pieces }) =>
+  pieces.flatMap(({ tag, attrs, text }) => [
+    ...(TAGS.has(tag) ? [] : [`a tag the app may drop: ${text}`]),
+    ...Object.keys(attrs).filter(name => !NAMES.has(name)).map(name => `an attribute the app may drop, ${name}: ${text}`),
+    ...(/^(on|(\w+:)?href$)/i.test(attrs.attributeName ?? '') ? [`the app lets nothing move this: ${text}`] : []),
+  ])
 
 // Every id is given once, and what is named by its id is there: nothing is fetched.
 const idsMeet: Rule = ({ pieces }) => {
@@ -561,6 +583,10 @@ test('every stage moves with SMIL alone, on seconds and presses', SLOW, () => {
   expect(broken(onlySmil)).toEqual([])
 })
 
+test('every stage gets to the desktop app whole', SLOW, () => {
+  expect(broken(keptWhole)).toEqual([])
+})
+
 test('every id on a stage is given once, and every one named is there', SLOW, () => {
   expect(broken(idsMeet)).toEqual([])
 })
@@ -607,12 +633,13 @@ test('at the opera each thing comes on its word, one set at a time, and at the e
   const song = SONGS.find(({ id }) => id === 'opus')!
   const { svg, pieces } = readBack(band(0, song))
   const at = (word: string, nth = 0) => wordAt(song, word, nth) ?? NaN
-  const isSeen = (id: string, t: number) => {
+  const shows = (from: Piece | undefined, t: number) => {
     let seen: number | undefined
-    for (let piece = pieces.find(({ attrs }) => attrs.id === id); piece && seen === undefined; piece = piece.inside) seen = valueAt(piece, 'seen', t)
+    for (let piece = from; piece && seen === undefined; piece = piece.inside) seen = valueAt(piece, 'seen', t)
 
     return seen !== 0
   }
+  const isSeen = (id: string, t: number) => shows(pieces.find(({ attrs }) => attrs.id === id), t)
   // The masterpiece, from when the curtain is up; behind the scenes it is not there; then for the finale.
   const [curtain, behind, finale] = [lineAt(song, 'sipario') ?? NaN, at('dietro'), at('opus! opus!', 1)]
   expect([1, curtain + 1, behind - 1, behind + 1, at('canta!'), finale + 1].map(t => isSeen('siparioStatue', t))).toEqual([false, true, true, false, false, true])
@@ -622,7 +649,10 @@ test('at the opera each thing comes on its word, one set at a time, and at the e
     expect(svg, word).toContain(`begin="${sec(at(word) - 0.36)};${sec(at(word, 1) - 0.36)}"`)
     expect(svg, word).toContain(`begin="${sec(at(word, 2) - 0.36)}"`)
   }
-  expect(svg).toContain(`to="#siparioSei" begin="${sec(at('sei', 2) + song.beat / 2)}"`)
+  const [six, sei] = ['sipario6', 'siparioSei'].map(id => pieces.filter(({ attrs }) => attrs.href === `#${id}`).at(-1))
+  const turned = at('sei', 2) + song.beat / 2
+  for (const t of [at('sei', 2), turned - 0.1, turned + 0.1, song.duration]) expect([shows(six, t), shows(sei, t)], sec(t)).toEqual([t < turned, t > turned])
+  expect(sei?.moves.y?.[0]?.attrs.begin).toBe(sec(at('sei', 2) - 0.36))
   expect(svg).toContain(`begin="${sec(at('tu!') - 0.36)}"`)
   expect(svg).toContain('SEI TU!')
   // By then the board of the chaos is gone, the red button is as dark as the house, and nobody turns his back.
@@ -660,12 +690,16 @@ test('each rule catches what it is there for, and lets the rest be', () => {
   const samples: [Rule, { wrong: string[]; right: string[] }][] = [
     [onlySmil, {
       wrong: [
-        '<style>g{opacity:0}</style>', '<image href="#a"/>', '<g onclick="a()"/>',
+        '<style>g{opacity:0}</style>', '<image href="#a"/>', '<g onclick="a()"/>', '<g style="opacity:0"/>',
         group(lit('id="a" to="0" dur="1s"'), lit('to="1" dur="1s" begin="a.end"')),
         group(lit('to="0" dur="1s" begin="a.click"')),
         `<g pointer-events="none"><g id="a">${lit('to="0" dur="1s" begin="a.click"')}</g></g>`,
       ],
       right: [`<g id="a">${lit('to="0" dur="1s" begin="a.click+0.50s;-3.00s;.5s" end="9s"')}</g>`],
+    }],
+    [keptWhole, {
+      wrong: ['<mask/>', '<g cursor="pointer"/>', '<use><set attributeName="href" to="#a"/></use>', '<use><set attributeName="xlink:href" to="#a"/></use>', '<g><set attributeName="onclick" to="a()"/></g>'],
+      right: [`<g style="cursor:pointer">${lit('to="0" dur="1s"')}</g>`],
     }],
     [idsMeet, {
       wrong: ['<g id="a"/><g id="a"/>', '<g fill="url(#a)"/>', '<use href="#a"/>', '<use id="a" href="https://example.com/#a"/>'],
