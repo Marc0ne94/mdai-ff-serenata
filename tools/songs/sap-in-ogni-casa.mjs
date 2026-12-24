@@ -1,5 +1,5 @@
-// SAP in ogni casa: the third song of MDO, rock in the manner of heavy metal,
-// on Marco's own idea: SAP is already in almost every company, so why not in
+// SAP in ogni casa: the third song of the album MDO, rock in the manner of heavy
+// metal, on Marco's own idea: SAP is already in almost every company, so why not in
 // every home? The first verse counts where it is (the factory, the bank,
 // orders, invoices, the warehouse) and finds only chaos at home; the refrain
 // chants «SAP AT HOME!» and brings it in: the fridge runs its MRP, the
@@ -99,7 +99,7 @@ export default {
       ['ma', 'ma', 67, 0.5], ['gaz', 'gaz', 69, 0.5], ['zi', 'zi', 67, 0.5], ['no, ', 'no', 65, 1.5], ['', null, null, 1],
     ] },
     { bar: 12, syl: [
-      ['e a ', 'e', 62, 0.5], ['ca', 'ca', 65, 0.5], ['sa ', 'sa', 65, 0.5], ['mia… ', 'mia', 69, 1.5],
+      ['e a ', 'ea', 62, 0.5], ['ca', 'ca', 65, 0.5], ['sa ', 'sa', 65, 0.5], ['mia… ', 'mia', 69, 1.5],
       ['so', 'so', 69, 0.5], ['lo il ', 'loil', 67, 0.5], ['ca', 'ca', 70, 1], ['os! ', 'os', 69, 1.5], ['', null, null, 1.5],
     ] },
     // Perché no?

@@ -1,19 +1,18 @@
 // Written by tools/render.mjs from tools/songs/ogni-notte.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built a6d680c00703b012c4daa182d5077f759a91491a199c60037306b6dd7b5dde36
-// source audio/ogni-notte.m4a e8ef5f34744784dd6ee75866dec6ea5a5b63990a312d8221650c890857e16cb6 18862386bc77d33193f11b2c262c0f6880a74691599e08d6447d1bbc1f45cf53
-import type { Sounds, Timing } from '../song'
+// built fb4b72898d1732f79f5d8c6db467549775d8fc8a1524aecc5f1b62df8afa8323
+// source audio/ogni-notte.m4a 20173e12675610ac5cdc8f565213d9e98dffa0659c43ef08ad8945b06cba0050 b4d601242d80a0c39740d9af7450abf90a49f47630b554cbe77869f23f26be89
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 96,
   beat: 0.625,
+  pulse: 0.625,
   bar: 2.5,
   duration: 108.5,
   outroAt: 95,
-  bloomAt: 25,
-  finaleAt: 30,
   bassAt: 10,
   drumsAt: 10,
+  drumsEnd: 95,
   sections: [
     { part: 'intro', start: 0, end: 10 },
     { part: 'verse', start: 10, end: 30 },
@@ -56,7 +55,7 @@ export const TIMING: Timing = {
       { text: "mac", start: 21.563, end: 21.875, open: 1 },
       { text: "chi", start: 21.875, end: 22.188, open: 0.5 },
       { text: "ne, ", start: 22.188, end: 22.5, open: 0.75 },
-      { text: "al", start: 22.5, end: 22.813, open: 1 },
+      { text: "son ", start: 22.5, end: 22.813, open: 0.75 },
       { text: "le ", start: 22.813, end: 23.125, open: 0.75 },
       { text: "due, ", start: 23.125, end: 24.375, open: 0.75 },
     ] },

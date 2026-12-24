@@ -1,5 +1,5 @@
-// La mia scrivania ha una scrivania: the second song of MDO, a rock song in
-// the manner of heavy metal, Marco's own idea and words for its refrain. It
+// La mia scrivania ha una scrivania: the second song of the album MDO, rock in
+// the manner of heavy metal, on Marco's own idea and words for its refrain. It
 // opens as a record opens on its guest: a call, «Clauddino baby…
 // MDO!», sung «emme-di-oooo», over a chord left to ring; the words show
 // the letters, the voice draws them out. Then the screen goes on at night,
@@ -9,10 +9,10 @@
 // open, and inside the screen another screen, with another me waving; then a
 // guitar solo, the call again, and the refrain to the end. Its words, tune,
 // riff and solo are its own.
-// E minor, at 144: the riff gallops (an eighth and two sixteenths) on E, with
-// a half step down from G to F at the end of its first bar, as metal does; the
-// refrain climbs E, C, G, D. The voice stays at or under G4 on every i, where
-// the voice keeps its colour. Played by the metal orchestra (see
+// E minor, at 144: the riff gallops (an eighth and two sixteenths) on E, and its
+// first bar ends on G and F, so that the next falls on E by a half step, as metal
+// does; the refrain goes E, C, G, D. The voice stays at or under G4 on every i,
+// where the voice keeps its colour. Played by the metal orchestra (see
 // tools/synth.mjs): the band headbangs to it in the drops.
 // Sung only in the advanced voice: its words need b, g, v and z (baby,
 // guarda, scrivania, stanza).

@@ -1,18 +1,25 @@
 // Written by tools/render.mjs from tools/songs/hana-di-notte.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 18a11ec3b5b6b9d07742d1882dd68a587e4286ab6090df5cf8946bb2344d23ef
-// source audio/hana-di-notte.m4a 4ace38a8feba628f35fbaf276c6bbdc1365e647a37391083831c71eef7f4ddc1 373854c7cb41ba4f07de9f1449f7dab2896c4548b3958cbd1c9c8c3cc447f3e0
-// source audio/hana-di-notte-avanzato.m4a 60bab5b98519a1185463a9bd3f594b56d79ba648c0c582adebbca6af3f336513 4fc14c9988efc6802d3049a87766baeda95f10cc52e259372e083d12aba04fe0
-import type { Sounds, Timing } from '../song'
+// built 7fd4e99fab9d54c0b564ae414b542fc580e6f1d43039a8cc55f8a6be34e8be4a
+// source audio/hana-di-notte.m4a 8f5bbaef07ef8a68e4a2d5dab7712301570703e2d96fc5f434b04ba465408bc1 7702082478f65d7715b1905e549dab989c4d67a771f793302285c69aacf6fbbc
+// source audio/hana-di-notte-avanzato.m4a 27216afd33f1b67141d14c3ff0742839753b9496bb2fa019e17dd0f786eff08b 755511f57f2e6e0733b6000538c41c3bb31856caac86afcad60a6b3b843d0c8b
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 84,
   beat: 0.71429,
+  pulse: 0.71429,
   bar: 2.85714,
   duration: 49.214,
   outroAt: 40,
-  bloomAt: 22.857,
-  finaleAt: 28.571,
+  bassAt: 5.714,
+  drumsAt: 17.143,
+  drumsEnd: 40,
+  sections: [
+    { part: 'intro', start: 0, end: 5.714 },
+    { part: 'verse', start: 5.714, end: 28.571 },
+    { part: 'drop', start: 28.571, end: 40 },
+    { part: 'outro', start: 40, end: 45.714 },
+  ],
   lines: [
     { start: 5.714, end: 11.429, syls: [
       { text: "HA", start: 5.714, end: 6.429, open: 1 },
@@ -81,7 +88,8 @@ export const TIMING: Timing = {
     { start: 34.286, end: 40, syls: [
       { text: "e ", start: 34.286, end: 34.643, open: 0.75 },
       { text: "al", start: 34.643, end: 35, open: 1 },
-      { text: "l'alba ", start: 35, end: 35.714, open: 1 },
+      { text: "l'al", start: 35, end: 35.357, open: 1 },
+      { text: "ba ", start: 35.357, end: 35.714, open: 1 },
       { text: "il ", start: 35.714, end: 36.071, open: 0.5 },
       { text: "re", start: 36.071, end: 36.429, open: 0.75 },
       { text: "port ", start: 36.429, end: 36.786, open: 0.75 },

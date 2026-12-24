@@ -1,18 +1,25 @@
 // Written by tools/render.mjs from tools/songs/go-live.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built cd25e5ba24e210e8005f89444c828517e943734e471957bba5e03c1c3c33a781
+// built 8f66aa5faca759c7203d8942cb88d895f206cc0feaa5582b37e93ee4f28a2e27
 // source audio/go-live.m4a ee547d2a2e4f34eaf8c72fa862a319cd5d3e1fab39b5b3dc99a46765ebfc0c9b d1623d73e7ab421b05493b3229b659d21f7ba2253be6a5983ef0235310c3942d
 // source audio/go-live-avanzato.m4a ed1c272f2177b338ae163588bcb1e452fec08f5f301ffee0ea53ccf940550386 2547986d29ca5351fccc248011e70ac1cd008d1461766964764e113e5faa7a27
-import type { Sounds, Timing } from '../song'
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 84,
   beat: 0.71429,
+  pulse: 0.71429,
   bar: 2.85714,
   duration: 49.214,
   outroAt: 40,
-  bloomAt: 22.857,
-  finaleAt: 28.571,
+  bassAt: 5.714,
+  drumsAt: 17.143,
+  drumsEnd: 40,
+  sections: [
+    { part: 'intro', start: 0, end: 5.714 },
+    { part: 'verse', start: 5.714, end: 28.571 },
+    { part: 'drop', start: 28.571, end: 40 },
+    { part: 'outro', start: 40, end: 45.714 },
+  ],
   lines: [
     { start: 5.714, end: 11.071, syls: [
       { text: "Go-", start: 5.714, end: 6.071, open: 0.75 },

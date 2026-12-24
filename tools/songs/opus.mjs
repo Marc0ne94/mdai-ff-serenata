@@ -23,8 +23,9 @@ export default {
   audio: { opera: { avanzato: 'audio/opus.m4a' } },
   voiceRms: 0.19,
   masterLevel: -17,
-  // The double bass with the first words, the kettledrums from the third line,
-  // the strings from the fourth.
+  // The double bass with the first words; the kettledrums and the plucked strings
+  // from the third line; the bowed ones from the fourth, with twice as many strokes
+  // on the kettledrums.
   build: { bass: 2, heartbeat: 6, pad: 8, drums: 8 },
   // The overture; the recitative and the air; da capo; the chorus; behind the
   // scenes; the slow air; the finale, eight bars; an end that ends three times.

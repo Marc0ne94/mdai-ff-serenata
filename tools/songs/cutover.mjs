@@ -86,7 +86,7 @@ export default {
     ] },
     // The breakdown: no kick, the client waiting.
     { bar: 16, syl: [
-      ['Il ', 'il', 62, 0.5], ['clien', 'clien', 65, 1], ['te a', 'te', 65, 0.5], ['spet', 'spet', 65, 0.5], ['ta, ', 'ta', 70, 1.5],
+      ['Il ', 'il', 62, 0.5], ['clien', 'clien', 65, 1], ['te a', 'tea', 65, 0.5], ['spet', 'spet', 65, 0.5], ['ta, ', 'ta', 70, 1.5],
       ['il ', 'il', 67, 0.5], ['caf', 'caf', 67, 0.5], ['fè ', 'fe', 67, 0.5], ['è ', 'e', 64, 0.5], ['fi', 'fi', 64, 0.5], ['ni', 'ni', 64, 0.5], ['to… ', 'to', 64, 1],
     ] },
     { bar: 18, syl: [

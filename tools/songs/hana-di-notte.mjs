@@ -2,7 +2,7 @@
 // world sleeps, and at dawn the report is ready. Sung legato: a double
 // consonant goes to the next syllable (no-tte, tu-tto), as Italian is sung.
 // E minor, at night, opening onto G major at dawn; played by the band.
-// Same 16-bar form (see tools/synth.mjs).
+// Its form is that of the Serenata, 16 bars.
 export default {
   bpm: 84,
   seed: 20261114,
@@ -22,6 +22,7 @@ export default {
     Am: [45, [0, 3, 7]],
     B7: [47, [0, 4, 7, 10]],
   },
+  form: [['intro', 2], ['verse', 8], ['drop', 4], ['outro', 2]],
   // One entry per bar: [chord, beats] pairs.
   bars: [
     [['Em', 4]], [['C', 2], ['D', 2]],
@@ -53,7 +54,7 @@ export default {
       ['tut', 'tu', 71, 0.5], ['to in ', 'toin', 71, 0.5], ['me', 'me', 72, 0.5], ['mo', 'mo', 71, 0.5], ['ri', 'ri', 64, 0.5], ['a…', 'a', 67, 1.5],
     ] },
     { bar: 12, syl: [
-      ['e ', 'e', 69, 0.5], ['al', 'al', 72, 0.5], ["l'alba ", 'ba', 71, 1], ['il ', 'il', 66, 0.5], ['re', 're', 71, 0.5], ['port ', 'por', 69, 0.5], ['per ', 'per', 71, 0.5],
+      ['e ', 'e', 69, 0.5], ['al', 'al', 72, 0.5], ["l'al", 'lal', 71, 0.5], ['ba ', 'ba', 71, 0.5], ['il ', 'il', 66, 0.5], ['re', 're', 71, 0.5], ['port ', 'por', 69, 0.5], ['per ', 'per', 71, 0.5],
       ['te', 'te', [67, 64], [1.5, 2.5]],
     ] },
   ],

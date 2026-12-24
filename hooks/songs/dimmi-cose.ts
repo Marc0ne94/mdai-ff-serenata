@@ -1,19 +1,18 @@
 // Written by tools/render.mjs from tools/songs/dimmi-cose.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 254cd7bbbc9e067285e3d229d25e726574cf490df3f624d5df2fb2e13765a72d
+// built 0abf56338a89de2da8ede73f2dd4ba5089bbb93a05a164312d3d0af2cfa48f93
 // source audio/dimmi-cose.m4a 01e2913bcd0b3960fbe2d7a935e3052dd5f026ed8f90f1026112dbd69924d39a 7a92049fd6cdbaac707fc5145393a6004673893ad33aade37c1d14836a4b3565
-import type { Sounds, Timing } from '../song'
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 124,
   beat: 0.48387,
+  pulse: 0.48387,
   bar: 1.93548,
   duration: 88.661,
   outroAt: 77.419,
-  bloomAt: 19.355,
-  finaleAt: 23.226,
   bassAt: 7.742,
   drumsAt: 0,
+  drumsEnd: 83.226,
   sections: [
     { part: 'intro', start: 0, end: 7.742 },
     { part: 'verse', start: 7.742, end: 23.226 },

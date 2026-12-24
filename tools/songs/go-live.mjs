@@ -1,7 +1,7 @@
 // Go-live: a transport travels from development to quality to production, the
 // client calls, and it goes live. In G major, driving; the first song whose
 // words need the advanced voice (go, live, va, DEV, produzione).
-// Same 16-bar form (see tools/synth.mjs).
+// Its form is that of the Serenata, 16 bars.
 export default {
   bpm: 84,
   seed: 20261111,
@@ -18,6 +18,7 @@ export default {
     Cmaj7: [48, [0, 4, 7, 11]],
     Am7: [45, [0, 3, 7, 10]],
   },
+  form: [['intro', 2], ['verse', 8], ['drop', 4], ['outro', 2]],
   // One entry per bar: [chord, beats] pairs.
   bars: [
     [['Em', 4]], [['C', 2], ['D', 2]],

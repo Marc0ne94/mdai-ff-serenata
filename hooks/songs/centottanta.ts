@@ -1,20 +1,18 @@
 // Written by tools/render.mjs from tools/songs/centottanta.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 5c671c3f12b2df91670faa44d705ee01284675c72d9966bd7c72749cb08d92d0
+// built 11dd20df273d75989d4d09af44a66d579a26d75e13215136f8f07383b3425fb8
 // source audio/centottanta.m4a 3d80850c36c9c12ce5049bb6c4fe0c3dd83ec18523e37ac8917f0a0543653b63 8d41bf8afbb0ab44bfe90c1bb8cdd7cb09163207c24b2ba8865565f8dab1f2dd
-import type { Sounds, Timing } from '../song'
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 90,
   beat: 0.66667,
   pulse: 0.33333,
   bar: 2.66667,
   duration: 88.833,
   outroAt: 80,
-  bloomAt: 21.333,
-  finaleAt: 26.667,
   bassAt: 5.333,
   drumsAt: 0,
+  drumsEnd: 80,
   sections: [
     { part: 'intro', start: 0, end: 5.333 },
     { part: 'verse', start: 5.333, end: 24 },

@@ -28,5 +28,6 @@ export const PROFILES = {
 }
 
 // `classico`, the first voice, which sings the letters it knows and skips
-// b, g, v and z; `avanzato`, the same voice that also sings those.
+// b, g, v and z; `avanzato`, the same voice that also sings those. A new voice is
+// one more of them, and leaves these as they are (see synth/voice.mjs).
 export const STYLES = ['classico', 'avanzato']

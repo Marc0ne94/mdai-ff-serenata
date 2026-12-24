@@ -1,5 +1,5 @@
 // Tutto pronto: Claude has finished the work and sings it, in C major, brighter
-// and quicker than the Serenata. Same 16-bar form (see tools/synth.mjs).
+// and quicker than the Serenata, in the same form, 16 bars.
 export default {
   bpm: 92,
   seed: 20261108,
@@ -17,6 +17,7 @@ export default {
     Am: [45, [0, 3, 7]],
     Em7: [40, [0, 3, 7, 10]],
   },
+  form: [['intro', 2], ['verse', 8], ['drop', 4], ['outro', 2]],
   // One entry per bar: [chord, beats] pairs.
   bars: [
     [['C', 4]], [['F', 2], ['G', 2]],

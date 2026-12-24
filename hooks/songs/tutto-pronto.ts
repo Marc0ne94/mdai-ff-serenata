@@ -1,17 +1,24 @@
 // Written by tools/render.mjs from tools/songs/tutto-pronto.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built e3b01a16f4f46b54b5c7db3e37f1dc7bec12c0019dac382dd0b0512643c8f6ae
+// built 8ae95539c75c25ef47c272f30c68d384da62550f0335ad96cecad1e15bc310b0
 // source audio/tutto-pronto.m4a 21f9e608349ffd1a637e815fd8203342d5a57c819d62497117ec70581305ada6 65a545c608a260c0fad028ee7f25ce47efa6093952a909d878ef3e76883ffa70
-import type { Sounds, Timing } from '../song'
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 92,
   beat: 0.65217,
+  pulse: 0.65217,
   bar: 2.6087,
   duration: 45.239,
   outroAt: 36.522,
-  bloomAt: 20.87,
-  finaleAt: 26.087,
+  bassAt: 5.217,
+  drumsAt: 15.652,
+  drumsEnd: 36.522,
+  sections: [
+    { part: 'intro', start: 0, end: 5.217 },
+    { part: 'verse', start: 5.217, end: 26.087 },
+    { part: 'drop', start: 26.087, end: 36.522 },
+    { part: 'outro', start: 36.522, end: 41.739 },
+  ],
   lines: [
     { start: 5.217, end: 9.783, syls: [
       { text: "Tut", start: 5.217, end: 5.543, open: 0.5 },

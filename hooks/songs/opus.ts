@@ -1,20 +1,18 @@
 // Written by tools/render.mjs from tools/songs/opus.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 329f07aa853d0b4066309a7d43d216d3b6f7b96838ee90c6d818a53732d1d0a0
+// built 43faa950483b1154ddc7952d46bc9e00a86da2f0e6c01b25d4191aaf57eb65db
 // source audio/opus.m4a 8939a53db8297f7756a97ae228cb0fa21ed08efd254eab62c34e61df1df2549d 2ef9b57333a4e4ceaba5db50e11ffde7decaa93966573830c19cd21fe097ac41
-import type { Sounds, Timing } from '../song'
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 84,
   beat: 0.71429,
   pulse: 0.35714,
   bar: 2.85714,
   duration: 103.5,
   outroAt: 91.429,
-  bloomAt: 28.571,
-  finaleAt: 34.286,
   bassAt: 5.714,
   drumsAt: 17.143,
+  drumsEnd: 91.429,
   sections: [
     { part: 'intro', start: 0, end: 5.714 },
     { part: 'verse', start: 5.714, end: 28.571 },

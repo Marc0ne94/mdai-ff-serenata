@@ -1,4 +1,4 @@
-// Venerdì: happy hardcore for Friday at a quarter to six. The last call, the
+// Venerdì: happy hardcore for Friday at half past five. The last call, the
 // last ticket, an eye on the clock; three, two, one, and the drop: «Venerdì!»,
 // the computer off, hands up, it is the weekend. A second verse (no mail until
 // Monday, a spritz in hand), a breakdown where tomorrow is for sleeping in and
@@ -82,7 +82,7 @@ export default {
     // The chorus.
     { bar: 10, syl: [
       ['Ve', 've', 74, 0.5], ['ner', 'ner', 74, 0.5], ['dì! ', 'di', 71, 1], ['Ve', 've', 74, 0.5], ['ner', 'ner', 74, 0.5], ['dì! ', 'di', 71, 1],
-      ['Spen', 'spen', 69, 0.5], ['go il ', 'go', 69, 0.5], ['com', 'com', 66, 0.5], ['pu', 'piu', 69, 0.5], ['ter!', 'ter', 74, 1.5], ['', null, null, 0.5],
+      ['Spen', 'spen', 69, 0.5], ['go il ', 'goil', 69, 0.5], ['com', 'com', 66, 0.5], ['pu', 'piu', 69, 0.5], ['ter!', 'ter', 74, 1.5], ['', null, null, 0.5],
     ] },
     { bar: 12, syl: [
       ['Le ', 'le', 71, 0.5], ['ma', 'ma', 74, 0.5], ['ni ', 'ni', 67, 0.5], ['in ', 'in', 67, 0.5], ['al', 'al', 71, 0.5], ['to, ', 'to', 71, 1.5],
@@ -90,7 +90,7 @@ export default {
     ] },
     // The second verse.
     { bar: 14, syl: [
-      ['Nien', 'nien', 67, 0.5], ['te ', 'te', 71, 0.5], ['mail ', 'mail', 74, 1], ['fi', 'fi', 67, 0.5], ['no a ', 'no', 71, 0.5], ['lu', 'lu', 69, 1],
+      ['Nien', 'nien', 67, 0.5], ['te ', 'te', 71, 0.5], ['mail ', 'mail', 74, 1], ['fi', 'fi', 67, 0.5], ['no a ', 'noa', 71, 0.5], ['lu', 'lu', 69, 1],
       ['ne', 'ne', 74, 0.5], ['dì, ', 'di', 66, 1.5], ['', null, null, 2],
     ] },
     { bar: 16, syl: [
@@ -100,7 +100,7 @@ export default {
     // The breakdown: no kick, tomorrow for sleeping in, the countdown again.
     { bar: 18, syl: [
       ['e ', 'e', 64, 0.5], ['do', 'do', 69, 0.5], ['ma', 'ma', 69, 0.5], ['ni ', 'ni', 64, 0.5], ['dor', 'dor', 72, 1], ['mo ', 'mo', 69, 1],
-      ['fi', 'fi', 64, 0.5], ['no a ', 'no', 67, 0.5], ['tar', 'tar', 72, 1], ['di… ', 'di', 67, 1.5], ['', null, null, 0.5],
+      ['fi', 'fi', 64, 0.5], ['no a ', 'noa', 67, 0.5], ['tar', 'tar', 72, 1], ['di… ', 'di', 67, 1.5], ['', null, null, 0.5],
     ] },
     { bar: 20, syl: [
       ['tre, ', 'tre', 67, 1], ['due, ', 'due', 71, 1], ['u', 'u', 71, 0.5], ['no… ', 'no', 74, 1.5],
@@ -109,7 +109,7 @@ export default {
     // The chorus again, turning at its end towards the last key.
     { bar: 22, syl: [
       ['Ve', 've', 74, 0.5], ['ner', 'ner', 74, 0.5], ['dì! ', 'di', 71, 1], ['Ve', 've', 74, 0.5], ['ner', 'ner', 74, 0.5], ['dì! ', 'di', 71, 1],
-      ['Spen', 'spen', 69, 0.5], ['go il ', 'go', 69, 0.5], ['com', 'com', 66, 0.5], ['pu', 'piu', 69, 0.5], ['ter!', 'ter', 74, 1.5], ['', null, null, 0.5],
+      ['Spen', 'spen', 69, 0.5], ['go il ', 'goil', 69, 0.5], ['com', 'com', 66, 0.5], ['pu', 'piu', 69, 0.5], ['ter!', 'ter', 74, 1.5], ['', null, null, 0.5],
     ] },
     { bar: 24, syl: [
       ['Le ', 'le', 71, 0.5], ['ma', 'ma', 74, 0.5], ['ni ', 'ni', 67, 0.5], ['in ', 'in', 67, 0.5], ['al', 'al', 71, 0.5], ['to, ', 'to', 71, 1.5],

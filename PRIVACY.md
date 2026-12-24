@@ -9,7 +9,7 @@ Serenata collects no data.
 - It stores a few settings in Claude Code's own plugin storage on your
   computer: whether the band above the prompt is on, which song is picked, the
   song picked last in each collection, the sound and voice picked for each
-  song, and whether the settings are shown.
+  song, and whether the subtitles and the settings are shown.
 
 Those settings are in one small file of the folder `.claude/plugins/store`, in
 your home folder; its name starts with `serenata`. Uninstalling the plugin may

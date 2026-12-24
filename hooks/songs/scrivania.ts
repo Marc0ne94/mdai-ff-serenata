@@ -1,19 +1,18 @@
 // Written by tools/render.mjs from tools/songs/scrivania.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 38d36ddcef28d70c845d1a02ae62eb3c1f7ee3927ed15156f62713e6777f38b1
+// built a2c468010259d292d0c0f5049d3b87374dd16419a88a74e0e90a8270ceccf05b
 // source audio/scrivania.m4a 67b49f8e1ff6d5ccc6c717668f92185ee0e3b79d31e736ab04a5b3954f0d2ead 01ac00fe2c919a13f961f5d94e71001a9e9f15a8976befee4002aa8a6e5b1277
-import type { Sounds, Timing } from '../song'
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 144,
   beat: 0.41667,
+  pulse: 0.41667,
   bar: 1.66667,
   duration: 80.167,
   outroAt: 73.333,
-  bloomAt: 20,
-  finaleAt: 23.333,
   bassAt: 3.333,
   drumsAt: 6.667,
+  drumsEnd: 73.333,
   sections: [
     { part: 'intro', start: 0, end: 3.333 },
     { part: 'verse', start: 3.333, end: 20 },

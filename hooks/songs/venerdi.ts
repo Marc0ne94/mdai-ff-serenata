@@ -1,20 +1,18 @@
 // Written by tools/render.mjs from tools/songs/venerdi.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 00d59ccc66216ad7f61fb304889929cb257d41db896a874d320c28d504e205ce
-// source audio/venerdi.m4a 3110cb02dbe49bb445f497a41c62f1060e0cc66c1bb58c58ea00769b9fb2328a e2e6a16f741209dfa81b27801290a2f2a3a9a8dc84577a4882ef3645dcbe1f12
-import type { Sounds, Timing } from '../song'
+// built f3465defb6b5166d693f22ab7954b1ce17d6ec822e8c9895004f1f5b00fb69d9
+// source audio/venerdi.m4a 053bef8aadea5003dcebbfb1270ab842798f096da566e83a6f8b2d1caf7e9ca9 3188bdf303f1cd0dad6e4b9be4b1bb940429a7237d5f5df91234898b4ebbc5ca
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 86,
   beat: 0.69767,
   pulse: 0.34884,
   bar: 2.7907,
   duration: 109.547,
   outroAt: 100.465,
-  bloomAt: 22.326,
-  finaleAt: 27.907,
   bassAt: 5.581,
   drumsAt: 0,
+  drumsEnd: 100.465,
   sections: [
     { part: 'intro', start: 0, end: 5.581 },
     { part: 'verse', start: 5.581, end: 22.326 },

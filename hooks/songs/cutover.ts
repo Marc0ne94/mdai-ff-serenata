@@ -1,20 +1,18 @@
 // Written by tools/render.mjs from tools/songs/cutover.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built dcebe4307e96790d644f8efc4730e7ca48be5c1fad455c6cce945888f66a0c53
-// source audio/cutover.m4a 928241d313c3e25011c443d476b7d462132903ffdc1da20c7358a6492bb17082 450d6690ce5abdc8036fd24d68c1592671f1935d36ec87f6b820bba2d71a0db1
-import type { Sounds, Timing } from '../song'
+// built ae58aae1b55bfd28c513b052b372a78315e58fd2bb31fec1dbf18e8047f32c87
+// source audio/cutover.m4a 16ca2ddf23c79a2620a98bce5dade2ac6d9afdd2c3cac9b4c3e396b12eac260e 171f169f8ff1f4caa667c7ea6b1e3dc0eb8ed46653caeaf786ad875a68a6a0fe
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 95,
   beat: 0.63158,
   pulse: 0.31579,
   bar: 2.52632,
   duration: 79.289,
   outroAt: 70.737,
-  bloomAt: 25.263,
-  finaleAt: 30.316,
   bassAt: 5.053,
   drumsAt: 0,
+  drumsEnd: 70.737,
   sections: [
     { part: 'intro', start: 0, end: 5.053 },
     { part: 'verse', start: 5.053, end: 25.263 },

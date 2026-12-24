@@ -1,20 +1,25 @@
 // Written by tools/render.mjs from tools/songs/in-principio.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 0def329f31a7e2e6b81918016a4e97e155b4c21f803e4b9929e8f17d513cd52d
+// built 70d932bdfbdbf6d1ec00e31de3d109eeb8973e822d10b760f60f5364c4fa8ad2
 // source audio/in-principio.m4a e75d10b1bbff83935a8e62a6cde05643153930c4823c9f9057ef7a14b0c4d483 55ebdd7132446909fe52d06b2c3f73d6a6b3d3ce63f071ba63b6bacbe3256702
 // source audio/in-principio-avanzato.m4a 0c35af4fc52fb567c47a104db8b28898988d26f21fb6e7aac220e079862b2d0d cd0fb34f7c71de5fd06bf5792f0c088c45c8adbf3225589f8fe76424a82bb0b7
-import type { Sounds, Timing } from '../song'
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 68,
   beat: 0.88235,
+  pulse: 0.88235,
   bar: 3.52941,
   duration: 59.971,
   outroAt: 49.412,
-  bloomAt: 28.235,
-  finaleAt: 35.294,
   bassAt: 21.176,
   drumsAt: 28.235,
+  drumsEnd: 49.412,
+  sections: [
+    { part: 'intro', start: 0, end: 7.059 },
+    { part: 'verse', start: 7.059, end: 35.294 },
+    { part: 'drop', start: 35.294, end: 49.412 },
+    { part: 'outro', start: 49.412, end: 56.471 },
+  ],
   lines: [
     { start: 7.059, end: 13.676, syls: [
       { text: "In ", start: 7.059, end: 7.5, open: 0.5 },

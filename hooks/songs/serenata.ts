@@ -1,17 +1,24 @@
 // Written by tools/render.mjs from tools/songs/serenata.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 14f4a9885e3b6e9cb75928b8f4939bc7ed9ce500f53fc9b0cc7f3a27ddff1323
+// built 8f5f864f147210bd4cd480afa252f11663e6e875774538fab9d0a731573c3482
 // source audio/canzone.m4a 64d3bce47cd8ee16d48dad24325b5864a431526384cd28f00a6aea3a7d44648c dd0beb76f7f08452bd0288c1daf70573604a306c586446e10b0e8f8925c3206e
-import type { Sounds, Timing } from '../song'
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 76,
   beat: 0.78947,
+  pulse: 0.78947,
   bar: 3.15789,
   duration: 54.026,
   outroAt: 44.211,
-  bloomAt: 25.263,
-  finaleAt: 31.579,
+  bassAt: 6.316,
+  drumsAt: 18.947,
+  drumsEnd: 44.211,
+  sections: [
+    { part: 'intro', start: 0, end: 6.316 },
+    { part: 'verse', start: 6.316, end: 31.579 },
+    { part: 'drop', start: 31.579, end: 44.211 },
+    { part: 'outro', start: 44.211, end: 50.526 },
+  ],
   lines: [
     { start: 6.316, end: 12.632, syls: [
       { text: "So", start: 6.316, end: 6.711, open: 0.75 },

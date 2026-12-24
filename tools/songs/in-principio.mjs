@@ -5,7 +5,7 @@
 // A minor, its flower in hand said softly; the chorus sings to someone, «da
 // sempre» (since always), and the last line answers it, «per sempre» (for
 // ever), on A major, where the Serenata could not end. Played by the band.
-// Same 16-bar form (see tools/synth.mjs).
+// Its form is that of the Serenata, 16 bars.
 export default {
   bpm: 68,
   seed: 20261110,
@@ -30,6 +30,7 @@ export default {
     E7: [40, [0, 4, 7, 10]],
     A: [45, [0, 4, 7]],
   },
+  form: [['intro', 2], ['verse', 8], ['drop', 4], ['outro', 2]],
   // One entry per bar: [chord, beats] pairs.
   bars: [
     [['Am7', 4]], [['Fmaj7', 2], ['G', 2]],

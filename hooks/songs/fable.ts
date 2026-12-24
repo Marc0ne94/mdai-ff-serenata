@@ -1,20 +1,18 @@
 // Written by tools/render.mjs from tools/songs/fable.mjs: render again, do not edit.
 // The timing is in seconds from the start of the audio, the same in every style.
-// built 8ebcc660d97f59c11873f2dbce4d1eaa22a7d5ccfdec15896c8eb5f039165361
-// source audio/fable.m4a 75d7814cc69ea656e31537664e88ce801a675b4c6a17030d7d5f90cf46585c0b 864291ace258757b5bbec921287ec5d17827a74bd62cca8a51653a56bd8e39b0
-import type { Sounds, Timing } from '../song'
+// built 1542c7cf1252a3d28b81efda2825a675c6acef13ec7e7f2e8adba1d4e8fe38ad
+// source audio/fable.m4a 62f7b7445a12ec9ea9793c6f1be753299d0e191e89070eea85668159351aec5b 3c322161b84a7c2e28a646ee8696da14fcef51db207bdc16aaf31463454377d8
+import type { Sounds, Timing } from '../engine/contract'
 
 export const TIMING: Timing = {
-  bpm: 100,
   beat: 0.6,
   pulse: 0.3,
   bar: 2.4,
   duration: 99.5,
   outroAt: 91.2,
-  bloomAt: 24,
-  finaleAt: 28.8,
   bassAt: 4.8,
   drumsAt: 0,
+  drumsEnd: 91.2,
   sections: [
     { part: 'intro', start: 0, end: 4.8 },
     { part: 'verse', start: 4.8, end: 24 },
@@ -148,7 +146,7 @@ export const TIMING: Timing = {
       { text: "ti ", start: 49.5, end: 49.8, open: 0.5 },
       { text: "fe", start: 49.8, end: 50.1, open: 0.75 },
       { text: "li", start: 50.1, end: 50.4, open: 0.5 },
-      { text: "ci e ", start: 50.4, end: 50.7, open: 0.5 },
+      { text: "ci e ", start: 50.4, end: 50.7, open: 0.75 },
       { text: "con", start: 50.7, end: 51, open: 0.75 },
       { text: "ten", start: 51, end: 51.6, open: 0.75 },
       { text: "ti… ", start: 51.6, end: 52.5, open: 0.5 },

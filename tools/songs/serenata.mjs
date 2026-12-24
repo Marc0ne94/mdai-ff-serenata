@@ -17,6 +17,7 @@ export default {
     Dm7: [38, [0, 3, 7, 10]],
     E7: [40, [0, 4, 7, 10]],
   },
+  form: [['intro', 2], ['verse', 8], ['drop', 4], ['outro', 2]],
   // One entry per bar: [chord, beats] pairs.
   bars: [
     [['Am', 4]], [['Fmaj7', 2], ['G', 2]],
