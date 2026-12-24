@@ -1,14 +1,14 @@
 import { expect, test } from 'claude-code/testing'
 
-import type { Song } from '../hooks/engine/contract'
+import type { PlaceId, Song } from '../hooks/engine/contract'
 import { partsOf } from '../hooks/kit/time'
 import { onShelf, SHELF } from '../hooks/kit/where'
-import { COLLECTIONS, placeIdOf, PLACES } from '../hooks/places'
+import { placeOf, PLACES } from '../hooks/places'
 import { SHOWS } from '../hooks/shows'
-import { assetOf, hasSettings, songOf, SONGS, SOUND_PROFILES, soundOf, soundsOf, VOICE_STYLES, voiceOf, voicesOf } from '../hooks/song'
+import { assetOf, COLLECTIONS, hasSettings, songOf, SONGS, songsIn, SOUND_PROFILES, soundOf, soundsOf, VOICE_STYLES, voiceOf, voicesOf } from '../hooks/song'
 import { PROFILES, STYLES } from '../tools/profiles.mjs'
 
-// The songs: their form, their recordings, their numbers and their albums.
+// The songs: their form, their recordings, their numbers, their albums and their places.
 
 // Two times that are the same, but for how the timing files round them.
 const near = (a: number, b: number) => Math.abs(a - b) < 0.005
@@ -66,10 +66,29 @@ test('every song has the form the stage follows: whole bars from an intro to an 
   }
 })
 
-test('each album plays in a place of its own, and names its sources when its words follow a text', () => {
-  const places = { band: 'club', hana: 'datacenter', odissea: 'antico', mdo: 'serata', carica: 'rave', roma: 'roma', opera: 'teatro' } as const
-  for (const song of SONGS) expect(placeIdOf(song)).toBe(places[song.collection])
-  for (const song of SONGS.filter(({ collection }) => collection === 'odissea' || collection === 'roma')) expect(song.source?.length).toBeGreaterThan(10)
+test('every song is in an album of the menu, where those of the ancient world go by the year of their words', () => {
+  const albums = COLLECTIONS.map(({ id, label }) => ({ label, songs: songsIn(id) }))
+  expect(albums.flatMap(({ songs }) => songs)).toHaveLength(SONGS.length)
+  for (const { label, songs } of albums) {
+    // All its songs have a year, or none has.
+    const years = songs.flatMap(({ year }) => year ?? [])
+    expect([0, songs.length], label).toContain(years.length)
+    expect(years, label).toEqual([...years].sort((one, other) => one - other))
+  }
+  // Homer, Socrates, Aristotle, Epictetus. The others go by their numbers.
+  expect(songsIn('odissea').map(song => song.id)).toEqual(['odissea', 'so-di-non-sapere', 'un-altro-me-stesso', 'dipende-da-me'])
+  expect(songsIn('hana').map(song => song.id)).toEqual(['canzone-3', 'hana-di-notte', 'ogni-notte'])
+  // Who has a year follows a text, and says which.
+  for (const { id, year } of [...songsIn('odissea'), ...songsIn('roma')]) expect(year, id).toBeDefined()
+  for (const { id, year, source = '' } of SONGS) expect(source.length > 10, id).toBe(year !== undefined)
+})
+
+test('a song is played in the place its card says, whatever its album', () => {
+  const [goLive, hana] = [songOf('canzone-3'), songOf('hana-di-notte')]
+  expect(goLive.collection).toBe(hana.collection)
+  expect(placeOf(goLive)).toBe(PLACES.club)
+  expect(placeOf(hana)).toBe(PLACES.datacenter)
+  for (const place of Object.keys(PLACES) as PlaceId[]) expect(placeOf({ ...goLive, place })).toBe(PLACES[place])
 })
 
 test('Carica is played in double time, and so is the opera that turns into hardcore: no other song', () => {
@@ -112,11 +131,11 @@ test('what comes to a hand has the size a hand holds, and a colour for each of i
   }
 })
 
-test('the shelf of each album has room for all that its shows leave there', () => {
-  for (const { id } of COLLECTIONS) {
-    const left = SHOWS.filter(({ song, script }) => song.collection === id && script.farewell.kind === 'shelf')
+test('the shelf of each place has room for all that the shows played there leave on it', () => {
+  for (const place of Object.keys(PLACES)) {
+    const left = SHOWS.filter(({ song, script }) => song.place === place && script.farewell.kind === 'shelf')
     // `onShelf` is the middle of a thing's place: the last one ends half a place further.
-    expect(onShelf(left.length - 0.5), id).toBeLessThanOrEqual(SHELF.x + SHELF.wide)
+    expect(onShelf(left.length - 0.5), place).toBeLessThanOrEqual(SHELF.x + SHELF.wide)
   }
 })
 

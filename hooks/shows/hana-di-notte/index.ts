@@ -7,7 +7,7 @@ import { TERMINAL } from './terminal'
 // there is a wall behind the singer; then its racks roll apart, and it was not a
 // wall: the sun comes up over the city, and the report is done.
 export const HANA_DI_NOTTE = defineShow({
-  song: { id: 'hana-di-notte', title: 'HANA di notte', collection: 'hana', audio: AUDIO, ...TIMING },
+  song: { id: 'hana-di-notte', title: 'HANA di notte', place: 'datacenter', collection: 'hana', audio: AUDIO, ...TIMING },
   mood: 'quiet',
   isAllThere: true,
   sign: ['HANA DI NOTTE'],

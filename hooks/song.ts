@@ -1,5 +1,4 @@
-import type { CollectionId, Song, SoundId, VoiceId } from './engine/contract'
-import { COLLECTIONS } from './places'
+import type { Album, CollectionId, Song, SoundId, VoiceId } from './engine/contract'
 import { SHOWS } from './shows'
 
 // The songs the band can play. The radio reads this file too: what it imports
@@ -21,7 +20,20 @@ export const SOUND_PROFILES: readonly { id: SoundId; label: string }[] = [
   { id: 'opera', label: 'Opera' },
 ]
 
-export { COLLECTIONS } from './places'
+// The collections (albums), in the order of the menu and of the radio: La band, the band's
+// own songs; SAP, songs of that world; Grecia, after its poets and its philosophers; MDO, the
+// Serenata's own love story and two songs in the manner of heavy metal; Carica, songs that
+// give a charge; Roma, the Latin poets; and Opera prima, as the Italians call a debut. An id
+// is saved by whoever has the plugin, so it stays when the label changes, as two did.
+export const COLLECTIONS: readonly Album[] = [
+  { id: 'band', label: 'La band' },
+  { id: 'hana', label: 'SAP' },
+  { id: 'odissea', label: 'Grecia' },
+  { id: 'mdo', label: 'MDO' },
+  { id: 'carica', label: 'Carica' },
+  { id: 'roma', label: 'Roma' },
+  { id: 'opera', label: 'Opera prima' },
+]
 
 // The songs, in the order of the numbers of /canta.
 export const SONGS: readonly Song[] = SHOWS.map(show => show.song)
@@ -35,9 +47,10 @@ export function songOf(id: string | null | undefined): Song {
   return SONGS.find(song => song.id === id) ?? SONGS.find(song => song.id === FIRST)!
 }
 
-// The songs of a collection, in the order of SONGS.
+// The songs of a collection, as the menu and the radio list them: by the year of their
+// words where they have one, else in the order of SONGS.
 export function songsIn(collection: CollectionId): Song[] {
-  return SONGS.filter(song => song.collection === collection)
+  return SONGS.filter(song => song.collection === collection).sort((a, b) => (a.year ?? 0) - (b.year ?? 0))
 }
 
 // The collections that hold at least one song.

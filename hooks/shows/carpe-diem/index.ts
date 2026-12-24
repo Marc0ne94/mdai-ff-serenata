@@ -9,7 +9,7 @@ import { TERMINAL } from './terminal'
 // Pliny tells it; that they sang Horace there, and where sun and mountain stand, are ours.
 export const CARPE_DIEM = defineShow({
   song: {
-    id: 'carpe-diem', title: 'Carpe diem', collection: 'roma', audio: AUDIO,
+    id: 'carpe-diem', title: 'Carpe diem', place: 'roma', collection: 'roma', year: -23, audio: AUDIO,
     source:
       'Orazio, Odi I, 11. In latino, i vv. 7-8: «dum loquimur, fugerit invida aetas: carpe diem»; ' +
       "il resto è una parafrasi: non chiedere quale fine (vv. 1-2), i numeri di Babilonia (vv. 2-3), l'ultimo inverno o uno fra tanti (v. 4), " +

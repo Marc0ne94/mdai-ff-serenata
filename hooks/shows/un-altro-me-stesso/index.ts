@@ -9,7 +9,7 @@ import { TERMINAL } from './terminal'
 // The salt is in Aristotle; the cloud, the rain and the table for two are ours.
 export const UN_ALTRO_ME_STESSO = defineShow({
   song: {
-    id: 'un-altro-me-stesso', title: 'Un altro me stesso', collection: 'odissea',
+    id: 'un-altro-me-stesso', title: 'Un altro me stesso', place: 'antico', collection: 'odissea', year: -330,
     audio: AUDIO,
     source:
       'Aristotele, Etica Nicomachea: senza amici nessuno vorrebbe vivere (VIII 1, 1155a); ' +

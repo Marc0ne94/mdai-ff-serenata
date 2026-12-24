@@ -7,7 +7,7 @@ import { TERMINAL } from './terminal'
 // looks it up all song long, and finds an error for every line. Then, in the dark,
 // somebody writes «ciao!» to it, and the light of that word fills the room.
 export const DIMMI_COSE = defineShow({
-  song: { id: 'dimmi-cose', title: "Dimmi cos'è", collection: 'band', audio: AUDIO, ...TIMING },
+  song: { id: 'dimmi-cose', title: "Dimmi cos'è", place: 'club', collection: 'band', audio: AUDIO, ...TIMING },
   mood: 'party',
   sign: ["DIMMI COS'È"],
   dance: 'nods',

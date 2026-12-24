@@ -46,9 +46,10 @@ const imports = Object.fromEntries(files.map(file => [
   [...text[file].matchAll(new RegExp(`^(?:import|export) (type )?${NAMES} from '(\\.[^']*)'`, 'gm'))].map(([, type, to]) => ({ to: resolve(file, to) ?? to, isType: Boolean(type) })),
 ]))
 
-// The albums, each with its place; and the place of a show, by its song's album.
-const albums = Object.fromEntries([...(text['places/index.ts'] ?? '').matchAll(/ id: '([^']+)', label: .*? place: '([^']+)'/g)].map(([, album, place]) => [album, place]))
-const placeOf = show => albums[/collection: '([^']+)'/.exec(text[`shows/${show}/index.ts`] ?? '')?.[1]]
+// The albums; the places, a folder each; and the place of a show, that its card says.
+const albums = [...(/ COLLECTIONS.*\[\n([\s\S]*?)\n\]/.exec(text['song.ts'] ?? '')?.[1] ?? '').matchAll(/ id: '([^']+)'/g)].map(([, album]) => album)
+const places = new Set(files.flatMap(file => file.match(/^places\/([^/]+)\//)?.[1] ?? []))
+const placeOf = show => /\bplace: '([^']+)'/.exec(text[`shows/${show}/index.ts`] ?? '')?.[1]
 
 for (const file of files) {
   if (layerOf(file) < 0) say('un posto per ogni file', file)
@@ -114,11 +115,10 @@ for (const show of shows) {
 // What is shared knows no song, album or place by name, but for the contract, that lists
 // albums and places. Only text between quotes counts: some of those names are common words
 // in a comment.
-const places = new Set(Object.values(albums))
 const ids = new Set([
   ...shows,
   ...Object.values(text).flatMap(code => [...code.matchAll(/\bid: '([^']+)', title:/g)].map(([, id]) => id)),
-  ...Object.keys(albums),
+  ...albums,
   ...places,
 ])
 for (const file of files) {

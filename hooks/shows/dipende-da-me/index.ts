@@ -9,7 +9,7 @@ import { TERMINAL } from './terminal'
 // who never moves: the refrain comes back three times, and he is as he was.
 export const DIPENDE_DA_ME = defineShow({
   song: {
-    id: 'dipende-da-me', title: 'Dipende da me', collection: 'odissea',
+    id: 'dipende-da-me', title: 'Dipende da me', place: 'antico', collection: 'odissea', year: 108,
     audio: AUDIO,
     source:
       'Epitteto, Manuale (Enchiridion). In greco, 1, 1 e, alla fine, 8; in italiano, nei primi versi e nel ritornello, 1, 1: ' +

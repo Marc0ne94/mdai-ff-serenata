@@ -9,7 +9,7 @@ import { TERMINAL } from './terminal'
 // it, the house. One light looks for whoever made all this; it goes from one to the
 // next, leaves the singer too, and on the playbill the author's name becomes yours.
 export const OPUS = defineShow({
-  song: { id: 'opus', title: 'Opus 5.6', collection: 'opera', audio: AUDIO, ...TIMING },
+  song: { id: 'opus', title: 'Opus 5.6', place: 'teatro', collection: 'opera', audio: AUDIO, ...TIMING },
   mood: 'party',
   isAllThere: true,
   sign: ['OPUS 5.6'],

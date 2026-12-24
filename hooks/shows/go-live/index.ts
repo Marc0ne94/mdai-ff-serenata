@@ -9,7 +9,7 @@ import { TERMINAL } from './terminal'
 // along is an invitation: a coffee, tomorrow, with you.
 export const GO_LIVE = defineShow({
   // The id is not the folder's name: whoever has the plugin has this one saved already.
-  song: { id: 'canzone-3', title: 'Go-live', collection: 'band', audio: AUDIO, ...TIMING },
+  song: { id: 'canzone-3', title: 'Go-live', place: 'club', collection: 'hana', audio: AUDIO, ...TIMING },
   mood: 'quiet',
   isAllThere: true,
   sign: ['GO-LIVE'],

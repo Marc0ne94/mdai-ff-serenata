@@ -47,10 +47,10 @@ export const SHOWS: readonly Show[] = [
 // played on the first one's stage.
 export const showOf = (song: Song): Show => ({ ...(SHOWS.find(show => show.song.id === song.id) ?? SHOWS[0]!), song })
 
-// The earlier shows of the song's album that left what they held on its shelf,
+// The earlier shows played in the song's place that left what they held on its shelf,
 // first to last.
 export function before(song: Song): Show[] {
-  const album = SHOWS.filter(show => show.song.collection === song.collection)
-  const earlier = album.slice(0, Math.max(0, album.findIndex(show => show.song.id === song.id)))
+  const there = SHOWS.filter(show => show.song.place === song.place)
+  const earlier = there.slice(0, Math.max(0, there.findIndex(show => show.song.id === song.id)))
   return earlier.filter(show => show.script.farewell.kind === 'shelf')
 }

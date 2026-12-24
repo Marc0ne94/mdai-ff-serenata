@@ -7,9 +7,8 @@ import { downward } from '../../kit/svg'
 import { aside, FLOOR, WIDTH } from '../../kit/where'
 import { ROOM } from './terminal'
 
-// The band's own club, for the album La band: a small violet room, a string of
-// lights along the top of the wall, purple and pink light. Everything in it is
-// still, and steps back for the song.
+// The band's own club: a small violet room, a string of lights along the top of the
+// wall, purple and pink light. Everything in it is still, and steps back for the song.
 
 const DEFS = `<defs>
 ${downward('clubWall', [[0, '#120b22'], [1, '#241539']])}

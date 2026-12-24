@@ -15,7 +15,7 @@ test('in a terminal the band has the same menus and settings, called by their na
   expect(await ui.find({ type: 'Text', text: /Claude canta/ })).toBeDefined()
   expect(await ui.find({ key: 'sing' })).toBeDefined()
   expect([await labelOf('collection'), await labelOf('song')]).toEqual(['Raccolta', 'Canzone'])
-  await ui.select({ key: 'collection', value: 'band' })
+  await ui.select({ key: 'collection', value: 'hana' })
   await ui.select({ key: 'song', value: 'canzone-3' })
   await ui.press({ key: 'settings' })
   expect(await labelOf('voice')).toBe('Voce')
@@ -143,8 +143,8 @@ test('the settings are there only for a song with a choice, hidden until asked f
   // Fable 5.2, the first song of a new install, has nothing to set: no settings at all.
   expect(await ui.find({ key: 'settings' })).toBeUndefined()
 
-  // Go-live, in the band, is sung in two styles.
-  await ui.select({ key: 'collection', value: 'band' })
+  // Go-live, in SAP, is sung in two styles.
+  await ui.select({ key: 'collection', value: 'hana' })
   await ui.select({ key: 'song', value: 'canzone-3' })
   expect(await ui.find({ key: 'voice' })).toBeUndefined()
   expect((await ui.find({ key: 'settings' }))?.props.label).toBe('⚙ Impostazioni')
@@ -155,7 +155,7 @@ test('the settings are there only for a song with a choice, hidden until asked f
   expect((await voice())?.label).toBe('🎤')
   expect(((await voice())?.options as { value: string }[]).map(o => o.value)).toEqual(['classico', 'avanzato'])
   expect((await voice())?.value).toBe('classico')
-  // The band's songs are played in one profile only: no sound menu for them.
+  // It is played in one profile only: no sound menu for it.
   expect(await ui.find({ key: 'sound' })).toBeUndefined()
 
   // Avanzato for Go-live, while it plays: it starts again in that style.
@@ -166,14 +166,14 @@ test('the settings are there only for a song with a choice, hidden until asked f
   expect(played).toEqual(['audio/go-live.m4a', 'audio/go-live-avanzato.m4a'])
   expect(await songOnStage(ui)).toBe('canzone-3')
 
-  // The Serenata plays as it is, with no menus.
-  await ui.select({ key: 'song', value: 'serenata' })
+  // The Serenata, in the band, plays as it is, with no menus.
+  await ui.select({ key: 'collection', value: 'band' })
   await clock.advance(200)
   expect(await ui.find({ key: 'voice' })).toBeUndefined()
   expect(played.at(-1)).toBe('audio/canzone.m4a')
 
   // Back to Go-live: Avanzato again, and remembered for the next sessions.
-  await ui.select({ key: 'song', value: 'canzone-3' })
+  await ui.select({ key: 'collection', value: 'hana' })
   await clock.advance(200)
   expect((await voice())?.value).toBe('avanzato')
   expect(played.at(-1)).toBe('audio/go-live-avanzato.m4a')
@@ -208,9 +208,9 @@ test('picking a collection plays its song picked last, or its first', async ($, 
   const ui = await $.ui.mount(ON_DESKTOP)
   const options = async () => ((await ui.find({ key: 'song' }))?.props.options as { value: string }[]).map(o => o.value)
 
-  // Go-live in the band, then to Odissea: its first song, and only its songs in the menu.
-  await ui.select({ key: 'collection', value: 'band' })
-  await ui.select({ key: 'song', value: 'canzone-3' })
+  // HANA di notte in SAP, then to Grecia: its first song, and only its songs in the menu.
+  await ui.select({ key: 'collection', value: 'hana' })
+  await ui.select({ key: 'song', value: 'hana-di-notte' })
   await ui.press({ key: 'sing' })
   await clock.advance(1300)
   await ui.select({ key: 'collection', value: 'odissea' })
@@ -219,20 +219,20 @@ test('picking a collection plays its song picked last, or its first', async ($, 
   expect((await ui.find({ key: 'collection' }))?.props.value).toBe('odissea')
   expect(await options()).toEqual(songsIn('odissea').map(s => s.id))
 
-  // Back to the band: Go-live again, the song picked last there.
-  await ui.select({ key: 'collection', value: 'band' })
+  // Back to SAP: HANA di notte again, the song picked last there, and not its first.
+  await ui.select({ key: 'collection', value: 'hana' })
   await clock.advance(200)
-  expect(await songOnStage(ui)).toBe('canzone-3')
-  expect(memory.lastSongs).toEqual({ band: 'canzone-3', odissea: 'odissea' })
-  expect(played).toEqual(['audio/go-live.m4a', 'audio/odissea.m4a', 'audio/go-live.m4a'])
+  expect(await songOnStage(ui)).toBe('hana-di-notte')
+  expect(memory.lastSongs).toEqual({ hana: 'hana-di-notte', odissea: 'odissea' })
+  expect(played).toEqual(['audio/hana-di-notte.m4a', 'audio/odissea.m4a', 'audio/hana-di-notte.m4a'])
 
   // A collection that is not one changes nothing.
   await ui.select({ key: 'collection', value: 'nessuna' })
-  expect((await ui.find({ key: 'song' }))?.props.value).toBe('canzone-3')
+  expect((await ui.find({ key: 'song' }))?.props.value).toBe('hana-di-notte')
   await ui.unmount()
 })
 
-test('Odissea is played with a plectrum or with the fingertips, each song keeping its own', async ($, on) => {
+test('Grecia is played with a plectrum or with the fingertips, each song keeping its own', async ($, on) => {
   const clock = mock.clock(on, { now: 1000 })
   const memory = storeIn(on, { showSettings: true })
   const played = clipsOf(on)
@@ -264,7 +264,7 @@ test('Odissea is played with a plectrum or with the fingertips, each song keepin
 
 test('a session starts with the sound of each song and the last song of each collection from last time', async ($, on) => {
   mock.clock(on)
-  storeIn(on, { songId: 'serenata', sounds: { odissea: 'dita' }, lastSongs: { odissea: 'dipende-da-me' }, showSettings: true })
+  storeIn(on, { songId: 'serenata', sounds: { odissea: 'dita' }, lastSongs: { odissea: 'dipende-da-me', band: 'canzone-3' }, showSettings: true })
   await started($, on)
 
   const ui = await $.ui.mount(ON_DESKTOP)
@@ -272,6 +272,9 @@ test('a session starts with the sound of each song and the last song of each col
   expect((await ui.find({ key: 'song' }))?.props.value).toBe('dipende-da-me')
   await ui.select({ key: 'song', value: 'odissea' })
   expect((await ui.find({ key: 'sound' }))?.props.value).toBe('dita')
+  // Go-live was the band's when it was picked, and is another album's now: the band starts from its first.
+  await ui.select({ key: 'collection', value: 'band' })
+  expect((await ui.find({ key: 'song' }))?.props.value).toBe('serenata')
   await ui.unmount()
 })
 

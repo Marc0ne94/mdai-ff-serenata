@@ -22,7 +22,7 @@ const CASE = '#20232c'
 const EDGE = '#454b5a'
 const PALE = '#dfe4f0'
 const PLANK = '#a9683f'
-// The room is the album's, in a blue night of its own that lies over the wall and the
+// The room is the place's, in a blue night of its own that lies over the wall and the
 // floor: its colour, and how strong it is.
 export const [NIGHT, DARKER] = ['#12284a', 0.55] as const
 

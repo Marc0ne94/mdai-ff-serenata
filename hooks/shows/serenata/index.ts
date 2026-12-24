@@ -7,7 +7,7 @@ import { TERMINAL } from './terminal'
 // makes a branch grow: from the rose beside the singer, as far as his voice takes
 // it, to the window of a neighbour it had woken up. Nobody says a word.
 export const SERENATA = defineShow({
-  song: { id: 'serenata', title: 'Serenata', collection: 'band', audio: AUDIO, ...TIMING },
+  song: { id: 'serenata', title: 'Serenata', place: 'club', collection: 'band', audio: AUDIO, ...TIMING },
   mood: 'quiet',
   sign: ['CLAUDE CANTA', 'PER TE ♥'],
   script: {

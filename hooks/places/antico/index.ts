@@ -8,9 +8,9 @@ import { across, box, cut, downward, glow, n1 } from '../../kit/svg'
 import { aside, FLOOR, HEIGHT, WIDTH } from '../../kit/where'
 import { ROOM } from './terminal'
 
-// A Greek temple at night, for the album Odissea: a meander along the frieze,
-// Doric columns, two niches with their statues, golden light. One age only:
-// what is written is painted or carved, and nothing moves but the two flames.
+// A Greek temple at night: a meander along the frieze, Doric columns, two niches with
+// their statues, golden light. One age only: what is written is painted or carved,
+// and nothing moves but the two flames.
 
 // Where the columns, the torches and the niches are along the wall, clear of the window.
 const COLUMNS = [150, 470, 620, 930]

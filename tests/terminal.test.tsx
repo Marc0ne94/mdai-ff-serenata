@@ -279,11 +279,12 @@ test('only the opera has a curtain: the title on it until the first word, up whe
       const start = song.lines[0]!.start
       // The name is at the edge of the stage, but where the curtain hides it.
       const isDown = (second: number) => !taken(song, second, size).includes('M2V-MDO')
-      const hasCurtain = song.collection === 'opera'
+      const { opens } = askedOf(showOf(song))
+      const hasCurtain = song.place === 'teatro' && opens !== undefined
       expect([0.1, start].map(isDown), song.id).toEqual([hasCurtain, hasCurtain])
       if (!hasCurtain) continue
       // In four pulls, a beat each.
-      const up = cueAt(song, { word: 'alza' }) + 4 * song.beat
+      const up = opens + 4 * song.beat
       expect(isDown(up - song.beat / 2)).toBe(true)
       for (let second = up + 0.1; second < song.duration; second += 1.3) expect(isDown(second)).toBe(false)
       expect(cellsIn(song, 0, size, GOLD)).toBeGreaterThan(40)

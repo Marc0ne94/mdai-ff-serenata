@@ -57,8 +57,8 @@ export const SPOTLIGHT = beamOn(SINGER, 14, 78)
 // What is in the corner before the drums, an amplifier or an amphora, begins here, and is
 // so wide.
 export const CORNER = { x: 760, wide: 46 } as const
-// The board where the things of an album's shows are left, before the drums as well, its
-// top left corner; and where the last one stands on it, the one before, and so on.
+// The board where the shows leave the things they held, before the drums as well, its top
+// left corner; and where the last one stands on it, the one before, and so on.
 export const SHELF = { x: 616, y: 176, wide: 104 } as const
 export const onShelf = (nth: number) => SHELF.x + 15 + 25 * nth
 

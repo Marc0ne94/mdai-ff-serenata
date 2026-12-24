@@ -3,13 +3,13 @@ import { AUDIO, TIMING } from '../../songs/odissea'
 import { LYRE, STAGE } from './stage'
 import { TERMINAL } from './terminal'
 
-// The first song of Odissea, on the way home of the poem. He comes back, and she
+// The first song of Grecia, on the way home of the poem. He comes back, and she
 // was there: a loom beside the singer says from the start that somebody waits; one
 // ship goes across the whole stage, slowly, nobody steering it in the end; and the
 // fog that came with the sea, over its far end, lifts on the name of the island.
 export const ODISSEA = defineShow({
   song: {
-    id: 'odissea', title: 'Odissea', collection: 'odissea',
+    id: 'odissea', title: 'Odissea', place: 'antico', collection: 'odissea', year: -750,
     audio: AUDIO,
     source:
       'Omero, Odissea. In greco, I, 1 e IX, 34; il resto è una parafrasi: il ritorno (I, 5), il mare color del vino (I, 183), il vento (V, 268), ' +

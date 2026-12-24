@@ -8,13 +8,13 @@ import { box, cut, downward, glow, put } from '../../kit/svg'
 import { aside, CENTER, FLOOR, HEIGHT, WIDTH } from '../../kit/where'
 import { ROOM } from './terminal'
 
-// A warehouse at night, for the album Carica: a truss of lamps along the top, a
-// strip of light low on the wall, neon lines along the floor, and at both edges a
-// few Claudes seen from behind, a glow stick each. What fills the refrains is the
-// song's to bring. All that moves here goes on the beat and starts on a bar, so
-// that when a song asks for everything to stop it all stops at once. Nothing
-// flashes: at a rave's 180 beats a minute a flash on every beat would be three a
-// second, the limit for people sensitive to flashing light.
+// A warehouse at night: a truss of lamps along the top, a strip of light low on the
+// wall, neon lines along the floor, and at both edges a few Claudes seen from behind,
+// a glow stick each. What fills the refrains is the song's to bring. All that moves
+// here goes on the beat and starts on a bar, so that when a song asks for everything
+// to stop it all stops at once. Nothing flashes: at a rave's 180 beats a minute a
+// flash on every beat would be three a second, the limit for people sensitive to
+// flashing light.
 
 const YELLOW = '#ffe14d'
 const COLORS = [GREEN, MAGENTA, CYAN]

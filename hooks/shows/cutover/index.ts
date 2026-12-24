@@ -8,7 +8,7 @@ import { TERMINAL } from './terminal'
 // it stops dead, and everybody with it, until the lever falls; then it runs, until
 // there is none left, and it is morning.
 export const CUTOVER = defineShow({
-  song: { id: 'cutover', title: 'Cutover', collection: 'carica', audio: AUDIO, ...TIMING },
+  song: { id: 'cutover', title: 'Cutover', place: 'rave', collection: 'carica', audio: AUDIO, ...TIMING },
   mood: 'party',
   isAllThere: true,
   sign: ['CUTOVER'],

@@ -10,7 +10,7 @@ import type { View } from './view'
 import { inSteps } from './view'
 
 // How a show takes its leave in a terminal, at the same seconds as on the
-// desktop: the thing the singer holds put on the album's shelf, or a sentence on
+// desktop: the thing the singer holds put on the place's shelf, or a sentence on
 // the wall. Somebody who answers him is the show's own to paint.
 
 // How far the singer is from his place: two steps to the shelf, and back.

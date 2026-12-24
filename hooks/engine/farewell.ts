@@ -5,11 +5,11 @@ import { HAND, onShelf, SHELF } from '../kit/where'
 import type { Farewell } from './contract'
 import { tuned } from './tuned'
 
-// How a show takes its leave: the thing put on the album's shelf, or a sentence
+// How a show takes its leave: the thing put on the place's shelf, or a sentence
 // on the wall. The third way, somebody who answers, is the show's own drawing.
 
-// The shelf, in front of the drums' riser: one board, where the things of the
-// album's earlier shows already are, the last one nearest to the singer.
+// The shelf, in front of the drums' riser: one board, where the things of the earlier
+// shows played there already are, the last one nearest to the singer.
 const { x: LEFT, y: TOP, wide: WIDE } = SHELF
 
 // A thing there is as far as the band, so smaller than in the singer's hand.

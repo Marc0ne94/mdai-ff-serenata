@@ -4,8 +4,8 @@ import type { Body, Player } from '../terminal/claudes'
 import type { View } from '../terminal/view'
 
 // The shape of everything the band is made of: a song and its time, the place
-// an album plays in, what a song puts on the stage. It holds types only, and
-// every other folder reads it.
+// it is played in, what it puts on the stage. It holds types only, and every
+// other folder reads it.
 
 // ---------- a song and its time ----------
 
@@ -52,8 +52,8 @@ export type SoundId = 'pop' | 'plettro' | 'dita' | 'rave' | 'happy' | 'romana' |
 export type Voices = Partial<Record<VoiceId, string>>
 export type Sounds = Partial<Record<SoundId, Voices>>
 
-// The collections (albums) the songs are gathered in, and the places they are played in:
-// hooks/places/index.ts says which is which.
+// The collections (albums) the menu gathers the songs in, and the places they are played
+// in: a song says both, and neither follows from the other.
 export type CollectionId = 'band' | 'hana' | 'odissea' | 'mdo' | 'carica' | 'roma' | 'opera'
 export type PlaceId = 'club' | 'datacenter' | 'antico' | 'serata' | 'rave' | 'roma' | 'teatro'
 
@@ -63,14 +63,19 @@ export type Song = Timing & {
   // What the menu shows.
   title: string
   collection: CollectionId
+  // Where it is played, whatever its album.
+  place: PlaceId
+  // The year its words are from, about, before Christ with a minus: every song of the
+  // ancient world has one, and its album lists them by it.
+  year?: number
   // Its sound profiles, and the voice styles of each with its audio file.
   audio: Sounds
   // Where its words come from, when they follow a text: author, work, passage.
   source?: string
 }
 
-// An album, as the menu shows it, and where it is played.
-export type Album = { id: CollectionId; label: string; place: PlaceId }
+// An album, as the menu shows it.
+export type Album = { id: CollectionId; label: string }
 
 // ---------- the script of a show: what happens, and on which word ----------
 
@@ -87,7 +92,7 @@ export type Cue = Word | { after: string; nth?: number; shift?: number } | { par
 export type Scene = { on: Word | { part: Part; nth?: number }; settles: number; until?: Cue }
 
 // How a show takes its leave, once, `wait` seconds after its last word (2 when
-// it does not say): the singer puts what he holds on the album's shelf; or
+// it does not say): the singer puts what he holds on the place's shelf; or
 // somebody who was there all along answers him, and everybody turns to look; or
 // a sentence comes up on the wall, `gloss` what it says and `by` whose it is.
 export type Farewell = { wait?: number } & ({ kind: 'shelf' } | { kind: 'listener'; who: string; gaze: Gaze } | { kind: 'line'; text: readonly string[]; gloss?: string; by?: string })
@@ -251,8 +256,8 @@ export type Players = Record<'bass' | 'drums' | 'keys', (player: Player) => void
 // beyond the place, and when that opens. It knows no words.
 export type RoomCast = { tempo: Tempo; window: string; beyond: string; opens: number | undefined }
 
-// A place: where an album plays, the same for all its songs. The room around the
-// band, its lights, its sign and its shelf, how the Claudes look and what they
+// A place: where a song is played, the same for all that are played there. The room
+// around the band, its lights, its sign and its shelf, how the Claudes look and what they
 // play. Nothing happens in it by itself.
 export type Place = {
   // <defs> of its own, its ids starting with its name; drawn after the stage's.
@@ -267,7 +272,7 @@ export type Place = {
   // What a sentence is written on when the show ends with one, over the singer (TABLET
   // in kit/where.ts).
   tablet?: (text: readonly string[], by?: string) => string
-  // The colours of the album's shelf, its board and its edge.
+  // The colours of its shelf, the board and the edge.
   shelf: { fill: string; edge: string }
   // Whether it is from before microphones and printed music: the singer has neither.
   isAncient?: true

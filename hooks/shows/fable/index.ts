@@ -8,7 +8,7 @@ import { TERMINAL } from './terminal'
 // of the wood, all alone, and asks for help; five point two comes, and he leaps into
 // the book, that opens on him: from then on he is of paper too, and the fable is his.
 export const FABLE = defineShow({
-  song: { id: 'fable', title: 'Fable 5.2', collection: 'carica', audio: AUDIO, ...TIMING },
+  song: { id: 'fable', title: 'Fable 5.2', place: 'rave', collection: 'carica', audio: AUDIO, ...TIMING },
   mood: 'party',
   sign: ['FABLE 5.2', 'FELICI E CONTENTI'],
   dance: 'steps',

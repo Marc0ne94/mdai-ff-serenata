@@ -41,7 +41,7 @@ export type Staging = Performance & {
   room: Room
   isAncient: boolean
   players: Players
-  // What the album's earlier shows left on its shelf, first to last.
+  // What the earlier shows left on the place's shelf, first to last.
   earlier: readonly Picture[]
 }
 

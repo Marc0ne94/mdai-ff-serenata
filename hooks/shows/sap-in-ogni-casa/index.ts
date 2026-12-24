@@ -8,7 +8,7 @@ import { TERMINAL } from './terminal'
 // on she watches whatever is brought in, and then you. She is not the only one in the
 // street.
 export const SAP_IN_OGNI_CASA = defineShow({
-  song: { id: 'sap-in-ogni-casa', title: 'SAP in ogni casa', collection: 'mdo', audio: AUDIO, ...TIMING },
+  song: { id: 'sap-in-ogni-casa', title: 'SAP in ogni casa', place: 'serata', collection: 'mdo', audio: AUDIO, ...TIMING },
   mood: 'party',
   isAllThere: true,
   sign: ['SAP IN OGNI CASA', 'SAP AT HOME'],

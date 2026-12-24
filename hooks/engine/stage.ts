@@ -58,7 +58,7 @@ function drawingsOf(show: Show) {
 
 // ---------- the stage ----------
 
-// `earlier` are the things the album's earlier shows left on its shelf.
+// `earlier` are the things the earlier shows left on the place's shelf.
 export function perform(runId: number, show: Show, place: Place, earlier: readonly Pixels[]) {
   const { song, sign: words, script: { farewell }, stage: { defs = '' } } = show
   const asked = askedOf(show)

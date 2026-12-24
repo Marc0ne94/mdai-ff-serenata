@@ -10,12 +10,12 @@ import { aside, CENTER, HEIGHT, WIDTH } from '../../kit/where'
 import { ROOM } from './terminal'
 import { LAMPS, LINTEL, OPENINGS, SILL } from './where'
 
-// The dining room of a house in Pompeii in 79 AD, for the album Roma: walls in
-// Pompeian red over a black dado, with two Claudes in togas painted on them, garlands
-// of leaves, a stone floor with a black and white mosaic along its edge. Between its
-// pilasters of marble the wall is open, down to a sill, on whatever a song has out
-// there. One age only: what is written is in paint or in charcoal, and nothing moves
-// but the flames of two bronze lamps. The Claudes wear the wreaths of a banquet.
+// The dining room of a house in Pompeii in 79 AD: walls in Pompeian red over a black
+// dado, with two Claudes in togas painted on them, garlands of leaves, a stone floor
+// with a black and white mosaic along its edge. Between its pilasters of marble the
+// wall is open, down to a sill, on whatever a song has out there. One age only: what
+// is written is in paint or in charcoal, and nothing moves but the flames of two
+// bronze lamps. The Claudes wear the wreaths of a banquet.
 
 const OCHRE = '#c9973f'
 const LAMP_BRONZE = '#b8893a'

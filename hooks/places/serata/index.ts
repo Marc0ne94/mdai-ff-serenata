@@ -7,11 +7,10 @@ import { across, box, downward, written } from '../../kit/svg'
 import { aside, WIDTH } from '../../kit/where'
 import { ROOM } from './terminal'
 
-// An evening of its own, for the album MDO: a small theatre in red velvet, the wall
-// an old damask the colour of wine, a string of warm lights under the valance, a
-// drape tied at each side. Everything hangs still, and the Claudes wear crowns of
-// little flowers. Its floor and its wall are left free: each of its songs furnishes
-// them its own way.
+// An evening of its own: a small theatre in red velvet, the wall an old damask the
+// colour of wine, a string of warm lights under the valance, a drape tied at each
+// side. Everything hangs still, and the Claudes wear crowns of little flowers. Its
+// floor and its wall are left free: each of its songs furnishes them its own way.
 
 const DEFS = `<defs>
 ${downward('serataWall', [[0, '#1f0a17'], [1, '#3a1428']])}

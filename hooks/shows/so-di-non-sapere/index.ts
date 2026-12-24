@@ -10,7 +10,7 @@ import { TERMINAL } from './terminal'
 // that they tell he went about with a lantern, looking for somebody.
 export const SO_DI_NON_SAPERE = defineShow({
   song: {
-    id: 'so-di-non-sapere', title: 'So di non sapere', collection: 'odissea',
+    id: 'so-di-non-sapere', title: 'So di non sapere', place: 'antico', collection: 'odissea', year: -399,
     audio: AUDIO,
     source:
       'Platone, Apologia di Socrate. In greco, 21d e 38a; il resto è una parafrasi: la domanda a Delfi e la risposta (21a), ' +

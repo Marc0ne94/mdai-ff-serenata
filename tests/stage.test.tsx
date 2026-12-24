@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
-import type { Song } from '../hooks/engine/contract'
+import type { PlaceId, Song } from '../hooks/engine/contract'
+import { PLACES } from '../hooks/places'
 import { band, STAGE } from '../hooks/scene'
 import { SONGS } from '../hooks/song'
 import type { Chain, Piece } from './drawing'
@@ -226,11 +227,11 @@ test('nothing large on a stage flashes', SLOW, () => {
 })
 
 test('every place takes a song it does not know, even one with a single refrain', SLOW, () => {
-  const faults = [...new Set(SONGS.map(song => song.collection))].flatMap(collection => {
-    const song: Song = { ...SONGS[0]!, id: `prova-${collection}`, collection }
+  const faults = (Object.keys(PLACES) as PlaceId[]).flatMap(place => {
+    const song: Song = { ...SONGS[0]!, id: `prova-${place}`, place }
     const stage = { song, ...readBack(band(0, song)) }
 
-    return [stage.fault, ...wellTimed(stage), ...idsMeet(stage), ...noFlash(stage)].filter(Boolean).map(fault => `${collection}: ${fault}`)
+    return [stage.fault, ...wellTimed(stage), ...idsMeet(stage), ...noFlash(stage)].filter(Boolean).map(fault => `${place}: ${fault}`)
   })
   expect(faults).toEqual([])
 })

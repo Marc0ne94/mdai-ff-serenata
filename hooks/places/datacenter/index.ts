@@ -10,11 +10,10 @@ import { aside, WIDTH } from '../../kit/where'
 import { ROOM } from './terminal'
 import { DISPLAY, RACK_WIDE, RACKS, ROLLING, ROLLS } from './where'
 
-// A server room at night, for the album HANA: racks along the wall under the tray
-// of the cables that feed them, a raised floor, blue and teal light. It only hums:
-// its little lights are steady, but for a few that come and go slowly. When a show
-// has it open the two racks in the middle roll apart, and what is beyond is seen
-// between all of them.
+// A server room at night: racks along the wall under the tray of the cables that feed
+// them, a raised floor, blue and teal light. It only hums: its little lights are
+// steady, but for a few that come and go slowly. When a show has it open the two
+// racks in the middle roll apart, and what is beyond is seen between all of them.
 
 const TEAL = '#2ee6c0'
 const BLUE = '#4f8dff'

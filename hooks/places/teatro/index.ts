@@ -8,10 +8,10 @@ import { aside, CENTER, FLOOR, HEIGHT, WIDTH } from '../../kit/where'
 import { ROOM } from './terminal'
 import { ARCH } from './where'
 
-// An opera house on a gala night, for the album Opera prima, seen from its stalls:
-// the arch in gold with its curtain, an empty box at each side, the footlights, the
-// chandelier; and the Claudes in powdered wigs. The evening belongs to the show: all
-// the house does by itself is to raise its curtain, once, when it is told to.
+// An opera house on a gala night, seen from its stalls: the arch in gold with its
+// curtain, an empty box at each side, the footlights, the chandelier; and the Claudes
+// in powdered wigs. The evening belongs to the show: all the house does by itself is
+// to raise its curtain, once, when it is told to.
 
 // Its gilding and the shade of that; its velvet, the ridge of a fold and the hollow; and
 // the wine round the letters of its sign.

@@ -8,7 +8,7 @@ import { TERMINAL } from './terminal'
 // still and look; the view falls into it, and is where it was. In the last refrain they
 // hold still again, and wait for it; and it does not happen.
 export const SCRIVANIA = defineShow({
-  song: { id: 'scrivania', title: 'La mia scrivania ha una scrivania', collection: 'mdo', audio: AUDIO, ...TIMING },
+  song: { id: 'scrivania', title: 'La mia scrivania ha una scrivania', place: 'serata', collection: 'mdo', audio: AUDIO, ...TIMING },
   mood: 'party',
   sign: ['LA MIA SCRIVANIA', 'HA UNA SCRIVANIA'],
   dance: 'headbangs',

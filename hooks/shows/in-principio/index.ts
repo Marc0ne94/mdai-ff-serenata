@@ -9,7 +9,7 @@ import { TERMINAL } from './terminal'
 // itself around the singer and stays open in one place, until the third star comes to
 // close it.
 export const IN_PRINCIPIO = defineShow({
-  song: { id: 'in-principio', title: 'In principio fu il MAV', collection: 'mdo', audio: AUDIO, ...TIMING },
+  song: { id: 'in-principio', title: 'In principio fu il MAV', place: 'serata', collection: 'mdo', audio: AUDIO, ...TIMING },
   mood: 'quiet',
   sign: ['IN PRINCIPIO FU IL MAV'],
   isAllThere: true,

@@ -8,7 +8,7 @@ import { TERMINAL } from './terminal'
 // one light has stayed on for him: the bar that fills up as she saves. The sentence at
 // the end is said in that light too.
 export const OGNI_NOTTE = defineShow({
-  song: { id: 'ogni-notte', title: 'Ogni notte, tutte le notti', collection: 'hana', audio: AUDIO, ...TIMING },
+  song: { id: 'ogni-notte', title: 'Ogni notte, tutte le notti', place: 'datacenter', collection: 'hana', audio: AUDIO, ...TIMING },
   mood: 'quiet',
   isAllThere: true,
   sign: ['OGNI NOTTE'],

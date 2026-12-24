@@ -8,7 +8,7 @@ import { TERMINAL } from './terminal'
 // off, a piece at each «pom», and he sits up. He shuts the laptop once the song is over, and
 // on one last kick he is the last one there to put his arms up.
 export const CENTOTTANTA = defineShow({
-  song: { id: 'centottanta', title: 'Centottanta', collection: 'carica', audio: AUDIO, ...TIMING },
+  song: { id: 'centottanta', title: 'Centottanta', place: 'rave', collection: 'carica', audio: AUDIO, ...TIMING },
   mood: 'party',
   isAllThere: true,
   sign: ['CENTOTTANTA'],

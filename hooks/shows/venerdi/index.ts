@@ -8,7 +8,7 @@ import { TERMINAL } from './terminal'
 // been the sea behind it all along. The computer goes off, the sun goes down, a fire is
 // lit; with a minute to go the ties end in it, and then it is Saturday.
 export const VENERDI = defineShow({
-  song: { id: 'venerdi', title: 'Venerdì', collection: 'carica', audio: AUDIO, ...TIMING },
+  song: { id: 'venerdi', title: 'Venerdì', place: 'rave', collection: 'carica', audio: AUDIO, ...TIMING },
   mood: 'party',
   sign: ['VENERDÌ', 'BUON WEEKEND!'],
   dance: 'jumps',

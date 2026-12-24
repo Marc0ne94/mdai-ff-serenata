@@ -8,7 +8,7 @@ import { TERMINAL } from './terminal'
 // back on tiptoe, climbs up the broom and sits on his head, and nobody wakes him.
 export const TUTTO_PRONTO = defineShow({
   // The id is not the folder's name: whoever has the plugin has this one saved already.
-  song: { id: 'canzone-2', title: 'Tutto pronto', collection: 'band', audio: AUDIO, ...TIMING },
+  song: { id: 'canzone-2', title: 'Tutto pronto', place: 'club', collection: 'band', audio: AUDIO, ...TIMING },
   mood: 'quiet',
   // Nobody walks in but the sweeper.
   isAllThere: true,
